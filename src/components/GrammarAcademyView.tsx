@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,6 +33,20 @@ interface GrammarAcademyViewProps {
   onListenAudio: () => void;
 }
 
+interface QueuedDrill {
+  drill: GrammarDrill;
+  isRetry: boolean;
+}
+
+function fisherYatesShuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
   direction,
   progress,
@@ -47,8 +61,10 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
   const [stageFilter, setStageFilter] = useState<'ALL' | GrammarStage>('ALL');
   const [activeModule, setActiveModule] = useState<GrammarModule | null>(null);
   const [lessonTab, setLessonTab] = useState<'theory' | 'practice'>('theory');
+  const [drillQueue, setDrillQueue] = useState<QueuedDrill[]>([]);
   const [drillIdx, setDrillIdx] = useState(0);
-  const [drillSeed, setDrillSeed] = useState(1);
+  const [shuffledOptions, setShuffledOptions] = useState<{ text: string; isCorrect: boolean }[]>([]);
+  const [shuffledTokens, setShuffledTokens] = useState<{ word: string; origIdx: number }[]>([]);
   const [pickedOpt, setPickedOpt] = useState<number | null>(null);
   const [orderIndices, setOrderIndices] = useState<number[]>([]);
   const [dragFromPos, setDragFromPos] = useState<number | null>(null);
@@ -80,59 +96,64 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
     setDrillOutcome('idle');
   };
 
+  const initQueueFor = (mod: GrammarModule) => {
+    const all = getAllDrillsFor(mod).map((drill) => ({ drill, isRetry: false }));
+    setDrillQueue(all);
+    setDrillIdx(0);
+    resetCurrentQuestionState();
+    setCorrectCount(0);
+    setFinishedDrills(false);
+  };
+
   const openModule = (mod: GrammarModule) => {
     stopSpeaking();
     setActiveModule(mod);
     setLessonTab('theory');
-    setDrillIdx(0);
-    setDrillSeed((s) => s + 1);
-    resetCurrentQuestionState();
-    setCorrectCount(0);
-    setFinishedDrills(false);
+    initQueueFor(mod);
   };
 
   const resetDrills = () => {
-    setDrillIdx(0);
-    setDrillSeed((s) => s + 1);
-    resetCurrentQuestionState();
-    setCorrectCount(0);
-    setFinishedDrills(false);
+    if (!activeModule) return;
+    initQueueFor(activeModule);
   };
 
-  const activeDrills = useMemo(
-    () => (activeModule ? getAllDrillsFor(activeModule) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeModule, isTr]
-  );
-
-  // Shuffled options for choice drills & shuffled tokens for drag/order drills
-  const currentDrill = activeDrills[drillIdx];
+  const currentQueued = drillQueue[drillIdx];
+  const currentDrill = currentQueued?.drill;
   const currentKind = currentDrill?.kind || 'choice';
 
-  const shuffledOptions = useMemo(() => {
-    if (!currentDrill || !currentDrill.options) return [];
-    const indexed = currentDrill.options.map((text, origIdx) => ({
-      text,
-      isCorrect: origIdx === (currentDrill.correctIndex ?? 0),
-    }));
-    const seed = drillSeed * 31 + drillIdx * 17 + currentDrill.prompt.length;
-    return [...indexed].sort((a, b) => {
-      const ha = (a.text.charCodeAt(0) * 29 + seed) % 97;
-      const hb = (b.text.charCodeAt(0) * 29 + seed) % 97;
-      return ha - hb;
-    });
-  }, [currentDrill, drillIdx, drillSeed]);
+  // Truly random Fisher-Yates shuffle every time a new question loads!
+  useEffect(() => {
+    if (!currentDrill) return;
+    if (currentDrill.options) {
+      const indexed = currentDrill.options.map((text, origIdx) => ({
+        text,
+        isCorrect: origIdx === (currentDrill.correctIndex ?? 0),
+      }));
+      setShuffledOptions(fisherYatesShuffle(indexed));
+    } else {
+      setShuffledOptions([]);
+    }
 
-  const shuffledTokens = useMemo(() => {
-    if (!currentDrill || !currentDrill.tokens) return [];
-    const indexed = currentDrill.tokens.map((word, origIdx) => ({ word, origIdx }));
-    const seed = drillSeed * 23 + drillIdx * 13 + currentDrill.prompt.length;
-    return [...indexed].sort((a, b) => {
-      const ha = (a.word.charCodeAt(0) * 37 + a.origIdx * 19 + seed) % 101;
-      const hb = (b.word.charCodeAt(0) * 37 + b.origIdx * 19 + seed) % 101;
-      return ha - hb;
-    });
-  }, [currentDrill, drillIdx, drillSeed]);
+    if (currentDrill.tokens) {
+      const indexed = currentDrill.tokens.map((word, origIdx) => ({ word, origIdx }));
+      let shuffled = fisherYatesShuffle(indexed);
+      // Avoid accidentally dealing already-solved order when there are >= 3 tokens
+      if (
+        shuffled.length >= 3 &&
+        shuffled.every((t, i) => t.origIdx === i)
+      ) {
+        shuffled = [...shuffled.slice(1), shuffled[0]];
+      }
+      setShuffledTokens(shuffled);
+    } else {
+      setShuffledTokens([]);
+    }
+  }, [drillIdx, drillQueue]);
+
+  const queueMistakeForRetry = () => {
+    if (!currentDrill) return;
+    setDrillQueue((prev) => [...prev, { drill: currentDrill, isRetry: true }]);
+  };
 
   const handleDropReorder = (toPos: number) => {
     if (dragFromPos === null || dragFromPos === toPos || drillOutcome !== 'idle') return;
@@ -159,6 +180,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
       }
     } else {
       setDrillOutcome('wrong');
+      queueMistakeForRetry();
     }
   };
 
@@ -175,6 +197,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
       }
     } else {
       setDrillOutcome('wrong');
+      queueMistakeForRetry();
     }
   };
 
@@ -379,7 +402,8 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
   const isCompleted = completedIds.includes(activeModule.id);
   const modIdx = modules.findIndex((m) => m.id === activeModule.id);
   const nextModule = modIdx >= 0 && modIdx + 1 < modules.length ? modules[modIdx + 1] : null;
-  const passedModule = finishedDrills && correctCount >= Math.ceil(activeDrills.length * 0.7);
+  const totalInQueue = drillQueue.length;
+  const passedModule = finishedDrills;
 
   return (
     <div style={{ maxWidth: 820, margin: '0 auto' }}>
@@ -477,7 +501,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
           style={{ flexDirection: 'row', justifyContent: 'center', padding: '10px' }}
           onClick={() => setLessonTab('practice')}
         >
-          🎯 {isTr ? `Alıştırmalar (${activeDrills.length})` : `Oefenen (${activeDrills.length})`}
+          🎯 {isTr ? `Alıştırmalar (${totalInQueue})` : `Oefenen (${totalInQueue})`}
         </button>
       </div>
 
@@ -720,8 +744,8 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
           >
             🎯{' '}
             {isTr
-              ? `${activeDrills.length} Alıştırmayla Hemen Pratik Yap!`
-              : `Oefen direct met ${activeDrills.length} vragen!`}{' '}
+              ? `${totalInQueue} Alıştırmayla Hemen Pratik Yap!`
+              : `Oefen direct met ${totalInQueue} vragen!`}{' '}
             <ArrowRight size={16} />
           </button>
         </div>
@@ -736,21 +760,17 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                 <LaleMascot mood={passedModule ? 'celebrating' : 'encouraging'} size={86} />
               </div>
               <span className="mono-label">
-                {isTr ? 'SONUÇ' : 'RESULTAAT'} • {correctCount}/{activeDrills.length}
+                {isTr ? 'TAMAMLANDI' : 'VOLTOOID'} • {correctCount} {isTr ? 'DOĞRU' : 'GOED'}
               </span>
               <h2 className="serif-title" style={{ fontSize: 28, marginTop: 4 }}>
-                {passedModule
-                  ? isTr
-                    ? 'Harika! Bu dersi başardın! 🎉'
-                    : 'Top gedaan! Je hebt deze les onder de knie! 🎉'
-                  : isTr
-                  ? 'İyi deneme! Bir kez daha tekrar et 💪'
-                  : 'Goed geoefend! Probeer hem nog één keer 💪'}
+                {isTr
+                  ? 'Harika! Tüm soruları doğru tamamladın! 🎉'
+                  : 'Top gedaan! Je hebt elke vraag onder de knie! 🎉'}
               </h2>
               <p style={{ fontSize: 14, color: 'var(--ink-muted)', marginTop: 6 }}>
                 {isTr
-                  ? `${activeDrills.length} sorudan ${correctCount} tanesini doğru bildin.`
-                  : `Je had ${correctCount} van de ${activeDrills.length} vragen goed.`}
+                  ? 'Hata yaptığın sorular dahil hepsini başarıyla çözdün!'
+                  : 'Inclusief eventuele herhaalde foutjes heb je nu alles goed beantwoord!'}
               </p>
 
               <div
@@ -796,8 +816,8 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                 >
                   <span className="mono-label">
                     {isTr
-                      ? `SORU ${drillIdx + 1} / ${activeDrills.length}`
-                      : `VRAAG ${drillIdx + 1} VAN ${activeDrills.length}`}
+                      ? `SORU ${drillIdx + 1} / ${totalInQueue}`
+                      : `VRAAG ${drillIdx + 1} VAN ${totalInQueue}`}
                   </span>
                   <span className="mono-label" style={{ color: '#1F5E34', fontWeight: 700 }}>
                     ✓ {correctCount} {isTr ? 'DOĞRU' : 'GOED'}
@@ -807,14 +827,28 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                   <div
                     className="quest-bar-fill"
                     style={{
-                      width: `${Math.round(((drillIdx + 1) / activeDrills.length) * 100)}%`,
+                      width: `${Math.round(((drillIdx + 1) / Math.max(1, totalInQueue)) * 100)}%`,
                       background: '#49308A',
                     }}
                   />
                 </div>
 
-                {/* Exercise Kind Badge */}
-                <div style={{ marginBottom: 8 }}>
+                {/* Exercise Kind Badge + Retry Badge */}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                  {currentQueued?.isRetry && (
+                    <span
+                      className="mono-label"
+                      style={{
+                        background: 'var(--coral-soft)',
+                        color: '#8A2B18',
+                        padding: '3px 9px',
+                        borderRadius: 999,
+                        fontWeight: 700,
+                      }}
+                    >
+                      🔁 {isTr ? 'TEKRAR DENEME' : 'HERHALING VAN EEN FOUTJE'}
+                    </span>
+                  )}
                   <span
                     className="mono-label"
                     style={{
@@ -1082,6 +1116,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                               }
                             } else {
                               setDrillOutcome('wrong');
+                              queueMistakeForRetry();
                             }
                           }}
                           style={{
@@ -1141,6 +1176,14 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                           </strong>
                         )}
                         <span>{currentDrill.explanation}</span>
+                        {drillOutcome === 'wrong' && (
+                          <div style={{ fontWeight: 700, marginTop: 4 }}>
+                            🔁{' '}
+                            {isTr
+                              ? 'Bu soru sonda tekrar karşına çıkacak!'
+                              : 'Geen zorgen — deze vraag komt aan het einde nog een keer terug!'}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1148,7 +1191,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                       <button
                         className="btn-dark"
                         onClick={() => {
-                          if (drillIdx + 1 < activeDrills.length) {
+                          if (drillIdx + 1 < drillQueue.length) {
                             setDrillIdx((i) => i + 1);
                             resetCurrentQuestionState();
                           } else {
@@ -1156,7 +1199,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                           }
                         }}
                       >
-                        {drillIdx + 1 < activeDrills.length
+                        {drillIdx + 1 < drillQueue.length
                           ? isTr
                             ? 'Sonraki soru'
                             : 'Volgende vraag'

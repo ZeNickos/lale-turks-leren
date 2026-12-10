@@ -31,6 +31,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       tokens: ['Çiçek', 'çok', 'güzel'],
       explanation: 'Çiçek (bloem) + çok (heel) + güzel (mooi)!',
     },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Goedemorgen! Hoe gaat het?"',
+      audioText: 'Günaydın, nasılsın?',
+      tokens: ['Günaydın,', 'nasılsın?'],
+      explanation: 'Günaydın (guun-aj-dun) + nasılsın (na-sul-sun)!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Istanbul is heel groot."',
+      audioText: 'İstanbul çok büyük.',
+      tokens: ['İstanbul', 'çok', 'büyük'],
+      explanation: 'İstanbul (met puntje op İ) + çok + büyük!',
+    },
   ],
   'tr-g2': [
     {
@@ -59,6 +73,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       sentenceAfter: '?',
       acceptedAnswers: ['mu'],
       explanation: 'Laatste klinker van "soğuk" is "u" → 4-weg harmonie geeft "mu"!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "De kleine katten slapen."',
+      audioText: 'Küçük kediler uyuyor.',
+      tokens: ['Küçük', 'kediler', 'uyuyor'],
+      explanation: 'Küçük + kediler (lichte klinker → -ler) + uyuyor!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Zijn de rode appels zoet?"',
+      audioText: 'Kırmızı elmalar tatlı mı?',
+      tokens: ['Kırmızı', 'elmalar', 'tatlı', 'mı?'],
+      explanation: 'Elma → elmalar (-lar) en tatlı → mı (ı-harmonie)!',
     },
   ],
   'tr-g3': [
@@ -90,6 +118,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       tokens: ['O', 'yeni', 'bir', 'kitap', 'okuyor'],
       explanation: 'O (zij) → yeni bir kitap (een nieuw boek) → okuyor (leest)!',
     },
+    {
+      kind: 'order',
+      prompt: 'Bouw de zin (SOV): "Wij eten brood en kaas."',
+      audioText: 'Biz ekmek ve peynir yiyoruz.',
+      tokens: ['Biz', 'ekmek', 've', 'peynir', 'yiyoruz'],
+      explanation: 'Biz (wij) → ekmek ve peynir (brood en kaas) → yiyoruz (eten)!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Bouw de zin (SOV): "Ik zie een blauwe vogel in het park."',
+      audioText: 'Parkta mavi bir kuş görüyorum.',
+      tokens: ['Parkta', 'mavi', 'bir', 'kuş', 'görüyorum'],
+      explanation: 'Plaats (Parkta) → Object (mavi bir kuş) → Actie achteraan (görüyorum)!',
+    },
   ],
   'tr-g4': [
     {
@@ -116,6 +158,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       audioText: 'Evde kahve var mı?',
       tokens: ['Evde', 'kahve', 'var', 'mı'],
       explanation: 'Evde (thuis) → kahve (koffie) → var mı (is er?)!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Ik ben vandaag niet moe."',
+      audioText: 'Ben bugün yorgun değilim.',
+      tokens: ['Ben', 'bugün', 'yorgun', 'değilim'],
+      explanation: 'Ben + bugün + yorgun + değilim (niet-ik)!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "In de keuken is er warm brood."',
+      audioText: 'Mutfakta sıcak ekmek var.',
+      tokens: ['Mutfakta', 'sıcak', 'ekmek', 'var'],
+      explanation: 'Mutfakta (in de keuken) + sıcak ekmek + var (er is)!',
     },
   ],
   'tr-g5': [
@@ -144,6 +200,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       tokens: ['Sabah', 'evden', 'işe', 'gidiyorum'],
       explanation: 'Sabah (’s ochtends) → evden (van huis) → işe (naar werk) → gidiyorum (ga ik)!',
     },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "De kat slaapt op tafel."',
+      audioText: 'Kedi masada uyuyor.',
+      tokens: ['Kedi', 'masada', 'uyuyor'],
+      explanation: 'Kedi + masada (op tafel, -da) + uyuyor!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Ik kom uit Nederland."',
+      audioText: 'Ben Hollanda’dan geliyorum.',
+      tokens: ['Ben', 'Hollanda’dan', 'geliyorum'],
+      explanation: 'Ben + Hollanda’dan (vanuit Nederland, -dan) + geliyorum!',
+    },
   ],
   'tr-g6': [
     {
@@ -170,6 +240,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       audioText: 'Sen Türkçe konuşuyor musun?',
       tokens: ['Sen', 'Türkçe', 'konuşuyor', 'musun'],
       explanation: 'Sen + Türkçe + konuşuyor + musun?',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Ik drink geen koffie."',
+      audioText: 'Ben kahve içmiyorum.',
+      tokens: ['Ben', 'kahve', 'içmiyorum'],
+      explanation: 'Ben + kahve + içmiyorum (drink niet)!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Kom je morgen naar ons?"',
+      audioText: 'Yarın bize geliyor musun?',
+      tokens: ['Yarın', 'bize', 'geliyor', 'musun'],
+      explanation: 'Yarın (morgen) + bize (naar ons) + geliyor musun (kom je?)!',
     },
   ],
   'tr-g7': [
@@ -198,6 +282,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       tokens: ['Dün', 'yeni', 'bir', 'kitap', 'okudum'],
       explanation: 'Dün (gisteren) → yeni bir kitap → okudum (las ik)!',
     },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Morgen gaan we samen koffie drinken."',
+      audioText: 'Yarın birlikte kahve içeceğiz.',
+      tokens: ['Yarın', 'birlikte', 'kahve', 'içeceğiz'],
+      explanation: 'Yarın + birlikte (samen) + kahve + içeceğiz (zullen we drinken)!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Gisteren ben ik naar de markt gegaan."',
+      audioText: 'Dün pazara gittim.',
+      tokens: ['Dün', 'pazara', 'gittim'],
+      explanation: 'Dün (gisteren) + pazara (naar de markt) + gittim (ging ik)!',
+    },
   ],
   'tr-g8': [
     {
@@ -225,6 +323,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       tokens: ['Türk', 'kahvesi', 'çok', 'lezzetli'],
       explanation: 'Samenstelling: Türk kahvesi + çok lezzetli!',
     },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Ons hotel is dicht bij de zee."',
+      audioText: 'Otelimiz denize yakın.',
+      tokens: ['Otelimiz', 'denize', 'yakın'],
+      explanation: 'Otel-imiz (ons hotel) + denize (bij de zee) + yakın (dichtbij)!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Mijn beste vriend woont in Istanbul."',
+      audioText: 'En iyi arkadaşım İstanbul’da yaşıyor.',
+      tokens: ['En', 'iyi', 'arkadaşım', 'İstanbul’da', 'yaşıyor'],
+      explanation: 'En iyi arkadaşım (mijn beste vriend) + İstanbul’da + yaşıyor!',
+    },
   ],
   'tr-g9': [
     {
@@ -249,6 +361,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       sentenceAfter: '.',
       acceptedAnswers: ['gitmeliyim'],
       explanation: 'Stam git + meli (moeten) + yim (ik) = Gitmeliyim!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Kun je mij helpen?"',
+      audioText: 'Bana yardım edebilir misin?',
+      tokens: ['Bana', 'yardım', 'edebilir', 'misin'],
+      explanation: 'Bana (mij) + yardım edebilir (kan helpen) + misin (vraag-jij)!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Ik moet elke dag oefenen."',
+      audioText: 'Her gün pratik yapmalıyım.',
+      tokens: ['Her', 'gün', 'pratik', 'yapmalıyım'],
+      explanation: 'Her gün (elke dag) + pratik yapmalıyım (moet ik oefenen)!',
     },
   ],
   'tr-g10': [
@@ -276,6 +402,20 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       audioText: 'Müzik dinlerken çalışıyorum.',
       tokens: ['Müzik', 'dinlerken', 'çalışıyorum'],
       explanation: 'Müzik dinlerken (terwijl ik muziek luister) → çalışıyorum (werk ik)!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Na het eten drinken we thee."',
+      audioText: 'Yemekten sonra çay içiyoruz.',
+      tokens: ['Yemekten', 'sonra', 'çay', 'içiyoruz'],
+      explanation: 'Yemekten sonra (na het eten) + çay + içiyoruz!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sleep in de juiste volgorde: "Mijn hond rent in het park."',
+      audioText: 'Köpeğim parkta koşuyor.',
+      tokens: ['Köpeğim', 'parkta', 'koşuyor'],
+      explanation: 'Köpeğim (k→ğ verzachting!) + parkta + koşuyor!',
     },
   ],
 };
@@ -307,6 +447,13 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       tokens: ['Goedemorgen,', 'hoe', 'gaat', 'het?'],
       explanation: 'Goedemorgen, hoe gaat het?',
     },
+    {
+      kind: 'order',
+      prompt: 'Sürükle ve sıraya koy: "Benim evim çok güzel."',
+      audioText: 'Mijn huis is heel mooi.',
+      tokens: ['Mijn', 'huis', 'is', 'heel', 'mooi'],
+      explanation: 'Mijn (meyn) + huis (höys) + is + heel mooi!',
+    },
   ],
   'nl-g2': [
     {
@@ -336,6 +483,13 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       acceptedAnswers: ['mannen'],
       explanation: 'Kısa "a" → çift "n": Mannen!',
     },
+    {
+      kind: 'order',
+      prompt: 'Sürükle ve cümleyi kur: "Parkta büyük ağaçlar var."',
+      audioText: 'In het park staan grote bomen.',
+      tokens: ['In', 'het', 'park', 'staan', 'grote', 'bomen'],
+      explanation: 'In het park + staan (2. sıra) + grote bomen (uzun o)!',
+    },
   ],
   'nl-g3': [
     {
@@ -362,6 +516,13 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       audioText: 'Mag ik een koffietje?',
       tokens: ['Mag', 'ik', 'een', 'koffietje?'],
       explanation: 'Mag ik een koffietje?',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sürükle ve cümleyi kur: "Küçük kedi evde uyuyor."',
+      audioText: 'Het katje slaapt in huis.',
+      tokens: ['Het', 'katje', 'slaapt', 'in', 'huis'],
+      explanation: 'Het katje (küçültme = het) + slaapt + in huis!',
     },
   ],
   'nl-g4': [
@@ -393,6 +554,20 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       tokens: ['Ik', 'werk', 'elke', 'dag'],
       explanation: '1. Ik • 2. werk (FİİL!) • 3. elke dag.',
     },
+    {
+      kind: 'order',
+      prompt: 'V2 Kuralı! Sürükle ve kur: "Bu akşam çorba pişiriyoruz."',
+      audioText: 'Vanavond koken wij soep.',
+      tokens: ['Vanavond', 'koken', 'wij', 'soep'],
+      explanation: '1. Vanavond • 2. koken (FİİL 2. SIRADA!) • 3. wij • 4. soep.',
+    },
+    {
+      kind: 'order',
+      prompt: 'V2 Kuralı! Sürükle ve kur: "Şimdi eve gidiyorum."',
+      audioText: 'Nu ga ik naar huis.',
+      tokens: ['Nu', 'ga', 'ik', 'naar', 'huis'],
+      explanation: '1. Nu • 2. ga (FİİL!) • 3. ik • 4. naar huis.',
+    },
   ],
   'nl-g5': [
     {
@@ -419,6 +594,13 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       audioText: 'Hij spreekt heel goed Nederlands.',
       tokens: ['Hij', 'spreekt', 'heel', 'goed', 'Nederlands'],
       explanation: 'Hij + spreekt (2. sıra!) + heel goed Nederlands.',
+    },
+    {
+      kind: 'order',
+      prompt: 'Sürükle ve kur: "Bizim iki kedimiz var."',
+      audioText: 'Wij hebben twee katten.',
+      tokens: ['Wij', 'hebben', 'twee', 'katten'],
+      explanation: 'Wij + hebben + twee katten!',
     },
   ],
   'nl-g6': [
@@ -447,6 +629,13 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       tokens: ['Ik', 'begrijp', 'het', 'niet'],
       explanation: 'Ik + begrijp + het + niet!',
     },
+    {
+      kind: 'order',
+      prompt: 'Sürükle ve kur: "Bugün hiç vaktim yok."',
+      audioText: 'Ik heb vandaag geen tijd.',
+      tokens: ['Ik', 'heb', 'vandaag', 'geen', 'tijd'],
+      explanation: 'Ik + heb + vandaag + geen tijd!',
+    },
   ],
   'nl-g7': [
     {
@@ -471,6 +660,13 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       sentenceAfter: 'jij vandaag?',
       acceptedAnswers: ['werk'],
       explanation: '"jij" fiilden sonra geldiği için "-t" düşer: Werk jij vandaag?',
+    },
+    {
+      kind: 'order',
+      prompt: 'Soru cümlesi kur: "Neden Hollandaca öğreniyorsun?"',
+      audioText: 'Waarom leer jij Nederlands?',
+      tokens: ['Waarom', 'leer', 'jij', 'Nederlands?'],
+      explanation: 'Waarom + leer (t düştü!) + jij + Nederlands?',
     },
   ],
   'nl-g8': [
@@ -497,6 +693,13 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       acceptedAnswers: ['ben'],
       explanation: '"gaan" bir hareket fiilidir, geçmiş zamanda "zijn" (ik ben) ile kullanılır!',
     },
+    {
+      kind: 'order',
+      prompt: 'Geçmiş zaman cümlesi kur: "Dün yeni bir kitap okudum."',
+      audioText: 'Gisteren heb ik een boek gelezen.',
+      tokens: ['Gisteren', 'heb', 'ik', 'een', 'boek', 'gelezen'],
+      explanation: '1. Gisteren • 2. heb • 3. ik • 4. een boek • 5. gelezen (en sonda)!',
+    },
   ],
   'nl-g9': [
     {
@@ -522,6 +725,13 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       acceptedAnswers: ['op'],
       explanation: 'Ayrılabilen "opstaan" fiilinde "op" cümlenin en sonuna gider!',
     },
+    {
+      kind: 'order',
+      prompt: 'Sürükle ve kur: "Bana yardım edebilir misin?"',
+      audioText: 'Kun je mij helpen?',
+      tokens: ['Kun', 'je', 'mij', 'helpen?'],
+      explanation: 'Kun + je + mij + helpen (en sonda)!',
+    },
   ],
   'nl-g10': [
     {
@@ -546,6 +756,13 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       sentenceAfter: 'veel katten in het park.',
       acceptedAnswers: ['zijn'],
       explanation: 'Çoğul isimlerde ("veel katten") her zaman "Er zijn" kullanılır!',
+    },
+    {
+      kind: 'order',
+      prompt: 'Yan cümle kur: "Hollandaca öğreniyorum çünkü burada yaşıyorum."',
+      audioText: 'Ik leer Nederlands omdat ik hier woon.',
+      tokens: ['Ik', 'leer', 'Nederlands', 'omdat', 'ik', 'hier', 'woon'],
+      explanation: 'omdat + ik + hier + woon (fiil en sonda)!',
     },
   ],
 };
