@@ -1,0 +1,927 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ExternalLink,
+  Gamepad2,
+  Layers,
+  Mic,
+  MicOff,
+  RotateCcw,
+  Search,
+  Shuffle,
+  Snail,
+  Sparkles,
+  Volume2,
+  Youtube,
+} from 'lucide-react';
+import { CATEGORIES, VOCAB_ITEMS, YOUTUBE_LESSONS } from '../data/curriculum';
+import { CategoryId, LearnMode, UserProgress } from '../types';
+import { WordIllustration } from './WordIllustration';
+import { LaleMascot, MascotMood } from './LaleMascot';
+import { QuizMode } from './QuizMode';
+import {
+  evaluatePronunciation,
+  isSpeechRecognitionSupported,
+  PronunciationResult,
+  speakTurkish,
+} from '../utils/speech';
+
+interface LearnViewProps {
+  selectedCategory: CategoryId;
+  selectedMode: LearnMode;
+  progress: UserProgress;
+  onSelectCategory: (cat: CategoryId) => void;
+  onSelectMode: (mode: LearnMode) => void;
+  onMarkLearned: (wordId: string) => void;
+  onFlashcardResult: (wordId: string, known: boolean) => void;
+  onSpokenSuccess: (wordId: string) => void;
+  onListenAudio: () => void;
+}
+
+export const LearnView: React.FC<LearnViewProps> = ({
+  selectedCategory,
+  selectedMode,
+  progress,
+  onSelectCategory,
+  onSelectMode,
+  onMarkLearned,
+  onFlashcardResult,
+  onSpokenSuccess,
+  onListenAudio,
+}) => {
+  const category = CATEGORIES.find((c) => c.id === selectedCategory) || CATEGORIES[0];
+  const rawWords = VOCAB_ITEMS.filter((w) => w.categoryId === selectedCategory);
+  const videos = YOUTUBE_LESSONS.filter((v) => v.categoryId === selectedCategory);
+
+  const [isShuffled, setIsShuffled] = useState(false);
+  const [shuffledWords, setShuffledWords] = useState(rawWords);
+  const [index, setIndex] = useState(() => {
+    const firstUnlearned = rawWords.findIndex(
+      (w) => !progress.learnedWordIds.includes(w.id)
+    );
+    return firstUnlearned >= 0 ? firstUnlearned : 0;
+  });
+  const [flipped, setFlipped] = useState(false);
+  const [reverseCard, setReverseCard] = useState(false);
+  const [customYtQuery, setCustomYtQuery] = useState('');
+
+  // Speaking state
+  const [isListening, setIsListening] = useState(false);
+  const [speechResult, setSpeechResult] = useState<PronunciationResult | null>(null);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
+
+  const words = isShuffled ? shuffledWords : rawWords;
+  const learnedInCatCount = rawWords.filter((w) =>
+    progress.learnedWordIds.includes(w.id)
+  ).length;
+  const allLearnedInCat = rawWords.length > 0 && learnedInCatCount === rawWords.length;
+
+  const triggerShuffle = () => {
+    const copy = [...rawWords];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    setShuffledWords(copy);
+    setIsShuffled(true);
+    setIndex(0);
+    setFlipped(false);
+    setSpeechResult(null);
+    setSpeechError(null);
+  };
+
+  // Smart Resume: whenever category or mode changes, jump straight to first unlearned word!
+  useEffect(() => {
+    const freshWords = VOCAB_ITEMS.filter((w) => w.categoryId === selectedCategory);
+    const firstUnlearned = freshWords.findIndex(
+      (w) => !progress.learnedWordIds.includes(w.id)
+    );
+    setIsShuffled(false);
+    setShuffledWords(freshWords);
+    setIndex(firstUnlearned >= 0 ? firstUnlearned : 0);
+    setFlipped(false);
+    setSpeechResult(null);
+    setSpeechError(null);
+    stopListening();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCategory, selectedMode]);
+
+  const currentWord = words[index] || words[0];
+  const isLearned = currentWord
+    ? progress.learnedWordIds.includes(currentWord.id)
+    : false;
+
+  const handleNext = () => {
+    setFlipped(false);
+    setSpeechResult(null);
+    setSpeechError(null);
+    setIndex((prev) => (prev + 1) % words.length);
+  };
+
+  const handlePrev = () => {
+    setFlipped(false);
+    setSpeechResult(null);
+    setSpeechError(null);
+    setIndex((prev) => (prev - 1 + words.length) % words.length);
+  };
+
+  const handlePlayAudio = (text: string, slow = false) => {
+    speakTurkish(text, slow);
+    onListenAudio();
+  };
+
+  const stopListening = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+    setIsListening(false);
+  };
+
+  const startSpeakingPractice = () => {
+    if (!currentWord) return;
+    setSpeechResult(null);
+    setSpeechError(null);
+
+    if (!isSpeechRecognitionSupported()) {
+      setSpeechError(
+        'Je browser ondersteunt spraakherkenning niet (werkt het beste in Chrome of Edge). Gebruik de luister-knop en oefen hardop!'
+      );
+      return;
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    const SpeechRecognitionCtor =
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    const recognition = new SpeechRecognitionCtor();
+    recognition.lang = 'tr-TR';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 3;
+
+    recognition.onstart = () => {
+      setIsListening(true);
+    };
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    recognition.onresult = (event: any) => {
+      const alternatives: string[] = [];
+      for (let i = 0; i < event.results[0].length; i++) {
+        alternatives.push(event.results[0][i].transcript);
+      }
+
+      const targetPhrase = currentWord.turkish.split('/')[0].trim();
+      let best = evaluatePronunciation(targetPhrase, alternatives[0] || '');
+      for (const alt of alternatives.slice(1)) {
+        const candidate = evaluatePronunciation(targetPhrase, alt);
+        if (candidate.score > best.score) best = candidate;
+      }
+
+      setSpeechResult(best);
+      if (best.passed) {
+        onSpokenSuccess(currentWord.id);
+      }
+    };
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    recognition.onerror = (event: any) => {
+      setIsListening(false);
+      if (event.error === 'not-allowed') {
+        setSpeechError(
+          'Microfoontoegang is geblokkeerd. Geef toestemming in je browser om in te spreken.'
+        );
+      } else if (event.error === 'no-speech') {
+        setSpeechError('Ik hoorde niets. Tik op de microfoon en spreek duidelijk in!');
+      } else {
+        setSpeechError('Er ging iets mis met de microfoon. Probeer het gerust nog een keer.');
+      }
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      setIsListening(false);
+    }
+  };
+
+  const openYouTubeSearch = (query: string) => {
+    const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const speakingMood: MascotMood = isListening
+    ? 'listening'
+    : speechResult?.passed
+    ? 'celebrating'
+    : speechResult
+    ? 'encouraging'
+    : 'curious';
+
+  return (
+    <div>
+      {/* Clean Wrapping Category Pills (Zero Scrollbars!) */}
+      <div className="category-pill-wrap">
+        {CATEGORIES.map((cat) => {
+          const active = cat.id === selectedCategory;
+          return (
+            <button
+              key={cat.id}
+              className={`cat-pill-btn ${active ? 'active' : ''}`}
+              style={{
+                background: active ? cat.color : cat.softBg,
+                color: cat.accentText,
+              }}
+              onClick={() => onSelectCategory(cat.id)}
+            >
+              <span>{cat.iconEmoji}</span>
+              <span>{cat.name}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Category banner */}
+      <div
+        style={{
+          background: category.color,
+          borderRadius: 24,
+          padding: '16px 20px',
+          border: '1.5px solid var(--border-ink)',
+          marginBottom: 14,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 10,
+        }}
+      >
+        <div>
+          <span className="mono-label" style={{ color: category.accentText, fontWeight: 700 }}>
+            NIVEAU {category.level} • {category.turkishName}
+          </span>
+          <h1 className="serif-title" style={{ fontSize: 26, marginTop: 2 }}>
+            {category.name}
+          </h1>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              background: 'rgba(255,255,255,0.78)',
+              padding: '7px 14px',
+              borderRadius: 999,
+              fontSize: 13,
+              fontWeight: 700,
+            }}
+          >
+            {learnedInCatCount}/{rawWords.length} geleerd
+          </div>
+          <button
+            className={isShuffled || allLearnedInCat ? 'btn-dark' : 'btn-soft'}
+            style={{ padding: '7px 14px', fontSize: 12.5 }}
+            onClick={triggerShuffle}
+            title="Oefen deze categorie in willekeurige volgorde"
+          >
+            <Shuffle size={14} />
+            {isShuffled ? 'Opnieuw shufflen' : 'Shuffle'}
+          </button>
+        </div>
+      </div>
+
+      {allLearnedInCat && !isShuffled && (
+        <div
+          style={{
+            background: 'var(--mint-soft)',
+            border: '1.5px solid rgba(45, 130, 74, 0.3)',
+            borderRadius: 18,
+            padding: '12px 16px',
+            marginBottom: 14,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: 13.5, fontWeight: 700, color: '#1F5E34' }}>
+            🎉 Je hebt alle {rawWords.length} woorden in {category.name} geleerd!
+          </span>
+          <button
+            className="btn-coral"
+            style={{ padding: '8px 14px', fontSize: 12.5 }}
+            onClick={triggerShuffle}
+          >
+            <Shuffle size={14} /> Oefen alles in Shuffle
+          </button>
+        </div>
+      )}
+
+      {/* Mode Switcher */}
+      <div className="mode-tabs">
+        <button
+          className={`mode-tab ${selectedMode === 'les' ? 'active' : ''}`}
+          onClick={() => onSelectMode('les')}
+        >
+          <BookOpen size={16} />
+          Plaatjes
+        </button>
+        <button
+          className={`mode-tab ${selectedMode === 'quiz' ? 'active' : ''}`}
+          onClick={() => onSelectMode('quiz')}
+        >
+          <Gamepad2 size={16} />
+          Oefenen
+        </button>
+        <button
+          className={`mode-tab ${selectedMode === 'flashcards' ? 'active' : ''}`}
+          onClick={() => onSelectMode('flashcards')}
+        >
+          <Layers size={16} />
+          Flashcards
+        </button>
+        <button
+          className={`mode-tab ${selectedMode === 'spreken' ? 'active' : ''}`}
+          onClick={() => onSelectMode('spreken')}
+        >
+          <Mic size={16} />
+          Spreek in
+        </button>
+        <button
+          className={`mode-tab ${selectedMode === 'videos' ? 'active' : ''}`}
+          onClick={() => onSelectMode('videos')}
+        >
+          <Youtube size={16} />
+          YouTube
+        </button>
+      </div>
+
+      {/* MODE 0: INTERACTIVE QUIZ (Choices, Fill-in-Blank, Typing) */}
+      {selectedMode === 'quiz' && (
+        <QuizMode
+          category={category}
+          words={words}
+          onCorrectAnswer={(wordId) => onMarkLearned(wordId)}
+          onListenAudio={onListenAudio}
+        />
+      )}
+
+      {/* MODE 1: VISUAL LESSON (Responsive 2-col split on desktop) */}
+      {selectedMode === 'les' && currentWord && (
+        <div className="lesson-card">
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 14,
+            }}
+          >
+            <span className="mono-label">
+              KAART {index + 1} VAN {words.length}
+            </span>
+            {isLearned && (
+              <span
+                style={{
+                  background: 'var(--mint-soft)',
+                  color: '#1F5E34',
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <Check size={13} /> Geleerd
+              </span>
+            )}
+          </div>
+
+          <div className="lesson-split">
+            {/* Left column: Visual + Word + Audio */}
+            <div className="lesson-visual-col">
+              <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0' }}>
+                <WordIllustration
+                  name={currentWord.illustration}
+                  emoji={currentWord.emoji}
+                  bg={category.softBg}
+                  size={150}
+                />
+              </div>
+
+              <div className="turkish-word-big">{currentWord.turkish}</div>
+              <div className="phonetic-pill">🗣️ {currentWord.phonetic}</div>
+              <div className="dutch-meaning">{currentWord.dutch}</div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  gap: 10,
+                  marginTop: 14,
+                }}
+              >
+                <button
+                  className="btn-dark"
+                  onClick={() => handlePlayAudio(currentWord.turkish, false)}
+                >
+                  <Volume2 size={16} /> Luister
+                </button>
+                <button
+                  className="btn-soft"
+                  onClick={() => handlePlayAudio(currentWord.turkish, true)}
+                >
+                  <Snail size={16} /> Langzaam
+                </button>
+              </div>
+            </div>
+
+            {/* Right column: Grammar, Example, Tip & Controls */}
+            <div>
+              {currentWord.grammarRule && (
+                <div
+                  style={{
+                    background: 'var(--lavender-soft)',
+                    border: '1.5px solid rgba(73, 48, 138, 0.2)',
+                    borderRadius: 16,
+                    padding: '12px 14px',
+                    marginBottom: 12,
+                    textAlign: 'left',
+                    fontSize: 13.5,
+                  }}
+                >
+                  <div className="mono-label" style={{ color: '#49308A', marginBottom: 4 }}>
+                    BOUWREGEL
+                  </div>
+                  <strong>{currentWord.grammarRule}</strong>
+                </div>
+              )}
+
+              <div
+                style={{
+                  background: 'var(--bg-cream)',
+                  borderRadius: 18,
+                  padding: '14px 16px',
+                  textAlign: 'left',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <div className="mono-label">VOORBEELDZIN</div>
+                  <div style={{ fontWeight: 700, fontSize: 15, marginTop: 4 }}>
+                    {currentWord.exampleTr}
+                  </div>
+                  <div style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                    {currentWord.exampleNl}
+                  </div>
+                </div>
+                <button
+                  onClick={() => handlePlayAudio(currentWord.exampleTr, false)}
+                  aria-label="Luister voorbeeldzin"
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: '50%',
+                    background: '#FFFFFF',
+                    border: '1.5px solid var(--border-ink)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Volume2 size={16} />
+                </button>
+              </div>
+
+              <div className="tip-box">
+                <strong style={{ display: 'block', marginBottom: 4 }}>
+                  💡 Visueel ezelsbruggetje van Lale:
+                </strong>
+                {currentWord.visualTip}
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  marginTop: 20,
+                }}
+              >
+                <button className="btn-soft" onClick={handlePrev}>
+                  <ArrowLeft size={16} /> Vorige
+                </button>
+
+                <button
+                  className="btn-coral"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    onMarkLearned(currentWord.id);
+                    handleNext();
+                  }}
+                >
+                  <Sparkles size={16} />
+                  {isLearned ? 'Volgende' : 'Geleerd! (+15 XP)'}
+                </button>
+
+                <button className="btn-soft" onClick={handleNext}>
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODE 2: FLASHCARDS */}
+      {selectedMode === 'flashcards' && currentWord && (
+        <div className="flashcard-wrap">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 8,
+            }}
+          >
+            <span className="mono-label">
+              FLASHCARD {index + 1} / {words.length}
+            </span>
+            <button
+              className="btn-soft"
+              style={{ padding: '6px 12px', fontSize: 12 }}
+              onClick={() => {
+                setReverseCard((r) => !r);
+                setFlipped(false);
+              }}
+            >
+              <RotateCcw size={13} />
+              {reverseCard ? 'NL → Turks' : 'Turks → NL'}
+            </button>
+          </div>
+
+          <div className="flashcard-scene" onClick={() => setFlipped((f) => !f)}>
+            <div className={`flashcard-inner ${flipped ? 'flipped' : ''}`}>
+              <div className="flashcard-face">
+                <span className="mono-label" style={{ marginBottom: 8 }}>
+                  {reverseCard ? 'NEDERLANDS' : 'TURKS'} • TIK OM OM TE DRAAIEN
+                </span>
+                <WordIllustration
+                  name={currentWord.illustration}
+                  emoji={currentWord.emoji}
+                  bg={category.softBg}
+                  size={136}
+                />
+                <div className="turkish-word-big" style={{ fontSize: 34 }}>
+                  {reverseCard ? currentWord.dutch : currentWord.turkish}
+                </div>
+                {!reverseCard && (
+                  <button
+                    className="btn-soft"
+                    style={{ marginTop: 14 }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePlayAudio(currentWord.turkish, false);
+                    }}
+                  >
+                    <Volume2 size={15} /> Luister
+                  </button>
+                )}
+              </div>
+
+              <div className="flashcard-face flashcard-back">
+                <span className="mono-label" style={{ marginBottom: 6 }}>
+                  {reverseCard ? 'TURKS' : 'NEDERLANDS'}
+                </span>
+                <div className="turkish-word-big" style={{ fontSize: 34 }}>
+                  {reverseCard ? currentWord.turkish : currentWord.dutch}
+                </div>
+                <div className="phonetic-pill">🗣️ {currentWord.phonetic}</div>
+                <p
+                  style={{
+                    fontSize: 14,
+                    color: 'var(--ink-muted)',
+                    maxWidth: 340,
+                    marginTop: 6,
+                    lineHeight: 1.45,
+                  }}
+                >
+                  <strong>{currentWord.exampleTr}</strong>
+                  <br />
+                  {currentWord.exampleNl}
+                </p>
+                <button
+                  className="btn-dark"
+                  style={{ marginTop: 16 }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePlayAudio(currentWord.turkish, false);
+                  }}
+                >
+                  <Volume2 size={15} /> Luister uitspraak
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <button
+              className="btn-soft"
+              style={{ padding: '13px 14px', justifyContent: 'center' }}
+              onClick={() => {
+                onFlashcardResult(currentWord.id, false);
+                handleNext();
+              }}
+            >
+              Nog even oefenen
+            </button>
+            <button
+              className="btn-coral"
+              style={{ padding: '13px 14px' }}
+              onClick={() => {
+                onFlashcardResult(currentWord.id, true);
+                handleNext();
+              }}
+            >
+              <Check size={16} /> Ken ik! (+10 XP)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODE 3: SPEAKING PRACTICE */}
+      {selectedMode === 'spreken' && currentWord && (
+        <div className="lesson-card" style={{ maxWidth: 660, margin: '0 auto' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span className="mono-label">SPREEKOEFENING {index + 1}/{words.length}</span>
+            <span className="mono-label" style={{ color: '#B03520', fontWeight: 700 }}>
+              +20 XP
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 12 }}>
+            <LaleMascot mood={speakingMood} size={78} />
+            <WordIllustration
+              name={currentWord.illustration}
+              emoji={currentWord.emoji}
+              bg={category.softBg}
+              size={92}
+            />
+          </div>
+
+          <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginTop: 10 }}>
+            Spreek dit Turkse woord hardop in:
+          </p>
+          <div className="turkish-word-big" style={{ fontSize: 34 }}>
+            {currentWord.turkish.split('/')[0].trim()}
+          </div>
+          <div className="phonetic-pill">🗣️ {currentWord.phonetic}</div>
+          <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-muted)' }}>
+            Betekenis: {currentWord.dutch}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12 }}>
+            <button
+              className="btn-soft"
+              onClick={() => handlePlayAudio(currentWord.turkish.split('/')[0].trim(), false)}
+            >
+              <Volume2 size={15} /> Luister eerst
+            </button>
+            <button
+              className="btn-soft"
+              onClick={() => handlePlayAudio(currentWord.turkish.split('/')[0].trim(), true)}
+            >
+              <Snail size={15} /> Langzaam
+            </button>
+          </div>
+
+          <button
+            className={`mic-btn ${isListening ? 'listening' : ''}`}
+            onClick={isListening ? stopListening : startSpeakingPractice}
+            aria-label={isListening ? 'Stop opnemen' : 'Start inspreken'}
+          >
+            {isListening ? <MicOff size={34} /> : <Mic size={34} />}
+          </button>
+          <div className="mono-label">
+            {isListening ? 'IK LUISTER... SPREEK NU IN!' : 'TIK OP DE MICROFOON OM TE SPREKEN'}
+          </div>
+
+          {speechResult && (
+            <div
+              style={{
+                marginTop: 16,
+                padding: '14px 16px',
+                borderRadius: 20,
+                background: speechResult.passed ? 'var(--mint-soft)' : 'var(--coral-soft)',
+                border: `1.5px solid ${speechResult.passed ? '#2E8B57' : '#D9534F'}`,
+                textAlign: 'left',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong>{speechResult.passed ? '🎉 Goed uitgesproken!' : '🔁 Bijna!'}</strong>
+                <span className="mono-label" style={{ fontWeight: 700 }}>
+                  MATCH: {speechResult.score}%
+                </span>
+              </div>
+              <p style={{ fontSize: 13.5, marginTop: 4 }}>{speechResult.feedback}</p>
+              <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 4 }}>
+                Ik hoorde: &ldquo;<strong>{speechResult.transcript}</strong>&rdquo;
+              </p>
+            </div>
+          )}
+
+          {speechError && (
+            <div
+              style={{
+                marginTop: 14,
+                padding: '12px 14px',
+                borderRadius: 16,
+                background: 'var(--yellow-soft)',
+                fontSize: 13,
+                textAlign: 'left',
+              }}
+            >
+              {speechError}
+              <div style={{ marginTop: 8 }}>
+                <button
+                  className="btn-dark"
+                  style={{ fontSize: 12, padding: '7px 12px' }}
+                  onClick={() => {
+                    onSpokenSuccess(currentWord.id);
+                    setSpeechResult({
+                      transcript: currentWord.turkish,
+                      score: 100,
+                      passed: true,
+                      feedback: 'Super dat je hardop geoefend hebt! (+20 XP)',
+                    });
+                    setSpeechError(null);
+                  }}
+                >
+                  Ik heb het hardop geoefend (+20 XP)
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              marginTop: 20,
+            }}
+          >
+            <button className="btn-soft" onClick={handlePrev}>
+              <ArrowLeft size={16} /> Vorige
+            </button>
+            <button className="btn-dark" onClick={handleNext}>
+              Volgende woord <ArrowRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODE 4: YOUTUBE VIDEOS */}
+      {selectedMode === 'videos' && (
+        <div>
+          <div className="companion-card" style={{ padding: 18, marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <LaleMascot mood="happy" size={56} />
+              <div>
+                <strong style={{ fontSize: 15.5 }}>
+                  YouTube lessen voor {category.name}
+                </strong>
+                <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 2 }}>
+                  Kijk korte video&apos;s om de echte Turkse klank en zinnen te horen!
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = customYtQuery.trim()
+                  ? `Turks leren ${customYtQuery.trim()}`
+                  : category.youtubeSearchQuery;
+                openYouTubeSearch(q);
+              }}
+              style={{ display: 'flex', gap: 8, marginTop: 14 }}
+            >
+              <div style={{ position: 'relative', flex: 1 }}>
+                <Search
+                  size={16}
+                  style={{
+                    position: 'absolute',
+                    left: 14,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--ink-muted)',
+                  }}
+                />
+                <input
+                  type="text"
+                  className="search-input"
+                  placeholder={`Zoek YouTube video over ${category.name.toLowerCase()}...`}
+                  value={customYtQuery}
+                  onChange={(e) => setCustomYtQuery(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn-coral" style={{ padding: '10px 18px' }}>
+                Zoek
+              </button>
+            </form>
+          </div>
+
+          <div className="video-grid">
+            {videos.map((video) => (
+              <div
+                key={video.id}
+                style={{
+                  background: 'var(--bg-card)',
+                  border: '1.5px solid var(--border-ink)',
+                  borderRadius: 22,
+                  padding: 18,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span
+                      className="mono-label"
+                      style={{
+                        background: category.softBg,
+                        color: category.accentText,
+                        padding: '3px 9px',
+                        borderRadius: 999,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {video.level} • {video.duration}
+                    </span>
+                    <Youtube size={20} color="#E62117" />
+                  </div>
+                  <h3 className="serif-title" style={{ fontSize: 18, marginTop: 10 }}>
+                    {video.title}
+                  </h3>
+                  <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 6, lineHeight: 1.45 }}>
+                    {video.description}
+                  </p>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginTop: 14,
+                  }}
+                >
+                  <span className="mono-label">{video.channel}</span>
+                  <button
+                    className="btn-dark"
+                    style={{ padding: '8px 14px', fontSize: 12.5 }}
+                    onClick={() => openYouTubeSearch(video.searchQuery)}
+                  >
+                    Open op YouTube <ExternalLink size={13} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <button
+            className="btn-soft"
+            style={{ width: '100%', padding: '13px', justifyContent: 'center', marginTop: 14 }}
+            onClick={() => openYouTubeSearch(category.youtubeSearchQuery)}
+          >
+            <Youtube size={17} color="#E62117" />
+            Meer YouTube-video&apos;s vinden voor {category.name}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

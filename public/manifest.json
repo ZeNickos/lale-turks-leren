@@ -1,0 +1,26 @@
+{
+  "name": "Lale — Leer Turks met Plaatjes",
+  "short_name": "Lale Turks",
+  "description": "Leer vloeiend Turks vanaf 0 met 1.000+ woorden, plaatjes, flashcards, audio, quizjes en echte gesprekken.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F3EFE6",
+  "theme_color": "#F3EFE6",
+  "lang": "nl",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

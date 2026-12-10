@@ -1,0 +1,95 @@
+export type CefrLevel = 'A1' | 'A2' | 'B1';
+
+export type CategoryId =
+  | 'meest-gebruikt'
+  | 'cijfers-tijd'
+  | 'familie'
+  | 'dieren'
+  | 'eten-drinken'
+  | 'dagelijks'
+  | 'kleding'
+  | 'lichaam'
+  | 'kleuren-vormen'
+  | 'reizen'
+  | 'werkwoorden'
+  | 'gevoelens'
+  | 'gesprekken'
+  | 'cultuur'
+  | 'maatschappij'
+  | 'grammatica';
+
+export type TabId = 'vandaag' | 'leren' | 'gesprek' | 'woorden' | 'voortgang';
+
+export type LearnMode = 'les' | 'quiz' | 'flashcards' | 'spreken' | 'videos';
+
+export interface VocabItem {
+  id: string;
+  categoryId: CategoryId;
+  turkish: string;
+  dutch: string;
+  phonetic: string;
+  exampleTr: string;
+  exampleNl: string;
+  visualTip: string;
+  illustration: string;
+  emoji?: string;
+  isGrammar?: boolean;
+  grammarRule?: string;
+}
+
+export interface YouTubeLesson {
+  id: string;
+  categoryId: CategoryId;
+  title: string;
+  channel: string;
+  duration: string;
+  level: 'Beginner 0' | 'A1 Basis' | 'A2 Dagelijks' | 'B1 Vloeiend';
+  description: string;
+  searchQuery: string;
+}
+
+export interface Category {
+  id: CategoryId;
+  level: CefrLevel;
+  name: string;
+  turkishName: string;
+  shortDesc: string;
+  color: string;
+  softBg: string;
+  accentText: string;
+  tabLabel: string;
+  iconEmoji: string;
+  youtubeSearchQuery: string;
+}
+
+export interface DailyQuest {
+  id: string;
+  title: string;
+  description: string;
+  target: number;
+  xpReward: number;
+  actionTab: TabId;
+  actionCategory?: CategoryId;
+  actionMode?: LearnMode;
+  type: 'learn_words' | 'flashcards' | 'speak' | 'listen';
+}
+
+export interface UserProgress {
+  userName: string;
+  dailyGoalMinutes: number;
+  onboarded: boolean;
+  xp: number;
+  streak: number;
+  lastActiveDate: string;
+  learnedWordIds: string[];
+  reviewWordIds: string[];
+  spokenWordIds: string[];
+  dailyCounts: {
+    date: string;
+    wordsLearned: number;
+    flashcardsDone: number;
+    spokenDone: number;
+    audioListened: number;
+    claimedQuestIds: string[];
+  };
+}
