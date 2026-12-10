@@ -23,7 +23,7 @@ import {
   getVocabForDirection,
   getYouTubeLessonsForDirection,
 } from '../data/curriculum';
-import { CategoryId, LearningDirection, LearnMode, UserProgress } from '../types';
+import { CategoryId, CefrLevel, LearningDirection, LearnMode, UserProgress } from '../types';
 import { WordIllustration } from './WordIllustration';
 import { LaleMascot, MascotMood } from './LaleMascot';
 import { QuizMode } from './QuizMode';
@@ -46,10 +46,12 @@ import {
 
 interface LearnViewProps {
   direction: LearningDirection;
+  viewMode: 'categories' | 'session';
   selectedCategory: CategoryId;
   selectedMode: LearnMode;
   progress: UserProgress;
-  onBackToCategories: () => void;
+  onSelectCategory: (cat: CategoryId) => void;
+  onShowCategories: () => void;
   onSelectMode: (mode: LearnMode) => void;
   onMarkLearned: (wordId: string) => void;
   onFlashcardResult: (wordId: string, known: boolean) => void;
@@ -59,16 +61,19 @@ interface LearnViewProps {
 
 export const LearnView: React.FC<LearnViewProps> = ({
   direction,
+  viewMode,
   selectedCategory,
   selectedMode,
   progress,
-  onBackToCategories,
+  onSelectCategory,
+  onShowCategories,
   onSelectMode,
   onMarkLearned,
   onFlashcardResult,
   onSpokenSuccess,
   onListenAudio,
 }) => {
+  const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
   const ui = getUiText(direction);
   const targetLang = getTargetLangCode(direction);
   const recLang = getRecognitionLang(direction);
@@ -369,9 +374,158 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const isFocusSession =
     (selectedMode === 'slimstampen' || selectedMode === 'quiz') && !focusMenuOpen;
 
+  // ============================================
+  // CATEGORIES OVERVIEW (Home screen of Leren!)
+  // ============================================
+  if (viewMode === 'categories') {
+    const visibleCategories =
+      levelFilter === 'ALL'
+        ? CATEGORIES
+        : CATEGORIES.filter((c) => c.level === levelFilter);
+
+    return (
+      <div>
+        <div className="section-head" style={{ marginTop: 0 }}>
+          <div>
+            <h1 className="serif-title" style={{ fontSize: 28 }}>
+              {ui.home.chooseCategory}
+            </h1>
+            <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginTop: 3 }}>
+              {ui.home.categoryMeta(CATEGORIES.length, allVocab.length)}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
+              <button
+                key={lvl}
+                className={`quick-chip ${levelFilter === lvl ? 'primary' : ''}`}
+                style={{ padding: '6px 12px', fontSize: 12 }}
+                onClick={() => setLevelFilter(lvl)}
+              >
+                {lvl === 'ALL'
+                  ? ui.home.filterAll(CATEGORIES.length)
+                  : lvl === 'A1'
+                  ? ui.home.filterA1
+                  : lvl === 'A2'
+                  ? ui.home.filterA2
+                  : lvl === 'B1'
+                  ? ui.home.filterB1
+                  : ui.home.filterB2}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Quick resume card for the last active category */}
+        <button
+          className="companion-card"
+          onClick={() => onSelectCategory(category.id)}
+          style={{
+            width: '100%',
+            textAlign: 'left',
+            marginBottom: 16,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            background: category.softBg,
+            cursor: 'pointer',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontSize: 28 }}>{category.iconEmoji}</span>
+            <div>
+              <span className="mono-label" style={{ color: category.accentText, fontWeight: 700 }}>
+                {uiLang === 'tr' ? 'KALDIĞIN YERDEN DEVAM ET' : 'GA VERDER WAAR JE GEBLEVEN BENT'}
+              </span>
+              <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
+                {catDisp.title}
+              </div>
+            </div>
+          </div>
+          <span className="btn-dark" style={{ padding: '8px 14px', fontSize: 12.5, flexShrink: 0 }}>
+            {uiLang === 'tr' ? 'Devam et' : 'Verder'} <ArrowRight size={14} />
+          </span>
+        </button>
+
+        <div className="category-grid">
+          {visibleCategories.map((cat) => {
+            const disp = getCategoryDisplay(cat, direction);
+            const catWords = allVocab.filter((w) => w.categoryId === cat.id);
+            const learnedInCat = catWords.filter((w) =>
+              progress.learnedWordIds.includes(w.id)
+            ).length;
+            const sampleWord = catWords[0];
+
+            return (
+              <button
+                key={cat.id}
+                className="category-tile"
+                style={{ background: cat.color }}
+                onClick={() => onSelectCategory(cat.id)}
+              >
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                    }}
+                  >
+                    <span
+                      className="mono-label"
+                      style={{
+                        color: cat.accentText,
+                        fontWeight: 700,
+                        background: 'rgba(255,255,255,0.55)',
+                        padding: '2px 7px',
+                        borderRadius: 999,
+                      }}
+                    >
+                      {cat.level}
+                    </span>
+                    <span
+                      className="mono-label"
+                      style={{ color: cat.accentText, fontWeight: 700 }}
+                    >
+                      {learnedInCat}/{catWords.length}
+                    </span>
+                  </div>
+                  <h3>{disp.title}</h3>
+                  <p
+                    style={{
+                      fontSize: 12.5,
+                      color: 'rgba(31, 30, 28, 0.78)',
+                      marginTop: 4,
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    {disp.shortDesc}
+                  </p>
+                </div>
+                {sampleWord && (
+                  <div style={{ alignSelf: 'flex-end', marginTop: 8 }}>
+                    <WordIllustration
+                      name={sampleWord.illustration}
+                      emoji={sampleWord.emoji}
+                      bg={cat.softBg}
+                      size={58}
+                    />
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
-      {/* Clean top navigation bar: Back to Categories (Home) + Active Category + Chunk toggle */}
+      {/* Clean top navigation bar: Back to Categories (stays inside Leren!) + Active Category + Chunk toggle */}
       <div
         style={{
           display: 'flex',
@@ -391,7 +545,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
           style={{ padding: '6px 12px', fontSize: 12.5, background: '#FFFFFF' }}
           onClick={() => {
             stopSpeaking();
-            onBackToCategories();
+            onShowCategories();
           }}
         >
           <ArrowLeft size={14} />{' '}

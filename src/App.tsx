@@ -55,8 +55,30 @@ export function App() {
     loadProgress(loadDirection())
   );
   const [activeTab, setActiveTab] = useState<TabId>('vandaag');
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId>('meest-gebruikt');
-  const [selectedMode, setSelectedMode] = useState<LearnMode>('les');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId>(() => {
+    try {
+      const saved = localStorage.getItem('dodo_last_category_v1') as CategoryId | null;
+      return saved || 'meest-gebruikt';
+    } catch {
+      return 'meest-gebruikt';
+    }
+  });
+  const [selectedMode, setSelectedMode] = useState<LearnMode>(() => {
+    try {
+      const saved = localStorage.getItem('dodo_last_mode_v1') as LearnMode | null;
+      return saved || 'slimstampen';
+    } catch {
+      return 'slimstampen';
+    }
+  });
+  const [learnViewMode, setLearnViewMode] = useState<'categories' | 'session'>(() => {
+    try {
+      const saved = localStorage.getItem('dodo_learn_screen_v1');
+      return saved === 'session' ? 'session' : 'categories';
+    } catch {
+      return 'categories';
+    }
+  });
   const [toast, setToast] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState(progress.userName || '');
   const [onboardingStep, setOnboardingStep] = useState<'language' | 'name'>('language');
@@ -197,9 +219,25 @@ export function App() {
     );
   };
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('dodo_last_category_v1', selectedCategory);
+      localStorage.setItem('dodo_last_mode_v1', selectedMode);
+      localStorage.setItem('dodo_learn_screen_v1', learnViewMode);
+    } catch {
+      // ignore
+    }
+  }, [selectedCategory, selectedMode, learnViewMode]);
+
   const handleJumpToLearn = (cat: CategoryId, mode: LearnMode) => {
     setSelectedCategory(cat);
     setSelectedMode(mode);
+    setLearnViewMode('session');
+    setActiveTab('leren');
+  };
+
+  const handleOpenCategories = () => {
+    setLearnViewMode('categories');
     setActiveTab('leren');
   };
 
@@ -670,6 +708,7 @@ export function App() {
             onSendPartnerNote={handleSendPartnerNote}
             onSrsReview={handleSrsReview}
             onJumpToLearn={handleJumpToLearn}
+            onOpenCategories={handleOpenCategories}
             onOpenGrammar={() => setActiveTab('grammatica')}
             onOpenConversations={() => setActiveTab('gesprek')}
             onClaimQuest={handleClaimQuest}
@@ -680,10 +719,15 @@ export function App() {
         {activeTab === 'leren' && (
           <LearnView
             direction={direction}
+            viewMode={learnViewMode}
             selectedCategory={selectedCategory}
             selectedMode={selectedMode}
             progress={progress}
-            onBackToCategories={() => setActiveTab('vandaag')}
+            onSelectCategory={(cat) => {
+              setSelectedCategory(cat);
+              setLearnViewMode('session');
+            }}
+            onShowCategories={() => setLearnViewMode('categories')}
             onSelectMode={setSelectedMode}
             onMarkLearned={handleMarkLearned}
             onFlashcardResult={handleFlashcardResult}

@@ -18,7 +18,6 @@ import {
 } from '../data/curriculum';
 import {
   CategoryId,
-  CefrLevel,
   LearningDirection,
   LearnMode,
   PartnerNote,
@@ -30,7 +29,6 @@ import { PartnerSyncCard } from './PartnerSyncCard';
 import { speakText } from '../utils/speech';
 import { getDueSrsWordIds } from '../utils/storage';
 import {
-  getCategoryDisplay,
   getTargetLangCode,
   getUiText,
   resolveVocabItem,
@@ -48,6 +46,7 @@ interface HomeViewProps {
   onSendPartnerNote: (targetText: string, nativeText: string) => void;
   onSrsReview: (wordId: string, remembered: boolean) => void;
   onJumpToLearn: (categoryId: CategoryId, mode: LearnMode) => void;
+  onOpenCategories: () => void;
   onOpenGrammar: () => void;
   onOpenConversations: () => void;
   onClaimQuest: (questId: string, xp: number) => void;
@@ -66,12 +65,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onSendPartnerNote,
   onSrsReview,
   onJumpToLearn,
+  onOpenCategories,
   onOpenGrammar,
   onOpenConversations,
   onClaimQuest,
   onListenAudio,
 }) => {
-  const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
   const [srsOpen, setSrsOpen] = useState(false);
   const [srsFlipped, setSrsFlipped] = useState(false);
   const isTr = direction === 'tr-nl';
@@ -129,11 +128,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
       : progress.learnedWordIds.length === 0
       ? ui.home.zeroWords(vocabList.length)
       : ui.home.someWords(progress.learnedWordIds.length, vocabList.length);
-
-  const visibleCategories =
-    levelFilter === 'ALL'
-      ? CATEGORIES
-      : CATEGORIES.filter((c) => c.level === levelFilter);
 
   return (
     <div>
@@ -516,107 +510,34 @@ export const HomeView: React.FC<HomeViewProps> = ({
         })}
       </div>
 
-      {/* Categories Grid */}
-      <div className="section-head">
+      {/* Compact shortcut to the Categories Overview inside Leren */}
+      <button
+        className="companion-card"
+        onClick={onOpenCategories}
+        style={{
+          marginTop: 18,
+          width: '100%',
+          textAlign: 'left',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          background: 'var(--yellow-soft)',
+          cursor: 'pointer',
+        }}
+      >
         <div>
-          <h2>{ui.home.chooseCategory}</h2>
-          <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 2 }}>
+          <strong style={{ fontSize: 16 }}>
+            📚 {ui.home.chooseCategory} ({CATEGORIES.length})
+          </strong>
+          <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
             {ui.home.categoryMeta(CATEGORIES.length, vocabList.length)}
           </p>
         </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
-            <button
-              key={lvl}
-              className={`quick-chip ${levelFilter === lvl ? 'primary' : ''}`}
-              style={{ padding: '6px 12px', fontSize: 12 }}
-              onClick={() => setLevelFilter(lvl)}
-            >
-              {lvl === 'ALL'
-                ? ui.home.filterAll(CATEGORIES.length)
-                : lvl === 'A1'
-                ? ui.home.filterA1
-                : lvl === 'A2'
-                ? ui.home.filterA2
-                : lvl === 'B1'
-                ? ui.home.filterB1
-                : ui.home.filterB2}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="category-grid">
-        {visibleCategories.map((cat) => {
-          const catDisp = getCategoryDisplay(cat, direction);
-          const catWords = vocabList.filter((w) => w.categoryId === cat.id);
-          const learnedInCat = catWords.filter((w) =>
-            progress.learnedWordIds.includes(w.id)
-          ).length;
-          const sampleWord = catWords[0];
-
-          return (
-            <button
-              key={cat.id}
-              className="category-tile"
-              style={{ background: cat.color }}
-              onClick={() => onJumpToLearn(cat.id, 'les')}
-            >
-              <div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 6,
-                  }}
-                >
-                  <span
-                    className="mono-label"
-                    style={{
-                      color: cat.accentText,
-                      fontWeight: 700,
-                      background: 'rgba(255,255,255,0.55)',
-                      padding: '2px 7px',
-                      borderRadius: 999,
-                    }}
-                  >
-                    {cat.level}
-                  </span>
-                  <span
-                    className="mono-label"
-                    style={{ color: cat.accentText, fontWeight: 700 }}
-                  >
-                    {learnedInCat}/{catWords.length}
-                  </span>
-                </div>
-                <h3>{catDisp.title}</h3>
-                <p
-                  style={{
-                    fontSize: 12.5,
-                    color: 'rgba(31, 30, 28, 0.78)',
-                    marginTop: 4,
-                    lineHeight: 1.35,
-                  }}
-                >
-                  {catDisp.shortDesc}
-                </p>
-              </div>
-              {sampleWord && (
-                <div style={{ alignSelf: 'flex-end', marginTop: 8 }}>
-                  <WordIllustration
-                    name={sampleWord.illustration}
-                    emoji={sampleWord.emoji}
-                    bg={cat.softBg}
-                    size={58}
-                  />
-                </div>
-              )}
-            </button>
-          );
-        })}
-      </div>
+        <span className="btn-dark" style={{ padding: '8px 14px', fontSize: 12.5, flexShrink: 0 }}>
+          {isTr ? 'Öğren’e git' : 'Naar Leren'} <ArrowRight size={14} />
+        </span>
+      </button>
     </div>
   );
 };
