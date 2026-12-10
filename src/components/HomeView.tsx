@@ -22,6 +22,7 @@ import {
 } from '../types';
 import { LaleMascot } from './LaleMascot';
 import { WordIllustration } from './WordIllustration';
+import { PartnerSyncCard } from './PartnerSyncCard';
 import { speakText } from '../utils/speech';
 import {
   getCategoryDisplay,
@@ -33,6 +34,11 @@ import {
 interface HomeViewProps {
   direction: LearningDirection;
   progress: UserProgress;
+  coupleCode: string;
+  syncStatus: 'idle' | 'connecting' | 'synced' | 'error';
+  partnerProgress: UserProgress | null;
+  onConnectCode: (code: string) => void;
+  onDisconnectCode: () => void;
   onJumpToLearn: (categoryId: CategoryId, mode: LearnMode) => void;
   onOpenConversations: () => void;
   onClaimQuest: (questId: string, xp: number) => void;
@@ -42,6 +48,11 @@ interface HomeViewProps {
 export const HomeView: React.FC<HomeViewProps> = ({
   direction,
   progress,
+  coupleCode,
+  syncStatus,
+  partnerProgress,
+  onConnectCode,
+  onDisconnectCode,
   onJumpToLearn,
   onOpenConversations,
   onClaimQuest,
@@ -184,6 +195,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Live Partner Progress & Cloud Sync Card */}
+      <PartnerSyncCard
+        direction={direction}
+        coupleCode={coupleCode}
+        syncStatus={syncStatus}
+        myProgress={progress}
+        partnerProgress={partnerProgress}
+        onConnectCode={onConnectCode}
+        onDisconnect={onDisconnectCode}
+      />
 
       {/* Daily Mini-Assignments */}
       <div className="section-head">

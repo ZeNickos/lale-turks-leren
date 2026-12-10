@@ -15,16 +15,27 @@ import { LearningDirection, UserProgress } from '../types';
 import { getLevelInfo } from '../utils/storage';
 import { getCategoryDisplay, getUiText } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
+import { PartnerSyncCard } from './PartnerSyncCard';
 
 interface ProgressViewProps {
   direction: LearningDirection;
   progress: UserProgress;
+  coupleCode: string;
+  syncStatus: 'idle' | 'connecting' | 'synced' | 'error';
+  partnerProgress: UserProgress | null;
+  onConnectCode: (code: string) => void;
+  onDisconnectCode: () => void;
   onRestoreProgress?: (restored: UserProgress) => void;
 }
 
 export const ProgressView: React.FC<ProgressViewProps> = ({
   direction,
   progress,
+  coupleCode,
+  syncStatus,
+  partnerProgress,
+  onConnectCode,
+  onDisconnectCode,
   onRestoreProgress,
 }) => {
   const ui = getUiText(direction);
@@ -128,6 +139,18 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
         <h1 className="serif-title" style={{ fontSize: 30, marginTop: 2 }}>
           {ui.progress.title}
         </h1>
+      </div>
+
+      <div style={{ marginBottom: 18 }}>
+        <PartnerSyncCard
+          direction={direction}
+          coupleCode={coupleCode}
+          syncStatus={syncStatus}
+          myProgress={progress}
+          partnerProgress={partnerProgress}
+          onConnectCode={onConnectCode}
+          onDisconnect={onDisconnectCode}
+        />
       </div>
 
       <div className="progress-grid">

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -27,6 +27,14 @@ import {
 import { getVocabForDirection } from './data/curriculum';
 import { getUiText } from './utils/i18n';
 import { stopSpeaking } from './utils/speech';
+import {
+  connectAndMergeCloud,
+  loadCoupleCode,
+  mergeProgress,
+  pushProgressToCloud,
+  saveCoupleCode,
+  subscribeCoupleProgress,
+} from './utils/firebaseSync';
 import { LaleMascot } from './components/LaleMascot';
 import { HomeView } from './components/HomeView';
 import { LearnView } from './components/LearnView';
@@ -44,6 +52,10 @@ export function App() {
   const [selectedMode, setSelectedMode] = useState<LearnMode>('les');
   const [toast, setToast] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState(progress.userName || '');
+  const [coupleCode, setCoupleCode] = useState<string>(() => loadCoupleCode());
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'connecting' | 'synced' | 'error'>('idle');
+  const [partnerProgress, setPartnerProgress] = useState<UserProgress | null>(null);
+  const applyingCloudRef = useRef(false);
 
   const ui = getUiText(direction);
   const vocabList = getVocabForDirection(direction);
@@ -52,9 +64,91 @@ export function App() {
     requestPersistentStorage();
   }, []);
 
+  // Save locally + push to Firebase Cloud whenever progress changes
   useEffect(() => {
     saveProgress(progress, direction);
-  }, [progress, direction]);
+    if (coupleCode && !applyingCloudRef.current) {
+      pushProgressToCloud(coupleCode, direction, progress).catch(() => {});
+    }
+  }, [progress, direction, coupleCode]);
+
+  // Real-time Firestore listener for both your cross-device progress and your partner's progress
+  useEffect(() => {
+    if (!coupleCode) {
+      setSyncStatus('idle');
+      setPartnerProgress(null);
+      return;
+    }
+
+    setSyncStatus('connecting');
+    let cancelled = false;
+
+    connectAndMergeCloud(coupleCode, direction, loadProgress(direction))
+      .then(({ mergedMine, partner }) => {
+        if (cancelled) return;
+        applyingCloudRef.current = true;
+        setProgress(mergedMine);
+        setPartnerProgress(partner);
+        setSyncStatus('synced');
+        setTimeout(() => {
+          applyingCloudRef.current = false;
+        }, 120);
+      })
+      .catch(() => {
+        if (!cancelled) setSyncStatus('error');
+      });
+
+    const unsub = subscribeCoupleProgress(
+      coupleCode,
+      direction,
+      ({ myCloudProgress, partnerProgress: pProg }) => {
+        if (cancelled) return;
+        setPartnerProgress(pProg);
+        setSyncStatus('synced');
+        if (myCloudProgress) {
+          setProgress((prev) => {
+            const merged = mergeProgress(prev, myCloudProgress);
+            const changed =
+              merged.xp !== prev.xp ||
+              merged.streak !== prev.streak ||
+              merged.learnedWordIds.length !== prev.learnedWordIds.length ||
+              merged.spokenWordIds.length !== prev.spokenWordIds.length;
+            if (!changed) return prev;
+            applyingCloudRef.current = true;
+            setTimeout(() => {
+              applyingCloudRef.current = false;
+            }, 120);
+            return merged;
+          });
+        }
+      },
+      () => {
+        if (!cancelled) setSyncStatus('error');
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [coupleCode, direction]);
+
+  const handleConnectCode = (code: string) => {
+    saveCoupleCode(code);
+    setCoupleCode(code);
+    showToast(
+      direction === 'tr-nl'
+        ? `☁️ "${code}" koduyla bağlandı!`
+        : `☁️ Gekoppeld met code "${code}"!`
+    );
+  };
+
+  const handleDisconnectCode = () => {
+    saveCoupleCode('');
+    setCoupleCode('');
+    setPartnerProgress(null);
+    setSyncStatus('idle');
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -372,6 +466,11 @@ export function App() {
           <HomeView
             direction={direction}
             progress={progress}
+            coupleCode={coupleCode}
+            syncStatus={syncStatus}
+            partnerProgress={partnerProgress}
+            onConnectCode={handleConnectCode}
+            onDisconnectCode={handleDisconnectCode}
             onJumpToLearn={handleJumpToLearn}
             onOpenConversations={() => setActiveTab('gesprek')}
             onClaimQuest={handleClaimQuest}
@@ -416,6 +515,11 @@ export function App() {
           <ProgressView
             direction={direction}
             progress={progress}
+            coupleCode={coupleCode}
+            syncStatus={syncStatus}
+            partnerProgress={partnerProgress}
+            onConnectCode={handleConnectCode}
+            onDisconnectCode={handleDisconnectCode}
             onRestoreProgress={(restored) => {
               setProgress(restored);
               showToast(ui.toasts.restored);
