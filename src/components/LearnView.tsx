@@ -91,6 +91,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const [customYtQuery, setCustomYtQuery] = useState('');
 
   const [isListening, setIsListening] = useState(false);
+  const [shadowingMode, setShadowingMode] = useState(false);
   const [speechResult, setSpeechResult] = useState<PronunciationResult | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -116,6 +117,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
     setSpeechError(null);
   };
 
+  // Only reset to first unlearned word when category or language direction changes
+  // (so switching between Plaatjes, Oefenen, Flashcards, Spreek in keeps your exact spot!)
   useEffect(() => {
     const freshWords = getVocabForDirection(direction).filter(
       (w) => w.categoryId === selectedCategory
@@ -131,7 +134,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
     setSpeechError(null);
     stopListening();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCategory, selectedMode, direction]);
+  }, [selectedCategory, direction]);
+
+  useEffect(() => {
+    setFlipped(false);
+    setSpeechResult(null);
+    setSpeechError(null);
+    stopListening();
+  }, [selectedMode]);
 
   const rawCurrent = words[index] || words[0];
   const currentWord = rawCurrent ? resolveVocabItem(rawCurrent, direction) : null;
@@ -204,7 +214,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
         alternatives.push(event.results[0][i].transcript);
       }
 
-      const targetPhrase = currentWord.target.split('/')[0].trim();
+      const targetPhrase = shadowingMode
+        ? currentWord.exampleTarget.split('|')[0].trim()
+        : currentWord.target.split('/')[0].trim();
       let best = evaluatePronunciation(targetPhrase, alternatives[0] || '', uiLang);
       for (const alt of alternatives.slice(1)) {
         const candidate = evaluatePronunciation(targetPhrase, alt, uiLang);
@@ -395,12 +407,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
         </button>
       </div>
 
-      {/* MODE 0: QUIZ */}
+      {/* MODE 0: QUIZ (Synced to current category index!) */}
       {selectedMode === 'quiz' && (
         <QuizMode
           direction={direction}
           category={category}
           words={words}
+          currentIndex={index}
+          onIndexChange={setIndex}
           onCorrectAnswer={(wordId) => onMarkLearned(wordId)}
           onListenAudio={onListenAudio}
         />
@@ -695,16 +709,51 @@ export const LearnView: React.FC<LearnViewProps> = ({
         </div>
       )}
 
-      {/* MODE 3: SPEAKING PRACTICE */}
+      {/* MODE 3: SPEAKING & SHADOWING PRACTICE */}
       {selectedMode === 'spreken' && currentWord && (
         <div className="lesson-card" style={{ maxWidth: 660, margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
             <span className="mono-label">
               {ui.learn.speakCount(index + 1, words.length)}
             </span>
-            <span className="mono-label" style={{ color: '#B03520', fontWeight: 700 }}>
-              +20 XP
-            </span>
+            <div
+              style={{
+                display: 'inline-flex',
+                background: 'rgba(31,30,28,0.06)',
+                padding: 3,
+                borderRadius: 999,
+                gap: 4,
+              }}
+            >
+              <button
+                className={`quick-chip ${!shadowingMode ? 'primary' : ''}`}
+                style={{ border: 'none', padding: '5px 11px', fontSize: 11.5 }}
+                onClick={() => {
+                  setShadowingMode(false);
+                  setSpeechResult(null);
+                }}
+              >
+                {direction === 'tr-nl' ? 'Kelime' : 'Woord'}
+              </button>
+              <button
+                className={`quick-chip ${shadowingMode ? 'primary' : ''}`}
+                style={{ border: 'none', padding: '5px 11px', fontSize: 11.5 }}
+                onClick={() => {
+                  setShadowingMode(true);
+                  setSpeechResult(null);
+                }}
+              >
+                🔁 Shadowing ({direction === 'tr-nl' ? 'Tam cümle' : 'Hele zin'})
+              </button>
+            </div>
           </div>
 
           <div
@@ -726,26 +775,50 @@ export const LearnView: React.FC<LearnViewProps> = ({
           </div>
 
           <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginTop: 10 }}>
-            {ui.learn.speakPrompt}
+            {shadowingMode
+              ? direction === 'tr-nl'
+                ? 'Cümleyi dinle ve ritmiyle hemen tekrar et (Shadowing):'
+                : 'Luister naar de zin en spreek hem direct op ritme na (Shadowing):'
+              : ui.learn.speakPrompt}
           </p>
-          <div className="turkish-word-big" style={{ fontSize: 34 }}>
-            {currentWord.target.split('/')[0].trim()}
+          <div
+            className="turkish-word-big"
+            style={{ fontSize: shadowingMode ? 24 : 34, lineHeight: 1.25 }}
+          >
+            {shadowingMode
+              ? currentWord.exampleTarget.split('|')[0].trim()
+              : currentWord.target.split('/')[0].trim()}
           </div>
-          <div className="phonetic-pill">🗣️ {currentWord.phonetic}</div>
-          <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-muted)' }}>
-            {ui.learn.meaning}: {currentWord.native}
+          {!shadowingMode && <div className="phonetic-pill">🗣️ {currentWord.phonetic}</div>}
+          <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-muted)', marginTop: shadowingMode ? 8 : 0 }}>
+            {ui.learn.meaning}:{' '}
+            {shadowingMode ? currentWord.exampleNative : currentWord.native}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12 }}>
             <button
               className="btn-soft"
-              onClick={() => handlePlayAudio(currentWord.target.split('/')[0].trim(), false)}
+              onClick={() =>
+                handlePlayAudio(
+                  shadowingMode
+                    ? currentWord.exampleTarget.split('|')[0].trim()
+                    : currentWord.target.split('/')[0].trim(),
+                  false
+                )
+              }
             >
               <Volume2 size={15} /> {ui.learn.listenFirst}
             </button>
             <button
               className="btn-soft"
-              onClick={() => handlePlayAudio(currentWord.target.split('/')[0].trim(), true)}
+              onClick={() =>
+                handlePlayAudio(
+                  shadowingMode
+                    ? currentWord.exampleTarget.split('|')[0].trim()
+                    : currentWord.target.split('/')[0].trim(),
+                  true
+                )
+              }
             >
               <Snail size={15} /> {ui.learn.slow}
             </button>

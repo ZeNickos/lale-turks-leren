@@ -7,7 +7,7 @@ import {
   setDoc,
   Unsubscribe,
 } from 'firebase/firestore';
-import { LearningDirection, UserProgress } from '../types';
+import { LearningDirection, PartnerNote, UserProgress } from '../types';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAdFx3FkEU2FDrtM24fBT-ySX2a29kmGOM',
@@ -110,6 +110,14 @@ export function mergeProgress(
     ? local.dailyCounts
     : cloud.dailyCounts || local.dailyCounts;
 
+  const mergedSrs = { ...(cloud.srsData || {}), ...(local.srsData || {}) };
+  for (const [k, cVal] of Object.entries(cloud.srsData || {})) {
+    const lVal = local.srsData?.[k];
+    if (!lVal || cVal.level > lVal.level || cVal.nextReviewDate > lVal.nextReviewDate) {
+      mergedSrs[k] = cVal;
+    }
+  }
+
   return {
     ...local,
     userName: local.userName || cloud.userName || '',
@@ -123,6 +131,7 @@ export function mergeProgress(
     learnedWordIds: mergedLearned,
     spokenWordIds: mergedSpoken,
     reviewWordIds: mergedReview,
+    srsData: mergedSrs,
     dailyCounts: mergedDaily,
   };
 }
@@ -130,6 +139,17 @@ export function mergeProgress(
 export interface CoupleCloudSnapshot {
   myCloudProgress: UserProgress | null;
   partnerProgress: UserProgress | null;
+  latestNote: PartnerNote | null;
+}
+
+export async function sendPartnerNoteToCloud(
+  coupleCode: string,
+  note: PartnerNote
+): Promise<void> {
+  const clean = normalizeCoupleCode(coupleCode);
+  if (!clean) return;
+  const ref = doc(db, 'couples', clean);
+  await setDoc(ref, { latestNote: note }, { merge: true });
 }
 
 /**
@@ -202,6 +222,7 @@ export function subscribeCoupleProgress(
       onUpdate({
         myCloudProgress: (data?.[myField] as UserProgress | undefined) || null,
         partnerProgress: (data?.[partnerField] as UserProgress | undefined) || null,
+        latestNote: (data?.latestNote as PartnerNote | undefined) || null,
       });
     },
     (err) => {

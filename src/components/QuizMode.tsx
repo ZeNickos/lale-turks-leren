@@ -1,10 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Headphones,
   HelpCircle,
   Keyboard,
   ListChecks,
+  Puzzle,
+  RotateCcw,
+  Snail,
   Sparkles,
   TextCursorInput,
   Volume2,
@@ -16,13 +20,16 @@ import { WordIllustration } from './WordIllustration';
 import { evaluateTurkishResponse, speakText } from '../utils/speech';
 import { getTargetLangCode, getUiText, resolveVocabItem } from '../utils/i18n';
 
-type QuizSubMode = 'keuze' | 'zin' | 'typen';
+type QuizSubMode = 'keuze' | 'zin' | 'bouwen' | 'luister' | 'typen';
 
 interface QuizModeProps {
   direction: LearningDirection;
   category: Category;
   words: VocabItem[];
+  currentIndex?: number;
+  onIndexChange?: (nextIndex: number) => void;
   onCorrectAnswer: (wordId: string, xp: number) => void;
+  onWrongAnswer?: (wordId: string) => void;
   onListenAudio: () => void;
 }
 
@@ -60,24 +67,48 @@ function buildSentenceBlank(targetWord: string, exampleTarget: string): {
   };
 }
 
+function splitSentenceWords(sentence: string): string[] {
+  // Take first clause if separated by | or →
+  const primary = sentence.split('|')[0].split('→')[0].trim();
+  return primary
+    .replace(/[.,!?"]/g, '')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
 export const QuizMode: React.FC<QuizModeProps> = ({
   direction,
   category,
   words,
+  currentIndex,
+  onIndexChange,
   onCorrectAnswer,
+  onWrongAnswer,
   onListenAudio,
 }) => {
   const ui = getUiText(direction);
+  const isTr = direction === 'tr-nl';
   const targetLang = getTargetLangCode(direction);
-  const helperKeys = direction === 'tr-nl' ? DUTCH_CHARS : TURKISH_CHARS;
+  const helperKeys = isTr ? DUTCH_CHARS : TURKISH_CHARS;
 
   const [subMode, setSubMode] = useState<QuizSubMode>('keuze');
-  const [idx, setIdx] = useState(0);
+  const [internalIdx, setInternalIdx] = useState(currentIndex ?? 0);
+  const idx = typeof currentIndex === 'number' ? currentIndex : internalIdx;
+
+  const setIdx = (next: number) => {
+    const wrapped = ((next % words.length) + words.length) % words.length;
+    setInternalIdx(wrapped);
+    onIndexChange?.(wrapped);
+  };
+
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [typedValue, setTypedValue] = useState('');
   const [result, setResult] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [showHint, setShowHint] = useState(false);
   const [streak, setStreak] = useState(0);
+
+  // Sentence Builder state
+  const [builtIndices, setBuiltIndices] = useState<number[]>([]);
 
   const rawWord = words[idx % words.length] || words[0];
   const currentWord = useMemo(
@@ -85,15 +116,42 @@ export const QuizMode: React.FC<QuizModeProps> = ({
     [rawWord, direction]
   );
 
+  // Reset per-question interaction state whenever word or subMode changes
+  useEffect(() => {
+    setSelectedOption(null);
+    setTypedValue('');
+    setResult('idle');
+    setShowHint(false);
+    setBuiltIndices([]);
+  }, [currentWord.id, subMode]);
+
   const sentenceData = useMemo(
     () => buildSentenceBlank(currentWord.target, currentWord.exampleTarget),
     [currentWord]
   );
 
+  const sentenceTokens = useMemo(
+    () => splitSentenceWords(currentWord.exampleTarget),
+    [currentWord]
+  );
+
+  const shuffledTokens = useMemo(() => {
+    const indexed = sentenceTokens.map((word, i) => ({ word, origIdx: i }));
+    const seed = idx + currentWord.id.length * 13;
+    return [...indexed].sort((a, b) => {
+      const ha = (a.word.charCodeAt(0) * 37 + a.origIdx * 17 + seed) % 101;
+      const hb = (b.word.charCodeAt(0) * 37 + b.origIdx * 17 + seed) % 101;
+      return ha - hb;
+    });
+  }, [sentenceTokens, idx, currentWord.id]);
+
+  // Options for Woordkeuze, Zin aanvullen, and Luister-dictee
   const options = useMemo(() => {
     const targetAnswer =
       subMode === 'zin'
         ? sentenceData.missingToken
+        : subMode === 'luister'
+        ? currentWord.native
         : currentWord.target.split('/')[0].trim();
 
     const allVocab = getVocabForDirection(direction);
@@ -106,7 +164,10 @@ export const QuizMode: React.FC<QuizModeProps> = ({
       safety++;
       const candidate = resolveVocabItem(pool[cursor], direction);
       cursor = (cursor + 1) % pool.length;
-      const label = candidate.target.split('/')[0].trim();
+      const label =
+        subMode === 'luister'
+          ? candidate.native
+          : candidate.target.split('/')[0].trim();
       if (
         candidate.id !== currentWord.id &&
         label.toLowerCase() !== targetAnswer.toLowerCase() &&
@@ -128,16 +189,14 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   const expectedAnswer =
     subMode === 'zin'
       ? sentenceData.missingToken
+      : subMode === 'luister'
+      ? currentWord.native
+      : subMode === 'bouwen'
+      ? sentenceTokens.join(' ')
       : currentWord.target.split('/')[0].trim();
 
-  const resetQuestion = (nextIdx?: number) => {
-    setSelectedOption(null);
-    setTypedValue('');
-    setResult('idle');
-    setShowHint(false);
-    if (typeof nextIdx === 'number') {
-      setIdx(nextIdx % words.length);
-    }
+  const advanceNext = () => {
+    setIdx(idx + 1);
   };
 
   const handleChooseOption = (opt: string) => {
@@ -148,7 +207,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
       setResult('correct');
       setStreak((s) => s + 1);
       speakText(
-        subMode === 'zin' ? currentWord.exampleTarget : expectedAnswer,
+        subMode === 'zin' ? currentWord.exampleTarget : currentWord.target.split('/')[0].trim(),
         targetLang
       );
       onListenAudio();
@@ -156,6 +215,26 @@ export const QuizMode: React.FC<QuizModeProps> = ({
     } else {
       setResult('wrong');
       setStreak(0);
+      onWrongAnswer?.(currentWord.id);
+    }
+  };
+
+  const handleCheckSentenceBuild = () => {
+    if (result !== 'idle' || builtIndices.length === 0) return;
+    const builtSentence = builtIndices.map((i) => shuffledTokens[i].word).join(' ');
+    const targetSentence = sentenceTokens.join(' ');
+    const evalRes = evaluateTurkishResponse(builtSentence, [targetSentence]);
+
+    if (evalRes.passed) {
+      setResult('correct');
+      setStreak((s) => s + 1);
+      speakText(currentWord.exampleTarget, targetLang);
+      onListenAudio();
+      onCorrectAnswer(currentWord.id, 20);
+    } else {
+      setResult('wrong');
+      setStreak(0);
+      onWrongAnswer?.(currentWord.id);
     }
   };
 
@@ -175,48 +254,60 @@ export const QuizMode: React.FC<QuizModeProps> = ({
     } else {
       setResult('wrong');
       setStreak(0);
+      onWrongAnswer?.(currentWord.id);
     }
   };
 
   return (
-    <div style={{ maxWidth: 680, margin: '0 auto' }}>
+    <div style={{ maxWidth: 700, margin: '0 auto' }}>
+      {/* 5 Exercise Sub-modes */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
-          gap: 8,
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 7,
           marginBottom: 14,
+          justifyContent: 'center',
         }}
       >
         <button
           className={`quick-chip ${subMode === 'keuze' ? 'primary' : ''}`}
-          style={{ justifyContent: 'center', padding: '10px 10px' }}
-          onClick={() => {
-            setSubMode('keuze');
-            resetQuestion();
-          }}
+          style={{ padding: '8px 12px', fontSize: 12.5 }}
+          onClick={() => setSubMode('keuze')}
         >
-          <ListChecks size={15} /> {ui.quiz.choice}
+          <ListChecks size={14} /> {ui.quiz.choice}
         </button>
         <button
           className={`quick-chip ${subMode === 'zin' ? 'primary' : ''}`}
-          style={{ justifyContent: 'center', padding: '10px 10px' }}
+          style={{ padding: '8px 12px', fontSize: 12.5 }}
+          onClick={() => setSubMode('zin')}
+        >
+          <TextCursorInput size={14} /> {ui.quiz.fillBlank}
+        </button>
+        <button
+          className={`quick-chip ${subMode === 'bouwen' ? 'primary' : ''}`}
+          style={{ padding: '8px 12px', fontSize: 12.5 }}
+          onClick={() => setSubMode('bouwen')}
+        >
+          <Puzzle size={14} /> {isTr ? 'Cümle kur' : 'Zin bouwen'}
+        </button>
+        <button
+          className={`quick-chip ${subMode === 'luister' ? 'primary' : ''}`}
+          style={{ padding: '8px 12px', fontSize: 12.5 }}
           onClick={() => {
-            setSubMode('zin');
-            resetQuestion();
+            setSubMode('luister');
+            speakText(currentWord.target.split('/')[0].trim(), targetLang);
+            onListenAudio();
           }}
         >
-          <TextCursorInput size={15} /> {ui.quiz.fillBlank}
+          <Headphones size={14} /> {isTr ? 'Dinle & Seç' : 'Luister'}
         </button>
         <button
           className={`quick-chip ${subMode === 'typen' ? 'primary' : ''}`}
-          style={{ justifyContent: 'center', padding: '10px 10px' }}
-          onClick={() => {
-            setSubMode('typen');
-            resetQuestion();
-          }}
+          style={{ padding: '8px 12px', fontSize: 12.5 }}
+          onClick={() => setSubMode('typen')}
         >
-          <Keyboard size={15} /> {ui.quiz.typeWord}
+          <Keyboard size={14} /> {ui.quiz.typeWord}
         </button>
       </div>
 
@@ -248,15 +339,19 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           )}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
-          <WordIllustration
-            name={currentWord.illustration}
-            emoji={currentWord.emoji}
-            bg={category.softBg}
-            size={112}
-          />
-        </div>
+        {/* Visual (hidden in audio-first Listening mode until answered!) */}
+        {subMode !== 'luister' && (
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+            <WordIllustration
+              name={currentWord.illustration}
+              emoji={currentWord.emoji}
+              bg={category.softBg}
+              size={104}
+            />
+          </div>
+        )}
 
+        {/* MODE 1: WOORDKEUZE */}
         {subMode === 'keuze' && (
           <>
             <span className="mono-label">{ui.quiz.pickPrompt}</span>
@@ -286,11 +381,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                   else if (isSelected) cls += ' wrong';
                 }
                 return (
-                  <button
-                    key={opt}
-                    className={cls}
-                    onClick={() => handleChooseOption(opt)}
-                  >
+                  <button key={opt} className={cls} onClick={() => handleChooseOption(opt)}>
                     <span>{opt}</span>
                   </button>
                 );
@@ -299,6 +390,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           </>
         )}
 
+        {/* MODE 2: ZIN AANVULLEN */}
         {subMode === 'zin' && (
           <>
             <span className="mono-label">{ui.quiz.fillPrompt}</span>
@@ -311,7 +403,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                 border: '1.5px solid var(--border-soft)',
               }}
             >
-              <div className="serif-title" style={{ fontSize: 23, lineHeight: 1.35 }}>
+              <div className="serif-title" style={{ fontSize: 22, lineHeight: 1.35 }}>
                 {result === 'correct'
                   ? currentWord.exampleTarget
                   : sentenceData.sentenceWithBlank}
@@ -344,11 +436,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                   else if (isSelected) cls += ' wrong';
                 }
                 return (
-                  <button
-                    key={opt}
-                    className={cls}
-                    onClick={() => handleChooseOption(opt)}
-                  >
+                  <button key={opt} className={cls} onClick={() => handleChooseOption(opt)}>
                     <span>{opt}</span>
                   </button>
                 );
@@ -357,6 +445,188 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           </>
         )}
 
+        {/* MODE 3: ZIN BOUWEN (Sentence Builder with Word Tiles!) */}
+        {subMode === 'bouwen' && (
+          <>
+            <span className="mono-label">
+              {isTr
+                ? 'KELİMELERİ DOĞRU SIRAYA KOYARAK CÜMLEYİ KUR'
+                : 'ZET DE WOORDBLOKKEN IN DE JUISTE VOLGORDE'}
+            </span>
+            <div style={{ fontSize: 17, fontWeight: 700, marginTop: 8 }}>
+              &ldquo;{currentWord.exampleNative}&rdquo;
+            </div>
+            <div style={{ marginTop: 8 }}>
+              <button
+                className="btn-soft"
+                style={{ fontSize: 12.5, padding: '6px 12px' }}
+                onClick={() => {
+                  speakText(currentWord.exampleTarget, targetLang);
+                  onListenAudio();
+                }}
+              >
+                <Volume2 size={14} /> {ui.quiz.listenSentence}
+              </button>
+            </div>
+
+            {/* Constructed sentence dropzone */}
+            <div
+              style={{
+                minHeight: 62,
+                background: '#FFFFFF',
+                border: '1.5px dashed var(--border-ink)',
+                borderRadius: 18,
+                padding: '12px 14px',
+                marginTop: 14,
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 8,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {builtIndices.length === 0 ? (
+                <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
+                  {isTr
+                    ? 'Aşağıdaki kelimelere sırayla dokun...'
+                    : 'Tik op de woordblokken hieronder...'}
+                </span>
+              ) : (
+                builtIndices.map((shuffledPos, posInBuilt) => (
+                  <button
+                    key={`${shuffledPos}-${posInBuilt}`}
+                    type="button"
+                    disabled={result !== 'idle'}
+                    onClick={() =>
+                      setBuiltIndices((prev) => prev.filter((_, i) => i !== posInBuilt))
+                    }
+                    style={{
+                      background: 'var(--yellow)',
+                      border: '1.5px solid var(--ink)',
+                      borderRadius: 14,
+                      padding: '8px 13px',
+                      fontSize: 15,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {shuffledTokens[shuffledPos]?.word}
+                  </button>
+                ))
+              )}
+            </div>
+
+            {/* Available word tiles */}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 8,
+                justifyContent: 'center',
+                marginTop: 14,
+              }}
+            >
+              {shuffledTokens.map((tok, sIdx) => {
+                const used = builtIndices.includes(sIdx);
+                return (
+                  <button
+                    key={`${tok.word}-${sIdx}`}
+                    type="button"
+                    disabled={used || result !== 'idle'}
+                    onClick={() => setBuiltIndices((prev) => [...prev, sIdx])}
+                    style={{
+                      background: used ? 'rgba(31,30,28,0.06)' : '#FFFFFF',
+                      color: used ? 'transparent' : 'var(--ink)',
+                      border: `1.5px solid ${used ? 'transparent' : 'var(--border-ink)'}`,
+                      borderRadius: 14,
+                      padding: '8px 14px',
+                      fontSize: 15,
+                      fontWeight: 700,
+                      cursor: used ? 'default' : 'pointer',
+                    }}
+                  >
+                    {tok.word}
+                  </button>
+                );
+              })}
+            </div>
+
+            {result === 'idle' && (
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16 }}>
+                <button
+                  type="button"
+                  className="btn-soft"
+                  onClick={() => setBuiltIndices([])}
+                >
+                  <RotateCcw size={14} /> {isTr ? 'Temizle' : 'Wis'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-coral"
+                  disabled={builtIndices.length !== shuffledTokens.length}
+                  onClick={handleCheckSentenceBuild}
+                >
+                  {ui.quiz.checkAnswer}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* MODE 4: LUISTER-DICTEE (Audio-First Listening Comprehension!) */}
+        {subMode === 'luister' && (
+          <>
+            <span className="mono-label">
+              {isTr
+                ? 'DİNLE VE DOĞRU ANLAMI SEÇ (METİNSİZ!)'
+                : 'LUISTER EN KIES DE JUISTE BETEKENIS (ZONDER TEKST!)'}
+            </span>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, margin: '18px 0 8px' }}>
+              <button
+                className="btn-coral"
+                style={{ padding: '14px 24px', fontSize: 16 }}
+                onClick={() => {
+                  speakText(currentWord.target.split('/')[0].trim(), targetLang, false);
+                  onListenAudio();
+                }}
+              >
+                <Volume2 size={20} /> {ui.learn.listen}
+              </button>
+              <button
+                className="btn-soft"
+                onClick={() => {
+                  speakText(currentWord.target.split('/')[0].trim(), targetLang, true);
+                  onListenAudio();
+                }}
+              >
+                <Snail size={18} /> {ui.learn.slow}
+              </button>
+            </div>
+            {result !== 'idle' && (
+              <div className="serif-title" style={{ fontSize: 26, marginTop: 6 }}>
+                {currentWord.target}
+              </div>
+            )}
+
+            <div className="quiz-options-grid">
+              {options.map((opt) => {
+                const isSelected = selectedOption === opt;
+                const isRight = opt.toLowerCase() === expectedAnswer.toLowerCase();
+                let cls = 'quiz-option';
+                if (result !== 'idle') {
+                  if (isRight) cls += ' correct';
+                  else if (isSelected) cls += ' wrong';
+                }
+                return (
+                  <button key={opt} className={cls} onClick={() => handleChooseOption(opt)}>
+                    <span>{opt}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* MODE 5: TYP HET WOORD */}
         {subMode === 'typen' && (
           <form onSubmit={handleCheckTyped}>
             <span className="mono-label">{ui.quiz.typePrompt}</span>
@@ -364,14 +634,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
               {currentWord.native}
             </h2>
 
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'center',
-                gap: 8,
-                marginTop: 10,
-              }}
-            >
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 10 }}>
               <button
                 type="button"
                 className="btn-soft"
@@ -438,6 +701,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           </form>
         )}
 
+        {/* Feedback Banner */}
         {result !== 'idle' && (
           <div
             style={{
@@ -472,18 +736,18 @@ export const QuizMode: React.FC<QuizModeProps> = ({
               </div>
             </div>
 
-            <button className="btn-dark" onClick={() => resetQuestion(idx + 1)}>
+            <button className="btn-dark" onClick={advanceNext}>
               {ui.learn.next} <ArrowRight size={15} />
             </button>
           </div>
         )}
 
-        {result === 'idle' && subMode !== 'typen' && (
+        {result === 'idle' && subMode !== 'typen' && subMode !== 'bouwen' && (
           <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
             <button
               className="btn-soft"
               style={{ fontSize: 12.5, padding: '7px 13px' }}
-              onClick={() => resetQuestion(idx + 1)}
+              onClick={advanceNext}
             >
               {ui.quiz.skip} <Sparkles size={13} />
             </button>

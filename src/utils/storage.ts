@@ -47,6 +47,47 @@ export function getTodayKey(): string {
   return `${y}-${m}-${d}`;
 }
 
+const SRS_INTERVALS = [1, 3, 7, 14, 30];
+
+export function addDaysToKey(baseKey: string, days: number): string {
+  const date = new Date(`${baseKey}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function updateSrsMap(
+  current: Record<string, { level: number; nextReviewDate: string }> | undefined,
+  wordId: string,
+  remembered: boolean
+): Record<string, { level: number; nextReviewDate: string }> {
+  const today = getTodayKey();
+  const prev = current?.[wordId];
+  const nextLevel = remembered
+    ? Math.min(SRS_INTERVALS.length - 1, (prev?.level ?? -1) + 1)
+    : 0;
+  const intervalDays = remembered ? SRS_INTERVALS[nextLevel] : 1;
+  return {
+    ...(current || {}),
+    [wordId]: {
+      level: nextLevel,
+      nextReviewDate: addDaysToKey(today, intervalDays),
+    },
+  };
+}
+
+export function getDueSrsWordIds(progress: UserProgress): string[] {
+  const today = getTodayKey();
+  const srs = progress.srsData || {};
+  return progress.learnedWordIds.filter((id) => {
+    const entry = srs[id];
+    if (!entry) return true; // Newly learned without SRS entry yet -> due for review!
+    return entry.nextReviewDate <= today;
+  });
+}
+
 export function getDefaultProgress(): UserProgress {
   const today = getTodayKey();
   return {

@@ -76,6 +76,20 @@ export interface DailyQuest {
   type: 'learn_words' | 'flashcards' | 'speak' | 'listen';
 }
 
+export interface SrsEntry {
+  level: number; // 0..4 -> 1d, 3d, 7d, 14d, 30d
+  nextReviewDate: string; // YYYY-MM-DD
+}
+
+export interface PartnerNote {
+  id: string;
+  fromDir: LearningDirection;
+  fromName: string;
+  targetText: string;
+  nativeText: string;
+  createdAt: number;
+}
+
 export interface UserProgress {
   userName: string;
   dailyGoalMinutes: number;
@@ -86,6 +100,7 @@ export interface UserProgress {
   learnedWordIds: string[];
   reviewWordIds: string[];
   spokenWordIds: string[];
+  srsData?: Record<string, SrsEntry>;
   dailyCounts: {
     date: string;
     wordsLearned: number;

@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  Brain,
   CheckCircle2,
   Layers,
   Mic,
   Sparkles,
   Volume2,
+  X,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -18,12 +20,14 @@ import {
   CefrLevel,
   LearningDirection,
   LearnMode,
+  PartnerNote,
   UserProgress,
 } from '../types';
 import { LaleMascot } from './LaleMascot';
 import { WordIllustration } from './WordIllustration';
 import { PartnerSyncCard } from './PartnerSyncCard';
 import { speakText } from '../utils/speech';
+import { getDueSrsWordIds } from '../utils/storage';
 import {
   getCategoryDisplay,
   getTargetLangCode,
@@ -37,8 +41,11 @@ interface HomeViewProps {
   coupleCode: string;
   syncStatus: 'idle' | 'connecting' | 'synced' | 'error';
   partnerProgress: UserProgress | null;
+  latestNote: PartnerNote | null;
   onConnectCode: (code: string) => void;
   onDisconnectCode: () => void;
+  onSendPartnerNote: (targetText: string, nativeText: string) => void;
+  onSrsReview: (wordId: string, remembered: boolean) => void;
   onJumpToLearn: (categoryId: CategoryId, mode: LearnMode) => void;
   onOpenConversations: () => void;
   onClaimQuest: (questId: string, xp: number) => void;
@@ -51,18 +58,31 @@ export const HomeView: React.FC<HomeViewProps> = ({
   coupleCode,
   syncStatus,
   partnerProgress,
+  latestNote,
   onConnectCode,
   onDisconnectCode,
+  onSendPartnerNote,
+  onSrsReview,
   onJumpToLearn,
   onOpenConversations,
   onClaimQuest,
   onListenAudio,
 }) => {
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
+  const [srsOpen, setSrsOpen] = useState(false);
+  const [srsFlipped, setSrsFlipped] = useState(false);
+  const isTr = direction === 'tr-nl';
   const ui = getUiText(direction);
   const targetLang = getTargetLangCode(direction);
   const vocabList = getVocabForDirection(direction);
   const quests = getDailyQuestsForDirection(direction);
+
+  const dueIds = getDueSrsWordIds(progress);
+  const dueWords = vocabList.filter((w) => dueIds.includes(w.id));
+  const activeSrsWord = dueWords[0] ? resolveVocabItem(dueWords[0], direction) : null;
+  const activeSrsCat = activeSrsWord
+    ? CATEGORIES.find((c) => c.id === activeSrsWord.categoryId)
+    : null;
 
   const hour = new Date().getHours();
   const greeting =
@@ -203,9 +223,160 @@ export const HomeView: React.FC<HomeViewProps> = ({
         syncStatus={syncStatus}
         myProgress={progress}
         partnerProgress={partnerProgress}
+        latestNote={latestNote}
         onConnectCode={onConnectCode}
         onDisconnect={onDisconnectCode}
+        onSendNote={onSendPartnerNote}
       />
+
+      {/* Smart SRS Spaced Repetition Card */}
+      {progress.learnedWordIds.length > 0 && (
+        <div
+          className="companion-card"
+          style={{
+            marginTop: 14,
+            background: dueWords.length > 0 ? 'var(--lavender-soft)' : 'var(--mint-soft)',
+            borderColor: 'var(--border-ink)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Brain size={24} color="#49308A" />
+              <div>
+                <strong style={{ fontSize: 15.5 }}>
+                  {isTr
+                    ? 'Aralıklı Tekrar (SRS Hafıza)'
+                    : 'Slim Herhalen (SRS Geheugen)'}
+                </strong>
+                <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                  {dueWords.length > 0
+                    ? isTr
+                      ? `Bugün tekrar edilmeye hazır ${dueWords.length} kelimen var!`
+                      : `Je hebt vandaag ${dueWords.length} ${
+                          dueWords.length === 1 ? 'woord' : 'woorden'
+                        } klaar om te herhalen!`
+                    : isTr
+                    ? 'Harika! Bugünkü tüm tekrarlarını bitirdin!'
+                    : 'Top! Je hebt alle herhalingen voor vandaag al gedaan!'}
+                </p>
+              </div>
+            </div>
+            {dueWords.length > 0 && !srsOpen && (
+              <button
+                className="btn-coral"
+                style={{ padding: '9px 16px', fontSize: 13 }}
+                onClick={() => {
+                  setSrsOpen(true);
+                  setSrsFlipped(false);
+                }}
+              >
+                {isTr ? `Tekrarı Başlat (${dueWords.length})` : `Start herhaling (${dueWords.length})`}
+              </button>
+            )}
+            {srsOpen && (
+              <button
+                className="btn-soft"
+                style={{ padding: '6px 10px' }}
+                onClick={() => setSrsOpen(false)}
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+
+          {srsOpen && activeSrsWord && (
+            <div
+              style={{
+                marginTop: 14,
+                background: '#FFFFFF',
+                borderRadius: 22,
+                padding: '18px 16px',
+                border: '1.5px solid var(--border-ink)',
+                textAlign: 'center',
+              }}
+            >
+              <span className="mono-label">
+                {isTr ? `KALAN: ${dueWords.length}` : `NOG TE DOEN: ${dueWords.length}`}
+              </span>
+              <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }}>
+                <WordIllustration
+                  name={activeSrsWord.illustration}
+                  emoji={activeSrsWord.emoji}
+                  bg={activeSrsCat?.softBg}
+                  size={84}
+                />
+              </div>
+              <div className="serif-title" style={{ fontSize: 28 }}>
+                {activeSrsWord.target}
+              </div>
+              <button
+                className="btn-soft"
+                style={{ marginTop: 8, padding: '6px 12px', fontSize: 12.5 }}
+                onClick={() => {
+                  speakText(activeSrsWord.target, targetLang);
+                  onListenAudio();
+                }}
+              >
+                <Volume2 size={14} /> {ui.learn.listen}
+              </button>
+
+              {!srsFlipped ? (
+                <div style={{ marginTop: 14 }}>
+                  <button
+                    className="btn-dark"
+                    style={{ width: '100%' }}
+                    onClick={() => setSrsFlipped(true)}
+                  >
+                    {isTr ? 'Anlamını göster' : 'Toon betekenis'}
+                  </button>
+                </div>
+              ) : (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ fontSize: 19, fontWeight: 700 }}>{activeSrsWord.native}</div>
+                  <div className="mono-label" style={{ marginTop: 3 }}>
+                    🗣️ {activeSrsWord.phonetic}
+                  </div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: 8,
+                      marginTop: 14,
+                    }}
+                  >
+                    <button
+                      className="btn-soft"
+                      onClick={() => {
+                        onSrsReview(activeSrsWord.id, false);
+                        setSrsFlipped(false);
+                      }}
+                    >
+                      {isTr ? 'Unuttum (yarın yine)' : 'Vergeten (morgen weer)'}
+                    </button>
+                    <button
+                      className="btn-coral"
+                      onClick={() => {
+                        onSrsReview(activeSrsWord.id, true);
+                        setSrsFlipped(false);
+                      }}
+                    >
+                      {isTr ? 'Hatırladım! (+10 XP)' : 'Weet ik nog! (+10 XP)'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Daily Mini-Assignments */}
       <div className="section-head">

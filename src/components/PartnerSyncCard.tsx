@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Cloud, Flame, Heart, Link2, Unlink, Zap } from 'lucide-react';
-import { LearningDirection, UserProgress } from '../types';
+import { Cloud, Flame, Heart, Link2, Send, Unlink, Volume2, Zap } from 'lucide-react';
+import { LearningDirection, PartnerNote, UserProgress } from '../types';
 import { getLevelInfo } from '../utils/storage';
 import { normalizeCoupleCode } from '../utils/firebaseSync';
+import { speakText } from '../utils/speech';
 
 interface PartnerSyncCardProps {
   direction: LearningDirection;
@@ -10,8 +11,10 @@ interface PartnerSyncCardProps {
   syncStatus: 'idle' | 'connecting' | 'synced' | 'error';
   myProgress: UserProgress;
   partnerProgress: UserProgress | null;
+  latestNote?: PartnerNote | null;
   onConnectCode: (code: string) => void;
   onDisconnect: () => void;
+  onSendNote?: (targetText: string, nativeText: string) => void;
 }
 
 export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
@@ -20,12 +23,29 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
   syncStatus,
   myProgress,
   partnerProgress,
+  latestNote,
   onConnectCode,
   onDisconnect,
+  onSendNote,
 }) => {
   const [inputCode, setInputCode] = useState(coupleCode || '');
   const [editing, setEditing] = useState(!coupleCode);
+  const [showSendBox, setShowSendBox] = useState(false);
+  const [noteTarget, setNoteTarget] = useState('');
+  const [noteNative, setNoteNative] = useState('');
   const isTr = direction === 'tr-nl';
+
+  const quickNotes = isTr
+    ? [
+        { target: 'Sen harikasın!', native: 'Je bent geweldig!' },
+        { target: 'Seni çok seviyorum!', native: 'Ik hou heel veel van jou!' },
+        { target: 'Bugün harika gidiyorsun!', native: 'Je doet het vandaag super!' },
+      ]
+    : [
+        { target: 'Ik ben trots op jou!', native: 'Seninle gurur duyuyorum!' },
+        { target: 'Je doet het geweldig!', native: 'Harika gidiyorsun!' },
+        { target: 'Zullen we koffie drinken?', native: 'Bir kahve içelim mi?' },
+      ];
 
   const myLevel = getLevelInfo(myProgress.xp, direction);
   const partnerDir: LearningDirection = isTr ? 'nl-tr' : 'tr-nl';
@@ -250,6 +270,132 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
           )}
         </div>
       </div>
+
+      {/* Social Learning: Live Love/Word Note between Partners! */}
+      {latestNote && (
+        <div
+          style={{
+            marginTop: 12,
+            background: '#FFFFFF',
+            border: '1.5px solid var(--border-soft)',
+            borderRadius: 18,
+            padding: '11px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div>
+            <span className="mono-label" style={{ fontSize: 10 }}>
+              💌 {latestNote.fromName}
+            </span>
+            <div style={{ fontWeight: 700, fontSize: 14.5, marginTop: 2 }}>
+              {latestNote.targetText}
+            </div>
+            {latestNote.nativeText && (
+              <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                {latestNote.nativeText}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              speakText(
+                latestNote.targetText,
+                latestNote.fromDir === 'nl-tr' ? 'nl' : 'tr'
+              )
+            }
+            aria-label="Luister berichtje"
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: '50%',
+              background: 'var(--bg-cream)',
+              border: '1.5px solid var(--border-ink)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Volume2 size={15} />
+          </button>
+        </div>
+      )}
+
+      {onSendNote && (
+        <div style={{ marginTop: 10 }}>
+          {!showSendBox ? (
+            <button
+              type="button"
+              className="btn-soft"
+              style={{ width: '100%', padding: '8px 12px', fontSize: 12.5 }}
+              onClick={() => setShowSendBox(true)}
+            >
+              💌 {isTr ? 'Partnerine Türkçe bir cümle gönder' : 'Stuur je partner een Nederlands zinnetje'}
+            </button>
+          ) : (
+            <div
+              style={{
+                background: 'var(--bg-cream)',
+                borderRadius: 18,
+                padding: 12,
+                border: '1px solid var(--border-soft)',
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                {quickNotes.map((q) => (
+                  <button
+                    key={q.target}
+                    type="button"
+                    className="quick-chip"
+                    style={{ fontSize: 11.5, padding: '5px 10px' }}
+                    onClick={() => {
+                      onSendNote(q.target, q.native);
+                      setShowSendBox(false);
+                    }}
+                  >
+                    {q.target}
+                  </button>
+                ))}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!noteTarget.trim()) return;
+                  onSendNote(noteTarget.trim(), noteNative.trim());
+                  setNoteTarget('');
+                  setNoteNative('');
+                  setShowSendBox(false);
+                }}
+                style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+              >
+                <input
+                  type="text"
+                  className="search-input"
+                  style={{ paddingLeft: 12, flex: 1, minWidth: 140, padding: '8px 12px' }}
+                  placeholder={isTr ? 'Türkçe cümle...' : 'Nederlands zinnetje...'}
+                  value={noteTarget}
+                  onChange={(e) => setNoteTarget(e.target.value)}
+                />
+                <input
+                  type="text"
+                  className="search-input"
+                  style={{ paddingLeft: 12, flex: 1, minWidth: 120, padding: '8px 12px' }}
+                  placeholder={isTr ? 'Hollandaca çeviri (opsiyonel)' : 'Turkse vertaling (optioneel)'}
+                  value={noteNative}
+                  onChange={(e) => setNoteNative(e.target.value)}
+                />
+                <button type="submit" className="btn-dark" style={{ padding: '8px 14px' }}>
+                  <Send size={14} />
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -13,6 +13,7 @@ import {
   CategoryId,
   LearningDirection,
   LearnMode,
+  PartnerNote,
   TabId,
   UserProgress,
 } from './types';
@@ -23,6 +24,7 @@ import {
   requestPersistentStorage,
   saveDirection,
   saveProgress,
+  updateSrsMap,
 } from './utils/storage';
 import { getVocabForDirection } from './data/curriculum';
 import { getUiText } from './utils/i18n';
@@ -33,12 +35,14 @@ import {
   mergeProgress,
   pushProgressToCloud,
   saveCoupleCode,
+  sendPartnerNoteToCloud,
   subscribeCoupleProgress,
 } from './utils/firebaseSync';
 import { LaleMascot } from './components/LaleMascot';
 import { HomeView } from './components/HomeView';
 import { LearnView } from './components/LearnView';
 import { ConversationView } from './components/ConversationView';
+import { StoriesView } from './components/StoriesView';
 import { WordListView } from './components/WordListView';
 import { ProgressView } from './components/ProgressView';
 
@@ -56,6 +60,8 @@ export function App() {
   const [coupleCode, setCoupleCode] = useState<string>(() => loadCoupleCode());
   const [syncStatus, setSyncStatus] = useState<'idle' | 'connecting' | 'synced' | 'error'>('idle');
   const [partnerProgress, setPartnerProgress] = useState<UserProgress | null>(null);
+  const [latestNote, setLatestNote] = useState<PartnerNote | null>(null);
+  const [chatSubTab, setChatSubTab] = useState<'dialogues' | 'stories'>('dialogues');
   const applyingCloudRef = useRef(false);
 
   const ui = getUiText(direction);
@@ -102,9 +108,10 @@ export function App() {
     const unsub = subscribeCoupleProgress(
       coupleCode,
       direction,
-      ({ myCloudProgress, partnerProgress: pProg }) => {
+      ({ myCloudProgress, partnerProgress: pProg, latestNote: note }) => {
         if (cancelled) return;
         setPartnerProgress(pProg);
+        setLatestNote(note);
         setSyncStatus('synced');
         if (myCloudProgress) {
           setProgress((prev) => {
@@ -193,15 +200,59 @@ export function App() {
     setActiveTab('leren');
   };
 
+  const handleSendPartnerNote = (targetText: string, nativeText: string) => {
+    if (!coupleCode) return;
+    const note: PartnerNote = {
+      id: `${Date.now()}`,
+      fromDir: direction,
+      fromName: progress.userName || ui.greetings.friend,
+      targetText,
+      nativeText,
+      createdAt: Date.now(),
+    };
+    setLatestNote(note);
+    sendPartnerNoteToCloud(coupleCode, note).catch(() => {});
+    showToast(
+      direction === 'tr-nl'
+        ? '💌 Partnerine gönderildi!'
+        : '💌 Verstuurd naar je partner!'
+    );
+  };
+
+  const handleSrsReview = (wordId: string, remembered: boolean) => {
+    setProgress((prev) => {
+      const nextSrs = updateSrsMap(prev.srsData, wordId, remembered);
+      const xpAdd = remembered ? 10 : 2;
+      showToast(
+        remembered
+          ? direction === 'tr-nl'
+            ? '🧠 +10 XP! Hafızanda güçlendi!'
+            : '🧠 +10 XP! Sterker in je geheugen!'
+          : direction === 'tr-nl'
+          ? '🔁 Yarın tekrar karşına çıkacak!'
+          : '🔁 Komt morgen weer terug!'
+      );
+      return {
+        ...prev,
+        xp: prev.xp + xpAdd,
+        srsData: nextSrs,
+      };
+    });
+  };
+
   const handleMarkLearned = (wordId: string) => {
     setProgress((prev) => {
       const already = prev.learnedWordIds.includes(wordId);
-      if (already) return prev;
+      const nextSrs = updateSrsMap(prev.srsData, wordId, true);
+      if (already) {
+        return { ...prev, srsData: nextSrs };
+      }
       showToast(ui.toasts.learned);
       return {
         ...prev,
         xp: prev.xp + 15,
         learnedWordIds: [...prev.learnedWordIds, wordId],
+        srsData: nextSrs,
         dailyCounts: {
           ...prev.dailyCounts,
           wordsLearned: prev.dailyCounts.wordsLearned + 1,
@@ -216,12 +267,14 @@ export function App() {
         known && !prev.learnedWordIds.includes(wordId)
           ? [...prev.learnedWordIds, wordId]
           : prev.learnedWordIds;
+      const nextSrs = updateSrsMap(prev.srsData, wordId, known);
       const xpAdd = known ? 10 : 3;
       showToast(known ? ui.toasts.flashKnown : ui.toasts.flashReview);
       return {
         ...prev,
         xp: prev.xp + xpAdd,
         learnedWordIds: learned,
+        srsData: nextSrs,
         dailyCounts: {
           ...prev.dailyCounts,
           flashcardsDone: prev.dailyCounts.flashcardsDone + 1,
@@ -565,8 +618,11 @@ export function App() {
             coupleCode={coupleCode}
             syncStatus={syncStatus}
             partnerProgress={partnerProgress}
+            latestNote={latestNote}
             onConnectCode={handleConnectCode}
             onDisconnectCode={handleDisconnectCode}
+            onSendPartnerNote={handleSendPartnerNote}
+            onSrsReview={handleSrsReview}
             onJumpToLearn={handleJumpToLearn}
             onOpenConversations={() => setActiveTab('gesprek')}
             onClaimQuest={handleClaimQuest}
@@ -590,11 +646,49 @@ export function App() {
         )}
 
         {activeTab === 'gesprek' && (
-          <ConversationView
-            direction={direction}
-            onCompleteConversation={handleCompleteConversation}
-            onListenAudio={handleListenAudio}
-          />
+          <div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 6,
+                background: 'rgba(31, 30, 28, 0.06)',
+                padding: 5,
+                borderRadius: 16,
+                marginBottom: 16,
+                maxWidth: 420,
+              }}
+            >
+              <button
+                className={`mode-tab ${chatSubTab === 'dialogues' ? 'active' : ''}`}
+                style={{ flexDirection: 'row', justifyContent: 'center', padding: '10px' }}
+                onClick={() => setChatSubTab('dialogues')}
+              >
+                💬 {direction === 'tr-nl' ? 'Sohbetler (16)' : 'Gesprekken (16)'}
+              </button>
+              <button
+                className={`mode-tab ${chatSubTab === 'stories' ? 'active' : ''}`}
+                style={{ flexDirection: 'row', justifyContent: 'center', padding: '10px' }}
+                onClick={() => setChatSubTab('stories')}
+              >
+                📖 {direction === 'tr-nl' ? 'Mini Hikayeler (6)' : 'Mini-Verhaaltjes (6)'}
+              </button>
+            </div>
+
+            {chatSubTab === 'dialogues' ? (
+              <ConversationView
+                direction={direction}
+                onCompleteConversation={handleCompleteConversation}
+                onListenAudio={handleListenAudio}
+              />
+            ) : (
+              <StoriesView
+                direction={direction}
+                onCompleteStory={handleCompleteConversation}
+                onListenAudio={handleListenAudio}
+              />
+            )}
+          </div>
         )}
 
         {activeTab === 'woorden' && (
@@ -614,8 +708,10 @@ export function App() {
             coupleCode={coupleCode}
             syncStatus={syncStatus}
             partnerProgress={partnerProgress}
+            latestNote={latestNote}
             onConnectCode={handleConnectCode}
             onDisconnectCode={handleDisconnectCode}
+            onSendPartnerNote={handleSendPartnerNote}
             onRestoreProgress={(restored) => {
               setProgress(restored);
               showToast(ui.toasts.restored);

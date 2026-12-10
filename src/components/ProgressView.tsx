@@ -11,7 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { CATEGORIES, getVocabForDirection } from '../data/curriculum';
-import { LearningDirection, UserProgress } from '../types';
+import { LearningDirection, PartnerNote, UserProgress } from '../types';
 import { getLevelInfo } from '../utils/storage';
 import { getCategoryDisplay, getUiText } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
@@ -23,8 +23,10 @@ interface ProgressViewProps {
   coupleCode: string;
   syncStatus: 'idle' | 'connecting' | 'synced' | 'error';
   partnerProgress: UserProgress | null;
+  latestNote: PartnerNote | null;
   onConnectCode: (code: string) => void;
   onDisconnectCode: () => void;
+  onSendPartnerNote: (targetText: string, nativeText: string) => void;
   onRestoreProgress?: (restored: UserProgress) => void;
 }
 
@@ -34,8 +36,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   coupleCode,
   syncStatus,
   partnerProgress,
+  latestNote,
   onConnectCode,
   onDisconnectCode,
+  onSendPartnerNote,
   onRestoreProgress,
 }) => {
   const ui = getUiText(direction);
@@ -148,8 +152,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           syncStatus={syncStatus}
           myProgress={progress}
           partnerProgress={partnerProgress}
+          latestNote={latestNote}
           onConnectCode={onConnectCode}
           onDisconnect={onDisconnectCode}
+          onSendNote={onSendPartnerNote}
         />
       </div>
 
