@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   Flame,
+  GraduationCap,
   Home,
   ListChecks,
   MessageCircle,
@@ -41,6 +42,7 @@ import {
 import { LaleMascot } from './components/LaleMascot';
 import { HomeView } from './components/HomeView';
 import { LearnView } from './components/LearnView';
+import { GrammarAcademyView } from './components/GrammarAcademyView';
 import { ConversationView } from './components/ConversationView';
 import { StoriesView } from './components/StoriesView';
 import { WordListView } from './components/WordListView';
@@ -336,6 +338,23 @@ export function App() {
     });
   };
 
+  const handleCompleteGrammarModule = (moduleId: string, xpReward: number) => {
+    setProgress((prev) => {
+      const existing = prev.completedGrammarIds || [];
+      if (existing.includes(moduleId)) return prev;
+      showToast(
+        direction === 'tr-nl'
+          ? `🎓 Dil bilgisi dersi tamamlandı! +${xpReward} XP`
+          : `🎓 Grammatica-module voltooid! +${xpReward} XP`
+      );
+      return {
+        ...prev,
+        xp: prev.xp + xpReward,
+        completedGrammarIds: [...existing, moduleId],
+      };
+    });
+  };
+
   const handleFinishOnboarding = (e: React.FormEvent) => {
     e.preventDefault();
     setProgress((prev) => ({
@@ -358,11 +377,17 @@ export function App() {
   }[] = [
     { id: 'vandaag', label: ui.nav.vandaag, shortLabel: ui.nav.vandaag, icon: Home },
     { id: 'leren', label: ui.nav.leren, shortLabel: ui.nav.leren, icon: BookOpen },
+    {
+      id: 'grammatica',
+      label: direction === 'tr-nl' ? 'Dil Bilgisi' : 'Grammatica',
+      shortLabel: direction === 'tr-nl' ? 'Dil B.' : 'Regels',
+      icon: GraduationCap,
+    },
     { id: 'gesprek', label: ui.nav.gesprek, shortLabel: ui.nav.gesprek, icon: MessageCircle },
     {
       id: 'woorden',
       label: ui.nav.woorden,
-      shortLabel: direction === 'tr-nl' ? 'Kelimeler' : 'Woorden',
+      shortLabel: direction === 'tr-nl' ? 'Kelime' : 'Lijst',
       icon: ListChecks,
     },
     {
@@ -624,6 +649,7 @@ export function App() {
             onSendPartnerNote={handleSendPartnerNote}
             onSrsReview={handleSrsReview}
             onJumpToLearn={handleJumpToLearn}
+            onOpenGrammar={() => setActiveTab('grammatica')}
             onOpenConversations={() => setActiveTab('gesprek')}
             onClaimQuest={handleClaimQuest}
             onListenAudio={handleListenAudio}
@@ -641,6 +667,15 @@ export function App() {
             onMarkLearned={handleMarkLearned}
             onFlashcardResult={handleFlashcardResult}
             onSpokenSuccess={handleSpokenSuccess}
+            onListenAudio={handleListenAudio}
+          />
+        )}
+
+        {activeTab === 'grammatica' && (
+          <GrammarAcademyView
+            direction={direction}
+            progress={progress}
+            onCompleteModule={handleCompleteGrammarModule}
             onListenAudio={handleListenAudio}
           />
         )}

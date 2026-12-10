@@ -78,6 +78,9 @@ export function mergeProgress(
   const mergedReview = Array.from(
     new Set([...(local.reviewWordIds || []), ...(cloud.reviewWordIds || [])])
   );
+  const mergedGrammar = Array.from(
+    new Set([...(local.completedGrammarIds || []), ...(cloud.completedGrammarIds || [])])
+  );
 
   const sameDay = local.dailyCounts?.date === cloud.dailyCounts?.date;
   const mergedDaily = sameDay
@@ -131,6 +134,7 @@ export function mergeProgress(
     learnedWordIds: mergedLearned,
     spokenWordIds: mergedSpoken,
     reviewWordIds: mergedReview,
+    completedGrammarIds: mergedGrammar,
     srsData: mergedSrs,
     dailyCounts: mergedDaily,
   };

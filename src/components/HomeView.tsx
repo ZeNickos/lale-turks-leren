@@ -4,6 +4,7 @@ import {
   BookOpen,
   Brain,
   CheckCircle2,
+  GraduationCap,
   Layers,
   Mic,
   Sparkles,
@@ -47,6 +48,7 @@ interface HomeViewProps {
   onSendPartnerNote: (targetText: string, nativeText: string) => void;
   onSrsReview: (wordId: string, remembered: boolean) => void;
   onJumpToLearn: (categoryId: CategoryId, mode: LearnMode) => void;
+  onOpenGrammar: () => void;
   onOpenConversations: () => void;
   onClaimQuest: (questId: string, xp: number) => void;
   onListenAudio: () => void;
@@ -64,6 +66,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onSendPartnerNote,
   onSrsReview,
   onJumpToLearn,
+  onOpenGrammar,
   onOpenConversations,
   onClaimQuest,
   onListenAudio,
@@ -164,6 +167,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onClick={() => onJumpToLearn('meest-gebruikt', 'quiz')}
             >
               <Sparkles size={14} /> {ui.home.quickQuiz}
+            </button>
+            <button className="quick-chip" onClick={onOpenGrammar}>
+              <GraduationCap size={14} />{' '}
+              {isTr ? 'Dil Bilgisi (0→Uzman)' : 'Grammatica (0→Expert)'}
             </button>
             <button className="quick-chip" onClick={onOpenConversations}>
               <Layers size={14} /> {ui.home.quickChat}

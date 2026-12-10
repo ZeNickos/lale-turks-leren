@@ -20,7 +20,7 @@ export type CategoryId =
   | 'maatschappij'
   | 'grammatica';
 
-export type TabId = 'vandaag' | 'leren' | 'gesprek' | 'woorden' | 'voortgang';
+export type TabId = 'vandaag' | 'leren' | 'grammatica' | 'gesprek' | 'woorden' | 'voortgang';
 
 export type LearnMode = 'les' | 'slimstampen' | 'quiz' | 'flashcards' | 'spreken' | 'videos';
 
@@ -100,6 +100,7 @@ export interface UserProgress {
   learnedWordIds: string[];
   reviewWordIds: string[];
   spokenWordIds: string[];
+  completedGrammarIds?: string[];
   srsData?: Record<string, SrsEntry>;
   dailyCounts: {
     date: string;
