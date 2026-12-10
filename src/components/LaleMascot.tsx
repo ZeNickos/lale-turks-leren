@@ -9,7 +9,7 @@ interface LaleMascotProps {
 }
 
 /**
- * Lale — expressive coral flower/tulip companion inspired by the Aptivo reference aesthetic.
+ * Dodo — expressive coral dodo-head mascot & logo in the signature warm coral/cream/ink palette.
  */
 export const LaleMascot: React.FC<LaleMascotProps> = ({
   mood = 'happy',
@@ -29,78 +29,161 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
       className={`lale-mascot ${isListening ? 'mascot-pulse' : ''} ${
         isCelebrating ? 'mascot-bounce' : ''
       } ${className}`}
-      aria-label="Dodo, jouw Turkse taalmaatje"
+      aria-label="Dodo logo en taalmaatje"
     >
-      {/* Cute 5-petal coral blossom silhouette with bold ink outline */}
-      <g>
-        <circle cx="60" cy="30" r="22" fill="#FF7862" stroke="#1F1E1C" strokeWidth="3.2" />
-        <circle cx="88" cy="49" r="22" fill="#FF7862" stroke="#1F1E1C" strokeWidth="3.2" />
-        <circle cx="77" cy="83" r="22" fill="#FF7862" stroke="#1F1E1C" strokeWidth="3.2" />
-        <circle cx="43" cy="83" r="22" fill="#FF7862" stroke="#1F1E1C" strokeWidth="3.2" />
-        <circle cx="32" cy="49" r="22" fill="#FF7862" stroke="#1F1E1C" strokeWidth="3.2" />
-        {/* Inner fill to merge petals seamlessly */}
-        <circle cx="60" cy="60" r="34" fill="#FF7862" />
-      </g>
+      {/* Iconic playful 3-feather Dodo tuft on top */}
+      <path
+        d="M52 24 C45 10, 35 12, 41 25"
+        fill="#FF7862"
+        stroke="#1F1E1C"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M60 22 C58 6, 69 5, 67 22"
+        fill="#FF7862"
+        stroke="#1F1E1C"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M68 25 C77 12, 86 17, 75 29"
+        fill="#FF7862"
+        stroke="#1F1E1C"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
 
-      {/* Soft rosy cheeks */}
-      <ellipse cx="38" cy="67" rx="5.5" ry="3.2" fill="#FF4D4D" opacity="0.35" />
-      <ellipse cx="82" cy="67" rx="5.5" ry="3.2" fill="#FF4D4D" opacity="0.35" />
+      {/* Fluffy neck / collar base */}
+      <path
+        d="M36 86 C36 101, 84 101, 84 86"
+        fill="#FF9E8A"
+        stroke="#1F1E1C"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
 
-      {/* Big expressive eyes */}
+      {/* Round friendly Dodo head in signature coral #FF7862 */}
+      <ellipse
+        cx="56"
+        cy="60"
+        rx="34"
+        ry="33"
+        fill="#FF7862"
+        stroke="#1F1E1C"
+        strokeWidth="3.2"
+      />
+
+      {/* Soft lighter coral facial mask (classic dodo face contour) */}
+      <path
+        d="M35 61 C35 44, 52 38, 68 44 C78 48, 84 57, 83 68 C82 80, 68 87, 54 87 C41 87, 35 76, 35 61 Z"
+        fill="#FF9E8A"
+        opacity="0.55"
+      />
+
+      {/* Soft rosy cheek */}
+      <ellipse cx="42" cy="70" rx="6" ry="3.6" fill="#FF4D4D" opacity="0.38" />
+
+      {/* Big expressive eyes (matching the original mascot personality!) */}
       <g>
         {/* Left eye */}
-        <ellipse cx="48" cy="57" rx="9.5" ry="11.5" fill="#FFFFFF" stroke="#1F1E1C" strokeWidth="2.6" />
+        <ellipse
+          cx="45"
+          cy="54"
+          rx="9"
+          ry="11"
+          fill="#FFFFFF"
+          stroke="#1F1E1C"
+          strokeWidth="2.6"
+        />
         <circle
-          cx={mood === 'curious' ? 50 : 49}
-          cy={mood === 'celebrating' ? 55 : 58}
-          r="5.2"
+          cx={mood === 'curious' ? 47.5 : 46.5}
+          cy={mood === 'celebrating' ? 51.5 : 54.5}
+          r="5"
           fill="#1F1E1C"
         />
-        <circle cx="47" cy="54.5" r="2" fill="#FFFFFF" />
+        <circle cx="44.5" cy="51.2" r="2" fill="#FFFFFF" />
 
         {/* Right eye */}
-        <ellipse cx="72" cy="57" rx="9.5" ry="11.5" fill="#FFFFFF" stroke="#1F1E1C" strokeWidth="2.6" />
+        <ellipse
+          cx="66"
+          cy="54"
+          rx="9"
+          ry="11"
+          fill="#FFFFFF"
+          stroke="#1F1E1C"
+          strokeWidth="2.6"
+        />
         <circle
-          cx={mood === 'curious' ? 74 : 71}
-          cy={mood === 'celebrating' ? 55 : 58}
-          r="5.2"
+          cx={mood === 'curious' ? 68.5 : 67.5}
+          cy={mood === 'celebrating' ? 51.5 : 54.5}
+          r="5"
           fill="#1F1E1C"
         />
-        <circle cx="69" cy="54.5" r="2" fill="#FFFFFF" />
+        <circle cx="65.5" cy="51.2" r="2" fill="#FFFFFF" />
 
         {/* Cute eyelashes */}
-        <path d="M41 46 L39 42" stroke="#1F1E1C" strokeWidth="2" strokeLinecap="round" />
-        <path d="M48 44 L48 40" stroke="#1F1E1C" strokeWidth="2" strokeLinecap="round" />
-        <path d="M72 44 L72 40" stroke="#1F1E1C" strokeWidth="2" strokeLinecap="round" />
-        <path d="M79 46 L81 42" stroke="#1F1E1C" strokeWidth="2" strokeLinecap="round" />
+        <path d="M38 43 L36 39" stroke="#1F1E1C" strokeWidth="2" strokeLinecap="round" />
+        <path d="M45 41 L45 37" stroke="#1F1E1C" strokeWidth="2" strokeLinecap="round" />
+        <path d="M66 41 L66 37" stroke="#1F1E1C" strokeWidth="2" strokeLinecap="round" />
+        <path d="M73 43 L75 39" stroke="#1F1E1C" strokeWidth="2" strokeLinecap="round" />
       </g>
 
-      {/* Expressive mouth */}
-      {mood === 'celebrating' ? (
+      {/* Signature curved Dodo beak (warm pastel yellow #FFD466 with hooked tip!) */}
+      <g>
+        {/* Lower beak when celebrating / talking */}
+        {(isCelebrating || isListening) && (
+          <path
+            d="M66 73 C77 73, 86 76, 89 81 C80 86, 68 84, 62 77 Z"
+            fill="#F3C14B"
+            stroke="#1F1E1C"
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+        )}
+
+        {/* Main upper curved Dodo beak */}
         <path
-          d="M52 71 Q60 82 68 71 Z"
-          fill="#1F1E1C"
+          d="M59 64 C68 58, 92 57, 102 67 C106 71, 106 79, 98 82 C95 83, 94 78, 91 76 C83 74, 71 76, 60 73 C56 72, 55 67, 59 64 Z"
+          fill="#FFD466"
           stroke="#1F1E1C"
-          strokeWidth="2"
+          strokeWidth="3.2"
+          strokeLinecap="round"
           strokeLinejoin="round"
         />
-      ) : mood === 'listening' ? (
-        <circle cx="60" cy="74" r="4.5" fill="#1F1E1C" />
-      ) : mood === 'curious' ? (
+
+        {/* Beak ridge highlight + iconic dodo hooked-tip band */}
         <path
-          d="M54 73 Q60 76 66 72"
+          d="M88 61 C95 62, 100 66, 102 71 C98 73, 94 72, 91 69"
+          fill="#FF9E8A"
+          opacity="0.55"
+        />
+        <path
+          d="M88 61 C92 65, 92 71, 89 75"
           stroke="#1F1E1C"
-          strokeWidth="2.6"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          opacity="0.55"
+        />
+
+        {/* Cute nostril dot */}
+        <circle cx="75" cy="65" r="2.1" fill="#1F1E1C" />
+
+        {/* Friendly smile line along beak */}
+        <path
+          d={
+            mood === 'curious'
+              ? 'M62 71 Q74 73 84 70'
+              : 'M61 70 Q73 75 86 71'
+          }
+          stroke="#1F1E1C"
+          strokeWidth="2.4"
           strokeLinecap="round"
         />
-      ) : (
-        <path
-          d="M53 71 Q60 78 67 71"
-          stroke="#1F1E1C"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-      )}
+      </g>
 
       {/* Sparkles when celebrating */}
       {isCelebrating && (

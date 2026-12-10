@@ -1,5 +1,5 @@
 // Dodo Turks PWA Service Worker — offline support + automatic cache refresh on updates
-const CACHE_NAME = 'dodo-turks-v21';
+const CACHE_NAME = 'dodo-turks-v22';
 const CORE_ASSETS = [
   './',
   './index.html',
