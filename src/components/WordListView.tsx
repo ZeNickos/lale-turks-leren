@@ -193,7 +193,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
 
             <div className="flashcard-scene" onClick={() => setFlipped((f) => !f)}>
               <div className={`flashcard-inner ${flipped ? 'flipped' : ''}`}>
-                <div className="flashcard-face">
+                <div className="flashcard-face flashcard-front">
                   <span className="mono-label" style={{ marginBottom: 8 }}>
                     {currentCatDisp.title} • {ui.learn.tapToFlip}
                   </span>

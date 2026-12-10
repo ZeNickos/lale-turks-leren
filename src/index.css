@@ -690,6 +690,7 @@ button {
   height: 100%;
   position: relative;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -701,6 +702,7 @@ button {
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   border-radius: 28px;
   border: 1.5px solid var(--border-ink);
   padding: 24px 20px;
@@ -711,11 +713,31 @@ button {
   text-align: center;
   background: var(--bg-card);
   box-shadow: 0 12px 28px rgba(31, 30, 28, 0.06);
+  transition: opacity 0.18s ease;
+}
+
+.flashcard-front {
+  transform: rotateY(0deg) translateZ(1px);
+  z-index: 2;
 }
 
 .flashcard-back {
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(1px);
   background: #FFFFFF;
+  z-index: 1;
+}
+
+/* Prevent iOS Safari SVG bleed-through when flipped */
+.flashcard-inner.flipped .flashcard-front {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.flashcard-inner:not(.flipped) .flashcard-back {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
 }
 
 /* Video Grid */

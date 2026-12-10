@@ -744,7 +744,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
           <div className="flashcard-scene" onClick={() => setFlipped((f) => !f)}>
             <div className={`flashcard-inner ${flipped ? 'flipped' : ''}`}>
-              <div className="flashcard-face">
+              <div className="flashcard-face flashcard-front">
                 <span className="mono-label" style={{ marginBottom: 8 }}>
                   {reverseCard ? ui.learn.nativeLangUpper : ui.learn.targetLangUpper} •{' '}
                   {ui.learn.tapToFlip}
