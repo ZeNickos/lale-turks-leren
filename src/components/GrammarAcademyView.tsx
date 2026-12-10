@@ -5,6 +5,7 @@ import {
   BookMarked,
   CheckCircle2,
   GraduationCap,
+  GripVertical,
   RotateCcw,
   Sparkles,
   Volume2,
@@ -19,8 +20,9 @@ import {
 import { DUTCH_GRAMMAR_MODULES } from '../data/grammarAcademyNl';
 import { EXTRA_DRILLS_TR } from '../data/grammarDrillsTr';
 import { EXTRA_DRILLS_NL } from '../data/grammarDrillsNl';
+import { APPLIED_DRILLS_NL, APPLIED_DRILLS_TR } from '../data/grammarAppliedDrills';
 import { LearningDirection, UserProgress } from '../types';
-import { speakText, stopSpeaking } from '../utils/speech';
+import { evaluateTurkishResponse, speakText, stopSpeaking } from '../utils/speech';
 import { getTargetLangCode } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
 
@@ -48,12 +50,34 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
   const [drillIdx, setDrillIdx] = useState(0);
   const [drillSeed, setDrillSeed] = useState(1);
   const [pickedOpt, setPickedOpt] = useState<number | null>(null);
+  const [orderIndices, setOrderIndices] = useState<number[]>([]);
+  const [dragFromPos, setDragFromPos] = useState<number | null>(null);
+  const [fillValue, setFillValue] = useState('');
+  const [drillOutcome, setDrillOutcome] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [correctCount, setCorrectCount] = useState(0);
   const [finishedDrills, setFinishedDrills] = useState(false);
 
+  const helperKeys = isTr
+    ? ['ij', 'ui', 'eu', 'oe', 'ë', 'é', 'ï']
+    : ['ç', 'ğ', 'ı', 'İ', 'ö', 'ş', 'ü'];
+
   const getAllDrillsFor = (mod: GrammarModule): GrammarDrill[] => {
-    const extra = isTr ? EXTRA_DRILLS_NL[mod.id] || [] : EXTRA_DRILLS_TR[mod.id] || [];
-    return [...mod.drills, ...extra];
+    const applied = isTr
+      ? APPLIED_DRILLS_NL[mod.id] || []
+      : APPLIED_DRILLS_TR[mod.id] || [];
+    const extra = isTr
+      ? EXTRA_DRILLS_NL[mod.id] || []
+      : EXTRA_DRILLS_TR[mod.id] || [];
+    // Put hands-on applied drills (drag/order & active fill) right at the start, then choice drills!
+    return [...applied, ...mod.drills, ...extra];
+  };
+
+  const resetCurrentQuestionState = () => {
+    setPickedOpt(null);
+    setOrderIndices([]);
+    setDragFromPos(null);
+    setFillValue('');
+    setDrillOutcome('idle');
   };
 
   const openModule = (mod: GrammarModule) => {
@@ -62,7 +86,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
     setLessonTab('theory');
     setDrillIdx(0);
     setDrillSeed((s) => s + 1);
-    setPickedOpt(null);
+    resetCurrentQuestionState();
     setCorrectCount(0);
     setFinishedDrills(false);
   };
@@ -70,7 +94,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
   const resetDrills = () => {
     setDrillIdx(0);
     setDrillSeed((s) => s + 1);
-    setPickedOpt(null);
+    resetCurrentQuestionState();
     setCorrectCount(0);
     setFinishedDrills(false);
   };
@@ -81,13 +105,15 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
     [activeModule, isTr]
   );
 
-  // Shuffled options for current drill so the correct answer is NEVER predictably first!
+  // Shuffled options for choice drills & shuffled tokens for drag/order drills
   const currentDrill = activeDrills[drillIdx];
+  const currentKind = currentDrill?.kind || 'choice';
+
   const shuffledOptions = useMemo(() => {
-    if (!currentDrill) return [];
+    if (!currentDrill || !currentDrill.options) return [];
     const indexed = currentDrill.options.map((text, origIdx) => ({
       text,
-      isCorrect: origIdx === currentDrill.correctIndex,
+      isCorrect: origIdx === (currentDrill.correctIndex ?? 0),
     }));
     const seed = drillSeed * 31 + drillIdx * 17 + currentDrill.prompt.length;
     return [...indexed].sort((a, b) => {
@@ -96,6 +122,61 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
       return ha - hb;
     });
   }, [currentDrill, drillIdx, drillSeed]);
+
+  const shuffledTokens = useMemo(() => {
+    if (!currentDrill || !currentDrill.tokens) return [];
+    const indexed = currentDrill.tokens.map((word, origIdx) => ({ word, origIdx }));
+    const seed = drillSeed * 23 + drillIdx * 13 + currentDrill.prompt.length;
+    return [...indexed].sort((a, b) => {
+      const ha = (a.word.charCodeAt(0) * 37 + a.origIdx * 19 + seed) % 101;
+      const hb = (b.word.charCodeAt(0) * 37 + b.origIdx * 19 + seed) % 101;
+      return ha - hb;
+    });
+  }, [currentDrill, drillIdx, drillSeed]);
+
+  const handleDropReorder = (toPos: number) => {
+    if (dragFromPos === null || dragFromPos === toPos || drillOutcome !== 'idle') return;
+    setOrderIndices((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(dragFromPos, 1);
+      copy.splice(toPos, 0, moved);
+      return copy;
+    });
+    setDragFromPos(null);
+  };
+
+  const handleCheckOrder = () => {
+    if (!currentDrill?.tokens || drillOutcome !== 'idle') return;
+    const built = orderIndices.map((i) => shuffledTokens[i].word).join(' ');
+    const target = currentDrill.tokens.join(' ');
+    const evalRes = evaluateTurkishResponse(built, [target]);
+    if (evalRes.passed) {
+      setDrillOutcome('correct');
+      setCorrectCount((c) => c + 1);
+      if (currentDrill.audioText) {
+        speakText(currentDrill.audioText, targetLang);
+        onListenAudio();
+      }
+    } else {
+      setDrillOutcome('wrong');
+    }
+  };
+
+  const handleCheckFill = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentDrill?.acceptedAnswers || !fillValue.trim() || drillOutcome !== 'idle') return;
+    const evalRes = evaluateTurkishResponse(fillValue, currentDrill.acceptedAnswers);
+    if (evalRes.passed) {
+      setDrillOutcome('correct');
+      setCorrectCount((c) => c + 1);
+      if (currentDrill.audioText) {
+        speakText(currentDrill.audioText, targetLang);
+        onListenAudio();
+      }
+    } else {
+      setDrillOutcome('wrong');
+    }
+  };
 
   const completedCount = modules.filter((m) => completedIds.includes(m.id)).length;
   const progressPct = Math.round((completedCount / modules.length) * 100);
@@ -732,6 +813,37 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                   />
                 </div>
 
+                {/* Exercise Kind Badge */}
+                <div style={{ marginBottom: 8 }}>
+                  <span
+                    className="mono-label"
+                    style={{
+                      background:
+                        currentKind === 'order'
+                          ? 'var(--yellow-soft)'
+                          : currentKind === 'fill'
+                          ? 'var(--blue-soft)'
+                          : 'var(--lavender-soft)',
+                      color: 'var(--ink)',
+                      padding: '3px 9px',
+                      borderRadius: 999,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {currentKind === 'order'
+                      ? isTr
+                        ? '🧩 SÜRÜKLE VEYA DOKUN • CÜMLE KUR'
+                        : '🧩 SLEEP OF TIK • ZIN BOUWEN'
+                      : currentKind === 'fill'
+                      ? isTr
+                        ? '✍️ KENDİN UYGULA • BOŞLUĞU DOLDUR'
+                        : '✍️ ZELF TOEPASSEN • INVULLEN'
+                      : isTr
+                      ? '🎯 DOĞRU SEÇENEĞİ SEÇ'
+                      : '🎯 KIES HET JUISTE ANTWOORD'}
+                  </span>
+                </div>
+
                 {/* Question prompt */}
                 <div
                   style={{
@@ -759,64 +871,247 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                   )}
                 </div>
 
-                {/* Shuffled Options */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 16 }}>
-                  {shuffledOptions.map((opt, oIdx) => {
-                    const answered = pickedOpt !== null;
-                    let bg = '#FFFFFF';
-                    let border = 'var(--border-ink)';
-                    if (answered) {
-                      if (opt.isCorrect) {
-                        bg = 'var(--mint-soft)';
-                        border = '#2E8B57';
-                      } else if (oIdx === pickedOpt) {
-                        bg = 'var(--coral-soft)';
-                        border = '#D9534F';
-                      }
-                    }
-                    return (
-                      <button
-                        key={oIdx}
-                        type="button"
-                        disabled={answered}
-                        onClick={() => {
-                          setPickedOpt(oIdx);
-                          if (opt.isCorrect) {
-                            setCorrectCount((c) => c + 1);
-                            if (currentDrill.audioText) {
-                              speakText(currentDrill.audioText, targetLang);
-                              onListenAudio();
+                {/* KIND 1: DRAG & DROP / TAP WORD ORDER BUILDER */}
+                {currentKind === 'order' && (
+                  <div>
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      style={{
+                        minHeight: 68,
+                        background: '#FFFFFF',
+                        border: '2px dashed var(--border-ink)',
+                        borderRadius: 20,
+                        padding: '12px 14px',
+                        marginTop: 14,
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        alignItems: 'center',
+                      }}
+                    >
+                      {orderIndices.length === 0 ? (
+                        <span style={{ fontSize: 13.5, color: 'var(--ink-soft)' }}>
+                          {isTr
+                            ? 'Aşağıdaki kelimelere dokun veya sürükleyerek sıraya koy...'
+                            : 'Tik op de woordblokken hieronder (en sleep ze om te herschikken)...'}
+                        </span>
+                      ) : (
+                        orderIndices.map((sIdx, pos) => (
+                          <button
+                            key={`${sIdx}-${pos}`}
+                            type="button"
+                            draggable={drillOutcome === 'idle'}
+                            onDragStart={() => setDragFromPos(pos)}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={() => handleDropReorder(pos)}
+                            disabled={drillOutcome !== 'idle'}
+                            onClick={() =>
+                              setOrderIndices((prev) => prev.filter((_, i) => i !== pos))
                             }
-                          }
-                        }}
+                            style={{
+                              background: 'var(--yellow)',
+                              border: '1.5px solid var(--ink)',
+                              borderRadius: 14,
+                              padding: '9px 13px',
+                              fontSize: 15,
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              cursor: drillOutcome === 'idle' ? 'grab' : 'default',
+                            }}
+                          >
+                            <GripVertical size={13} opacity={0.55} />
+                            {shuffledTokens[sIdx]?.word}
+                          </button>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Word bank */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        marginTop: 14,
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {shuffledTokens.map((tok, sIdx) => {
+                        const used = orderIndices.includes(sIdx);
+                        return (
+                          <button
+                            key={`${tok.word}-${sIdx}`}
+                            type="button"
+                            disabled={used || drillOutcome !== 'idle'}
+                            onClick={() => setOrderIndices((prev) => [...prev, sIdx])}
+                            style={{
+                              background: used ? 'rgba(31,30,28,0.06)' : '#FFFFFF',
+                              color: used ? 'transparent' : 'var(--ink)',
+                              border: `1.5px solid ${used ? 'transparent' : 'var(--border-ink)'}`,
+                              borderRadius: 14,
+                              padding: '9px 15px',
+                              fontSize: 15,
+                              fontWeight: 700,
+                              cursor: used ? 'default' : 'pointer',
+                            }}
+                          >
+                            {tok.word}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {drillOutcome === 'idle' && (
+                      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16 }}>
+                        <button
+                          type="button"
+                          className="btn-soft"
+                          onClick={() => setOrderIndices([])}
+                        >
+                          <RotateCcw size={14} /> {isTr ? 'Temizle' : 'Wis'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-coral"
+                          disabled={orderIndices.length !== shuffledTokens.length}
+                          onClick={handleCheckOrder}
+                        >
+                          {isTr ? 'Cevabı kontrol et' : 'Controleer volgorde'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* KIND 2: ACTIVE FILL-IN-THE-BLANK TYPING */}
+                {currentKind === 'fill' && (
+                  <form onSubmit={handleCheckFill} style={{ marginTop: 16 }}>
+                    <div
+                      style={{
+                        background: '#FFFFFF',
+                        border: '1.5px solid var(--border-soft)',
+                        borderRadius: 20,
+                        padding: '16px 16px',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        fontSize: 18,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {currentDrill.sentenceBefore && <span>{currentDrill.sentenceBefore}</span>}
+                      <input
+                        type="text"
+                        className="search-input"
                         style={{
-                          background: bg,
-                          border: `1.5px solid ${border}`,
-                          borderRadius: 16,
-                          padding: '13px 16px',
-                          textAlign: 'left',
-                          fontSize: 15,
-                          fontWeight: 600,
+                          width: 170,
+                          padding: '8px 12px',
+                          textAlign: 'center',
+                          fontSize: 16,
+                          fontWeight: 700,
                         }}
+                        placeholder="..."
+                        value={fillValue}
+                        onChange={(e) => setFillValue(e.target.value)}
+                        disabled={drillOutcome !== 'idle'}
+                        autoFocus
+                      />
+                      {currentDrill.sentenceAfter && <span>{currentDrill.sentenceAfter}</span>}
+                    </div>
+
+                    <div className="tr-keyboard">
+                      {helperKeys.map((ch) => (
+                        <button
+                          key={ch}
+                          type="button"
+                          className="tr-key"
+                          disabled={drillOutcome !== 'idle'}
+                          onClick={() => setFillValue((v) => v + ch)}
+                        >
+                          {ch}
+                        </button>
+                      ))}
+                    </div>
+
+                    {drillOutcome === 'idle' && (
+                      <button
+                        type="submit"
+                        className="btn-coral"
+                        style={{ width: '100%', marginTop: 14 }}
+                        disabled={!fillValue.trim()}
                       >
-                        {opt.text}
+                        {isTr ? 'Cevabı kontrol et' : 'Controleer antwoord'}
                       </button>
-                    );
-                  })}
-                </div>
+                    )}
+                  </form>
+                )}
+
+                {/* KIND 3: SHUFFLED MULTIPLE CHOICE */}
+                {currentKind === 'choice' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 16 }}>
+                    {shuffledOptions.map((opt, oIdx) => {
+                      const answered = drillOutcome !== 'idle';
+                      let bg = '#FFFFFF';
+                      let border = 'var(--border-ink)';
+                      if (answered) {
+                        if (opt.isCorrect) {
+                          bg = 'var(--mint-soft)';
+                          border = '#2E8B57';
+                        } else if (oIdx === pickedOpt) {
+                          bg = 'var(--coral-soft)';
+                          border = '#D9534F';
+                        }
+                      }
+                      return (
+                        <button
+                          key={oIdx}
+                          type="button"
+                          disabled={answered}
+                          onClick={() => {
+                            setPickedOpt(oIdx);
+                            if (opt.isCorrect) {
+                              setDrillOutcome('correct');
+                              setCorrectCount((c) => c + 1);
+                              if (currentDrill.audioText) {
+                                speakText(currentDrill.audioText, targetLang);
+                                onListenAudio();
+                              }
+                            } else {
+                              setDrillOutcome('wrong');
+                            }
+                          }}
+                          style={{
+                            background: bg,
+                            border: `1.5px solid ${border}`,
+                            borderRadius: 16,
+                            padding: '13px 16px',
+                            textAlign: 'left',
+                            fontSize: 15,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {opt.text}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Instant Explanation & Next Button */}
-                {pickedOpt !== null && (
+                {drillOutcome !== 'idle' && (
                   <div
                     style={{
                       marginTop: 16,
                       padding: '14px 16px',
                       borderRadius: 18,
-                      background: shuffledOptions[pickedOpt]?.isCorrect
-                        ? 'var(--mint-soft)'
-                        : 'var(--coral-soft)',
+                      background:
+                        drillOutcome === 'correct' ? 'var(--mint-soft)' : 'var(--coral-soft)',
                       border: `1.5px solid ${
-                        shuffledOptions[pickedOpt]?.isCorrect ? '#2E8B57' : '#D9534F'
+                        drillOutcome === 'correct' ? '#2E8B57' : '#D9534F'
                       }`,
                     }}
                   >
@@ -826,15 +1121,27 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                         alignItems: 'flex-start',
                         gap: 8,
                         fontSize: 13.5,
-                        color: shuffledOptions[pickedOpt]?.isCorrect ? '#1F5E34' : '#8A2B18',
+                        color: drillOutcome === 'correct' ? '#1F5E34' : '#8A2B18',
                       }}
                     >
-                      {shuffledOptions[pickedOpt]?.isCorrect ? (
+                      {drillOutcome === 'correct' ? (
                         <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 2 }} />
                       ) : (
                         <XCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
                       )}
-                      <span>{currentDrill.explanation}</span>
+                      <div>
+                        {drillOutcome === 'wrong' && currentKind === 'order' && currentDrill.tokens && (
+                          <strong style={{ display: 'block', marginBottom: 3 }}>
+                            {isTr ? 'Doğru sıra:' : 'Juiste volgorde:'} {currentDrill.tokens.join(' ')}
+                          </strong>
+                        )}
+                        {drillOutcome === 'wrong' && currentKind === 'fill' && currentDrill.acceptedAnswers && (
+                          <strong style={{ display: 'block', marginBottom: 3 }}>
+                            {isTr ? 'Doğru cevap:' : 'Juiste antwoord:'} {currentDrill.acceptedAnswers[0]}
+                          </strong>
+                        )}
+                        <span>{currentDrill.explanation}</span>
+                      </div>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
@@ -843,7 +1150,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                         onClick={() => {
                           if (drillIdx + 1 < activeDrills.length) {
                             setDrillIdx((i) => i + 1);
-                            setPickedOpt(null);
+                            resetCurrentQuestionState();
                           } else {
                             setFinishedDrills(true);
                           }

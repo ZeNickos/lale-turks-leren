@@ -15,10 +15,18 @@ export interface GrammarTableRow {
 }
 
 export interface GrammarDrill {
+  kind?: 'choice' | 'order' | 'fill';
   prompt: string;
   audioText?: string;
-  options: string[];
-  correctIndex: number;
+  // For 'choice' (default)
+  options?: string[];
+  correctIndex?: number;
+  // For 'order' (drag & drop / tap words into correct order)
+  tokens?: string[];
+  // For 'fill' (actively type the conjugated word / suffix / article)
+  sentenceBefore?: string;
+  sentenceAfter?: string;
+  acceptedAnswers?: string[];
   explanation: string;
 }
 
