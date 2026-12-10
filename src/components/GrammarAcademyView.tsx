@@ -17,10 +17,45 @@ import {
   GrammarStage,
   TURKISH_GRAMMAR_MODULES,
 } from '../data/grammarAcademyTr';
+import { TURKISH_GRAMMAR_EXTRA_MODULES } from '../data/grammarAcademyTrExtra';
 import { DUTCH_GRAMMAR_MODULES } from '../data/grammarAcademyNl';
+import { DUTCH_GRAMMAR_EXTRA_MODULES } from '../data/grammarAcademyNlExtra';
 import { EXTRA_DRILLS_TR } from '../data/grammarDrillsTr';
 import { EXTRA_DRILLS_NL } from '../data/grammarDrillsNl';
 import { APPLIED_DRILLS_NL, APPLIED_DRILLS_TR } from '../data/grammarAppliedDrills';
+
+const TR_MODULE_ORDER = [
+  'tr-g1', 'tr-g2', 'tr-g11', // Fase 0: Alfabet, Klinkerharmonie, Fıstıkçı Şahap + KeTÇaP + Tussenletters
+  'tr-g3', 'tr-g4', 'tr-g5', 'tr-g8', 'tr-g6', // A1: Zinsbouw, Zijn/Vragen, Naamvallen, Bezit, Nu (-iyor)
+  'tr-g7', 'tr-g9', 'tr-g12', 'tr-g13', // A2: Verleden/Toekomst, Kunnen/Moeten, Geniş Zaman, Emir/İstek/Koşul
+  'tr-g14', 'tr-g15', 'tr-g10', // B1-B2: -miş, Çatı (Passief/Causatief), Deelwoorden & Gerundia
+];
+
+const NL_MODULE_ORDER = [
+  'nl-g1', 'nl-g2', // Aşama 0: Alfabe & Uzun/Kısa Ünlüler
+  'nl-g3', 'nl-g4', 'nl-g5', 'nl-g11', 'nl-g6', 'nl-g7', // A1: De/Het, V2, Şimdiki Zaman, Zamirler, Niet/Geen, Inversie
+  'nl-g12', 'nl-g13', 'nl-g9', 'nl-g8', 'nl-g14', // A2: Sıfat -e, Edatlar, Modal/Ayrılabilen, Perfectum, Imperfectum
+  'nl-g15', 'nl-g10', 'nl-g16', 'nl-g17', // B1-B2: TMP & Tang, Yan Cümleler, Er (4 sır), Passief & Zou/Zouden
+];
+
+function buildOrderedModules(all: GrammarModule[], order: string[]): GrammarModule[] {
+  const byId = new Map(all.map((m) => [m.id, m]));
+  const ordered: GrammarModule[] = [];
+  order.forEach((id) => {
+    const found = byId.get(id);
+    if (found) ordered.push({ ...found, number: ordered.length + 1 });
+  });
+  return ordered;
+}
+
+const ORDERED_TR_MODULES = buildOrderedModules(
+  [...TURKISH_GRAMMAR_MODULES, ...TURKISH_GRAMMAR_EXTRA_MODULES],
+  TR_MODULE_ORDER
+);
+const ORDERED_NL_MODULES = buildOrderedModules(
+  [...DUTCH_GRAMMAR_MODULES, ...DUTCH_GRAMMAR_EXTRA_MODULES],
+  NL_MODULE_ORDER
+);
 import { LearningDirection, UserProgress } from '../types';
 import { evaluateTurkishResponse, speakText, stopSpeaking } from '../utils/speech';
 import { getTargetLangCode } from '../utils/i18n';
@@ -55,7 +90,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
 }) => {
   const isTr = direction === 'tr-nl';
   const targetLang = getTargetLangCode(direction);
-  const modules = isTr ? DUTCH_GRAMMAR_MODULES : TURKISH_GRAMMAR_MODULES;
+  const modules = isTr ? ORDERED_NL_MODULES : ORDERED_TR_MODULES;
   const completedIds = progress.completedGrammarIds || [];
 
   const [stageFilter, setStageFilter] = useState<'ALL' | GrammarStage>('ALL');

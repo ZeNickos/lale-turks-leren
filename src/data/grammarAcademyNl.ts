@@ -236,7 +236,7 @@ export const DUTCH_GRAMMAR_MODULES: GrammarModule[] = [
   // ============================================
   {
     id: 'nl-g6',
-    stage: 'A2',
+    stage: 'A1',
     number: 6,
     emoji: '🚫',
     color: '#D4C4FF',
@@ -279,7 +279,7 @@ export const DUTCH_GRAMMAR_MODULES: GrammarModule[] = [
   },
   {
     id: 'nl-g7',
-    stage: 'A2',
+    stage: 'A1',
     number: 7,
     emoji: '❓',
     color: '#FFD466',
@@ -366,7 +366,7 @@ export const DUTCH_GRAMMAR_MODULES: GrammarModule[] = [
   // ============================================
   {
     id: 'nl-g9',
-    stage: 'B1-B2',
+    stage: 'A2',
     number: 9,
     emoji: '🎯',
     color: '#A8D5FF',
@@ -411,26 +411,28 @@ export const DUTCH_GRAMMAR_MODULES: GrammarModule[] = [
     id: 'nl-g10',
     stage: 'B1-B2',
     number: 10,
-    emoji: '🎓',
+    emoji: '🔗',
     color: '#FF9E8A',
     softBg: '#FFE7E1',
     accentText: '#8A2B18',
-    title: 'Yan Cümleler (Omdat, Dat, Als) & "Er" Sırrı',
-    subtitle: 'B1–B2 akıcılığının anahtarı: uzun ve doğal Hollandaca cümleler!',
+    title: 'Yan Cümleler (Omdat, Dat, Als, Terwijl, Hoewel)',
+    subtitle: 'İronik ama harika: Yan cümlede Hollandaca fiili tıpkı Türkçedeki gibi EN SONA gider!',
     intro:
-      'İşte Hollandacada gerçekten akıcı konuşmanın sırrı: "omdat" (çünkü), "dat" (ki / -dığını) veya "als" (eğer) gibi bir bağlaç kullandığında, o yan cümlenin FİİLİ tıpkı Türkçedeki gibi EN SONA gider! Ayrıca "Er is / Er zijn" Türkçedeki "Var" demektir.',
+      'İşte Hollandacada akıcı ve uzun cümleler kurmanın en büyük sırrı: "omdat" (çünkü), "dat" (-dığını/ki), "als" (eğer), "terwijl" (-iken) veya "hoewel" (-e rağmen) gibi bir yan cümle bağlacı kullandığında, o yan cümlenin FİİLİ tıpkı Türkçedeki gibi EN SONA (SOV!) gider!',
     keyTakeaway:
-      'Omdat / Dat / Als bağlaçlarından sonra FİİL EN SONA GİDER! (…omdat ik Nederlands LEER). • Er is (tekil var) / Er zijn (çoğul var).',
-    tableHeaders: ['Bağlaç / Yapı', 'Anlamı', 'Fiil en sonda!'],
+      'Omdat / Dat / Als / Terwijl / Hoewel → FİİL EN SONDA! (…omdat ik Nederlands LEER). Yan cümle başa gelirse, ana cümle hemen FİİLLE başlar: Als ik tijd heb, KOM ik!',
+    tableHeaders: ['Bağlaç', 'Anlamı', 'Fiil en sonda!'],
     tableRows: [
       { left: 'omdat', right: 'çünkü / -dığı için', example: '…omdat het mooi weer is.', translation: '…çünkü hava güzel.' },
-      { left: 'dat', right: '-dığını (sanıyorum ki)', example: 'Ik denk dat hij komt.', translation: 'Onun geleceğini düşünüyorum.' },
+      { left: 'dat', right: '-dığını (sanıyorum ki)', example: 'Ik denk dat hij morgen komt.', translation: 'Yarın geleceğini düşünüyorum.' },
       { left: 'als', right: 'eğer / -dığında', example: 'Als ik tijd heb, kom ik.', translation: 'Vaktim olursa gelirim.' },
-      { left: 'Er is / Er zijn', right: 'Var (tekil / çoğul)', example: 'Er zijn veel fietsen.', translation: 'Çok bisiklet var.' },
+      { left: 'terwijl', right: '-iken (aynı anda)', example: 'Ik studeer terwijl ik muziek luister.', translation: 'Müzik dinlerken ders çalışıyorum.' },
+      { left: 'hoewel', right: '-e rağmen', example: 'Hoewel het regent, gaan wij fietsen.', translation: 'Yağmur yağmasına rağmen bisiklete biniyoruz.' },
     ],
     examples: [
       { target: 'Ik leer Nederlands omdat ik hier woon.', native: 'Hollandaca öğreniyorum çünkü burada yaşıyorum.', breakdown: 'omdat + ik + hier + woon (FİİL EN SONDA!).' },
-      { target: 'Er is verse koffie in de keuken.', native: 'Mutfakta taze kahve var.', breakdown: 'Er is = var (tekil).' },
+      { target: 'Hoewel Nederlands soms moeilijk is, vind ik het heel leuk.', native: 'Hollandaca bazen zor olmasına rağmen çok hoşuma gidiyor.', breakdown: 'Yan cümle başta → ana cümle hemen fiille ("vind ik") başlar!' },
+      { target: 'Zij kookt terwijl hij de tafel dekt.', native: 'O (erkek) masayı kurarken, o (kadın) yemek pişiriyor.', breakdown: 'terwijl + hij + de tafel + dekt (en sonda!).' },
     ],
     drills: [
       {
@@ -441,11 +443,18 @@ export const DUTCH_GRAMMAR_MODULES: GrammarModule[] = [
         explanation: '"omdat" bağlacından sonra fiil ("is") her zaman yan cümlenin en sonuna gider!',
       },
       {
-        prompt: '"Parkta çok kedi var" (çoğul!) cümlesi nasıl başlar?',
-        audioText: 'Er zijn veel katten in het park.',
-        options: ['Er zijn veel katten in het park.', 'Er is veel katten in het park.', 'Het is veel katten in het park.'],
+        prompt: '"Yağmur yağmasına rağmen dışarı çıkıyorum" cümlesinde "hoewel" nasıl kullanılır?',
+        audioText: 'Hoewel het regent, ga ik naar buiten.',
+        options: ['Hoewel het regent, ga ik naar buiten.', 'Hoewel regent het, ik ga naar buiten.', 'Hoewel het regent, ik ga naar buiten.'],
         correctIndex: 0,
-        explanation: 'Çoğul isimlerde ("veel katten") her zaman "Er zijn" kullanılır!',
+        explanation: 'Yan cümle başta olduğunda (Hoewel het regent), ana cümle hemen FİİL ile başlar: ga ik!',
+      },
+      {
+        kind: 'order',
+        prompt: 'Yan cümleyi kur (fiil en sonda!): "Müzik dinlerken çalışıyorum."',
+        audioText: 'Ik werk terwijl ik muziek luister.',
+        tokens: ['Ik', 'werk', 'terwijl', 'ik', 'muziek', 'luister'],
+        explanation: '"terwijl" bağlacından sonra fiil ("luister") en sona gider!',
       },
     ],
   },

@@ -388,15 +388,6 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       explanation: 'De eind-k verzacht vóór een klinker naar ğ: Köpeğim!',
     },
     {
-      kind: 'fill',
-      prompt: 'Pas KeTÇaP-verzachting toe! Plak "-ım" achter "Kitap" (Mijn boek):',
-      audioText: 'Kitabım',
-      sentenceBefore: 'Yeni',
-      sentenceAfter: 'masada.',
-      acceptedAnswers: ['kitabım'],
-      explanation: 'De eind-p verzacht vóór een klinker naar b: Kitabım!',
-    },
-    {
       kind: 'order',
       prompt: 'Bouw de bijzin: "Terwijl ik muziek luister, werk ik."',
       audioText: 'Müzik dinlerken çalışıyorum.',
@@ -409,6 +400,17 @@ export const APPLIED_DRILLS_TR: Record<string, GrammarDrill[]> = {
       audioText: 'Yemekten sonra çay içiyoruz.',
       tokens: ['Yemekten', 'sonra', 'çay', 'içiyoruz'],
       explanation: 'Yemekten sonra (na het eten) + çay + içiyoruz!',
+    },
+  ],
+  'tr-g11': [
+    {
+      kind: 'fill',
+      prompt: 'Pas KeTÇaP-verzachting toe! Plak "-ım" achter "Kitap" (Mijn boek):',
+      audioText: 'Kitabım',
+      sentenceBefore: 'Yeni',
+      sentenceAfter: 'masada.',
+      acceptedAnswers: ['kitabım'],
+      explanation: 'De eind-p verzacht vóór een klinker naar b: Kitabım!',
     },
     {
       kind: 'order',
@@ -749,6 +751,15 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       explanation: '"dat" yan cümlesinde fiil ("komt") en sondadır!',
     },
     {
+      kind: 'order',
+      prompt: 'Yan cümle kur: "Hollandaca öğreniyorum çünkü burada yaşıyorum."',
+      audioText: 'Ik leer Nederlands omdat ik hier woon.',
+      tokens: ['Ik', 'leer', 'Nederlands', 'omdat', 'ik', 'hier', 'woon'],
+      explanation: 'omdat + ik + hier + woon (fiil en sonda)!',
+    },
+  ],
+  'nl-g16': [
+    {
       kind: 'fill',
       prompt: '"Er is" mi "Er zijn" mi? (çoğul!): "Parkta çok kedi var."',
       audioText: 'Er zijn veel katten in het park.',
@@ -756,13 +767,6 @@ export const APPLIED_DRILLS_NL: Record<string, GrammarDrill[]> = {
       sentenceAfter: 'veel katten in het park.',
       acceptedAnswers: ['zijn'],
       explanation: 'Çoğul isimlerde ("veel katten") her zaman "Er zijn" kullanılır!',
-    },
-    {
-      kind: 'order',
-      prompt: 'Yan cümle kur: "Hollandaca öğreniyorum çünkü burada yaşıyorum."',
-      audioText: 'Ik leer Nederlands omdat ik hier woon.',
-      tokens: ['Ik', 'leer', 'Nederlands', 'omdat', 'ik', 'hier', 'woon'],
-      explanation: 'omdat + ik + hier + woon (fiil en sonda)!',
     },
   ],
 };

@@ -398,6 +398,29 @@ export const EXTRA_DRILLS_TR: Record<string, GrammarDrill[]> = {
   ],
   'tr-g10': [
     {
+      prompt: 'Wat betekent "Çay içerken kitap okuyorum"?',
+      audioText: 'Çay içerken kitap okuyorum.',
+      options: ['Terwijl ik thee drink, lees ik een boek', 'Nadat ik thee dronk, las ik een boek', 'Ik wil thee drinken en lezen'],
+      correctIndex: 0,
+      explanation: 'içer-ken = terwijl ik drink!',
+    },
+    {
+      prompt: 'Wat betekent "Yemekten sonra yürüyüş yapalım"?',
+      audioText: 'Yemekten sonra yürüyüş yapalım.',
+      options: ['Laten we NA het eten gaan wandelen', 'Laten we VÓÓR het eten gaan wandelen', 'We wandelen tijdens het eten'],
+      correctIndex: 0,
+      explanation: '-den/-ten sonra = NA iets; -den/-ten önce = VÓÓR iets!',
+    },
+    {
+      prompt: 'Wat betekent "İzlediğim film çok komikti"? (izlemek = kijken)',
+      audioText: 'İzlediğim film çok komikti.',
+      options: ['De film die ik keek was heel grappig', 'Terwijl ik een film kijk, lach ik', 'Ik kijk zonder film'],
+      correctIndex: 0,
+      explanation: 'izle-diğ-im = "die ik keek" (-dik + bezit -im)!',
+    },
+  ],
+  'tr-g11': [
+    {
       prompt: 'Wat gebeurt er met "Kitap" (boek) als je "-ı" (het boek) toevoegt?',
       audioText: 'Kitabı',
       options: ['Kitabı (p wordt b)', 'Kitapı', 'Kitabi'],
@@ -417,20 +440,6 @@ export const EXTRA_DRILLS_TR: Record<string, GrammarDrill[]> = {
       options: ['Omdat de "t" vóór een klinker verzacht naar "d"', 'Omdat het een uitzondering zonder regel is', 'Omdat het verleden tijd is'],
       correctIndex: 0,
       explanation: 'Ook bij "git-" verzacht de t (uit KeTÇaP) naar d vóór een klinker: Gidiyorum!',
-    },
-    {
-      prompt: 'Wat betekent "Çay içerken kitap okuyorum"?',
-      audioText: 'Çay içerken kitap okuyorum.',
-      options: ['Terwijl ik thee drink, lees ik een boek', 'Nadat ik thee dronk, las ik een boek', 'Ik wil thee drinken en lezen'],
-      correctIndex: 0,
-      explanation: 'içer-ken = terwijl ik drink!',
-    },
-    {
-      prompt: 'Wat betekent "Yemekten sonra yürüyüş yapalım"?',
-      audioText: 'Yemekten sonra yürüyüş yapalım.',
-      options: ['Laten we NA het eten gaan wandelen', 'Laten we VÓÓR het eten gaan wandelen', 'We wandelen tijdens het eten'],
-      correctIndex: 0,
-      explanation: '-den/-ten sonra = NA iets; -den/-ten önce = VÓÓR iets!',
     },
     {
       prompt: 'Hoe zeg je "Mijn kind" van "Çocuk" (kind)?',

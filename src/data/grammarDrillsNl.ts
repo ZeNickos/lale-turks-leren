@@ -420,6 +420,15 @@ export const EXTRA_DRILLS_NL: Record<string, GrammarDrill[]> = {
       explanation: 'Yan cümlede fiil sonda ("heb"), ardından ana cümle hemen fiille başlar ("kom ik")!',
     },
     {
+      prompt: '"Türkçe öğreniyorum çünkü çok güzel bir dil" cümlesinde "is" nereye gider?',
+      audioText: 'Ik leer Turks omdat het een mooie taal is.',
+      options: ['En sona: …omdat het een mooie taal is.', 'Hemen omdat’tan sonra: …omdat is het…', 'Ortaya: …omdat het is een mooie taal.'],
+      correctIndex: 0,
+      explanation: '"omdat" bağlacından sonra çekimli fiil ("is") her zaman en sonda durur!',
+    },
+  ],
+  'nl-g16': [
+    {
       prompt: '"Masada bir kitap var" (tekil!) nasıl söylenir?',
       audioText: 'Er ligt een boek op tafel.',
       options: ['Er ligt een boek op tafel.', 'Het is een boek op tafel.', 'Er zijn een boek op tafel.'],
@@ -432,13 +441,6 @@ export const EXTRA_DRILLS_NL: Record<string, GrammarDrill[]> = {
       options: ['Er zijn veel fietsen in Nederland.', 'Er is veel fietsen in Nederland.', 'Het zijn veel fietsen.'],
       correctIndex: 0,
       explanation: 'Çoğul ("veel fietsen") → her zaman "Er zijn"!',
-    },
-    {
-      prompt: '"Türkçe öğreniyorum çünkü çok güzel bir dil" cümlesinde "is" nereye gider?',
-      audioText: 'Ik leer Turks omdat het een mooie taal is.',
-      options: ['En sona: …omdat het een mooie taal is.', 'Hemen omdat’tan sonra: …omdat is het…', 'Ortaya: …omdat het is een mooie taal.'],
-      correctIndex: 0,
-      explanation: '"omdat" bağlacından sonra çekimli fiil ("is") her zaman en sonda durur!',
     },
   ],
 };
