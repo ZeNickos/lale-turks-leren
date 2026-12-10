@@ -29,7 +29,7 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
       className={`lale-mascot ${isListening ? 'mascot-pulse' : ''} ${
         isCelebrating ? 'mascot-bounce' : ''
       } ${className}`}
-      aria-label="Lale, jouw Turkse taalmaatje"
+      aria-label="Dodo, jouw Turkse taalmaatje"
     >
       {/* Cute 5-petal coral blossom silhouette with bold ink outline */}
       <g>

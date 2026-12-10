@@ -517,7 +517,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
               <div className="tip-box">
                 <strong style={{ display: 'block', marginBottom: 4 }}>
-                  💡 Visueel ezelsbruggetje van Lale:
+                  💡 Visueel ezelsbruggetje van Dodo:
                 </strong>
                 {currentWord.visualTip}
               </div>

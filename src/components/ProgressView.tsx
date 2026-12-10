@@ -24,7 +24,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `lale-turks-voortgang-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `dodo-turks-voortgang-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setBackupStatus('Backup-bestand gedownload!');

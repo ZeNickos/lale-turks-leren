@@ -81,7 +81,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               size={84}
             />
             <div className="speech-bubble">
-              <span className="mono-label">LALE • JOUW TAALMAATJE</span>
+              <span className="mono-label">DODO • JOUW TAALMAATJE</span>
               <h1>
                 {greeting}, {displayName}!
               </h1>

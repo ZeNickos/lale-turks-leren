@@ -179,7 +179,7 @@ export function App() {
             </div>
             <span className="mono-label">MERHABA • WELKOM</span>
             <h1 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
-              Hoi! Ik ben Lale
+              Hoi! Ik ben Dodo
             </h1>
             <p
               style={{
@@ -218,7 +218,7 @@ export function App() {
           <div className="brand-mark">
             <LaleMascot mood="happy" size={42} />
             <div>
-              <div className="brand-title">Lale</div>
+              <div className="brand-title">Dodo</div>
               <div className="mono-label" style={{ fontSize: 10 }}>
                 TURKS TAALMAATJE
               </div>
@@ -274,7 +274,7 @@ export function App() {
       <header className="top-bar">
         <div className="brand-mark">
           <LaleMascot mood="happy" size={34} />
-          <span className="brand-title">Lale</span>
+          <span className="brand-title">Dodo</span>
         </div>
         <div className="header-pills">
           <div className="stat-pill streak" title="Dagen op rij">
