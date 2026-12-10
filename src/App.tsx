@@ -683,7 +683,7 @@ export function App() {
             selectedCategory={selectedCategory}
             selectedMode={selectedMode}
             progress={progress}
-            onSelectCategory={setSelectedCategory}
+            onBackToCategories={() => setActiveTab('vandaag')}
             onSelectMode={setSelectedMode}
             onMarkLearned={handleMarkLearned}
             onFlashcardResult={handleFlashcardResult}

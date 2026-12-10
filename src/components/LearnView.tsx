@@ -49,7 +49,7 @@ interface LearnViewProps {
   selectedCategory: CategoryId;
   selectedMode: LearnMode;
   progress: UserProgress;
-  onSelectCategory: (cat: CategoryId) => void;
+  onBackToCategories: () => void;
   onSelectMode: (mode: LearnMode) => void;
   onMarkLearned: (wordId: string) => void;
   onFlashcardResult: (wordId: string, known: boolean) => void;
@@ -62,7 +62,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   selectedCategory,
   selectedMode,
   progress,
-  onSelectCategory,
+  onBackToCategories,
   onSelectMode,
   onMarkLearned,
   onFlashcardResult,
@@ -371,81 +371,139 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   return (
     <div>
-      {/* Compact Focus Mode Bar during active practice sessions (removes visual clutter!) */}
-      {isFocusSession ? (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            marginBottom: 12,
-            padding: '8px 12px',
-            background: 'var(--bg-card)',
-            border: '1.5px solid var(--border-ink)',
-            borderRadius: 18,
-            flexWrap: 'wrap',
+      {/* Clean top navigation bar: Back to Categories (Home) + Active Category + Chunk toggle */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          marginBottom: 12,
+          padding: '8px 12px',
+          background: isFocusSession ? 'var(--bg-card)' : category.softBg,
+          border: '1.5px solid var(--border-ink)',
+          borderRadius: 18,
+          flexWrap: 'wrap',
+        }}
+      >
+        <button
+          className="btn-soft"
+          style={{ padding: '6px 12px', fontSize: 12.5, background: '#FFFFFF' }}
+          onClick={() => {
+            stopSpeaking();
+            onBackToCategories();
           }}
         >
+          <ArrowLeft size={14} />{' '}
+          {uiLang === 'tr' ? 'Tüm kategoriler' : 'Alle categorieën'}
+        </button>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 700 }}>
+          <span>{category.iconEmoji}</span>
+          <span>{catDisp.title}</span>
+          {chunks.length > 1 && activeChunkIdx >= 0 && (
+            <span className="mono-label" style={{ opacity: 0.78 }}>
+              • {uiLang === 'tr' ? `Bölüm ${activeChunkIdx + 1}/${chunks.length}` : `Deel ${activeChunkIdx + 1}/${chunks.length}`}
+            </span>
+          )}
+        </div>
+
+        {(selectedMode === 'slimstampen' || selectedMode === 'quiz') ? (
           <button
-            className="btn-soft"
-            style={{ padding: '6px 11px', fontSize: 12.5 }}
-            onClick={() => setFocusMenuOpen(true)}
+            className="quick-chip"
+            style={{
+              padding: '4px 10px',
+              fontSize: 11.5,
+              background: isFocusSession ? 'var(--lavender-soft)' : '#FFFFFF',
+              color: '#49308A',
+              fontWeight: 700,
+            }}
+            onClick={() => setFocusMenuOpen((v) => !v)}
           >
-            <ArrowLeft size={14} /> {uiLang === 'tr' ? 'Kategoriler & Menü' : 'Overzicht & menu'}
+            {isFocusSession
+              ? uiLang === 'tr'
+                ? '🎯 Odak • Bölümler ▾'
+                : '🎯 Focus • Delen ▾'
+              : uiLang === 'tr'
+              ? '🎯 Odak moduna dön'
+              : '🎯 Terug naar focus'}
           </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700 }}>
-            <span>{category.iconEmoji}</span>
-            <span>{catDisp.title}</span>
-            {chunks.length > 1 && activeChunkIdx >= 0 && (
-              <span className="mono-label" style={{ opacity: 0.75 }}>
-                • {uiLang === 'tr' ? `Bölüm ${activeChunkIdx + 1}` : `Deel ${activeChunkIdx + 1}`}
-              </span>
-            )}
-          </div>
+        ) : (
           <span
             className="mono-label"
             style={{
-              background: 'var(--lavender-soft)',
-              color: '#49308A',
-              padding: '3px 9px',
+              background: '#FFFFFF',
+              padding: '4px 10px',
               borderRadius: 999,
               fontWeight: 700,
+              color: category.accentText,
             }}
           >
-            🎯 {uiLang === 'tr' ? 'ODAK MODU' : 'FOCUSMODUS'}
+            {category.level} • {ui.learn.learnedCount(learnedInCatCount, rawWords.length)}
           </span>
-        </div>
-      ) : (
-        <>
-          {/* Wrapping Category Pills */}
-          <div className="category-pill-wrap">
-            {CATEGORIES.map((cat) => {
-              const active = cat.id === selectedCategory;
-              const disp = getCategoryDisplay(cat, direction);
-              return (
-                <button
-                  key={cat.id}
-                  className={`cat-pill-btn ${active ? 'active' : ''}`}
-                  style={{
-                    background: active ? cat.color : cat.softBg,
-                    color: cat.accentText,
-                  }}
-                  onClick={() => onSelectCategory(cat.id)}
-                >
-                  <span>{cat.iconEmoji}</span>
-                  <span>{disp.title}</span>
-                </button>
-              );
-            })}
-          </div>
+        )}
+      </div>
 
-          {/* Category banner */}
+      {/* Mode Switcher — ALWAYS visible (also in Focus Mode!) so switching learning styles takes 1 tap */}
+      <div className="mode-tabs" style={{ marginBottom: 14 }}>
+        <button
+          className={`mode-tab ${selectedMode === 'slimstampen' ? 'active' : ''}`}
+          onClick={() => {
+            setFocusMenuOpen(false);
+            onSelectMode('slimstampen');
+          }}
+        >
+          <Brain size={16} />
+          {uiLang === 'tr' ? 'Akıllı Tekrar' : 'SlimStampen'}
+        </button>
+        <button
+          className={`mode-tab ${selectedMode === 'les' ? 'active' : ''}`}
+          onClick={() => onSelectMode('les')}
+        >
+          <BookOpen size={16} />
+          {ui.learn.modes.les}
+        </button>
+        <button
+          className={`mode-tab ${selectedMode === 'quiz' ? 'active' : ''}`}
+          onClick={() => {
+            setFocusMenuOpen(false);
+            onSelectMode('quiz');
+          }}
+        >
+          <Gamepad2 size={16} />
+          {ui.learn.modes.quiz}
+        </button>
+        <button
+          className={`mode-tab ${selectedMode === 'flashcards' ? 'active' : ''}`}
+          onClick={() => onSelectMode('flashcards')}
+        >
+          <Layers size={16} />
+          {ui.learn.modes.flashcards}
+        </button>
+        <button
+          className={`mode-tab ${selectedMode === 'spreken' ? 'active' : ''}`}
+          onClick={() => onSelectMode('spreken')}
+        >
+          <Mic size={16} />
+          {ui.learn.modes.spreken}
+        </button>
+        <button
+          className={`mode-tab ${selectedMode === 'videos' ? 'active' : ''}`}
+          onClick={() => onSelectMode('videos')}
+        >
+          <Youtube size={16} />
+          {ui.learn.modes.videos}
+        </button>
+      </div>
+
+      {/* Category banner + 20-word chunks selector: collapsed automatically in Focus Mode */}
+      {!isFocusSession && (
+        <>
           <div
             style={{
               background: category.color,
               borderRadius: 24,
-              padding: '16px 20px',
+              padding: '15px 18px',
               border: '1.5px solid var(--border-ink)',
               marginBottom: 14,
               display: 'flex',
@@ -459,7 +517,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               <span className="mono-label" style={{ color: category.accentText, fontWeight: 700 }}>
                 {ui.learn.levelPrefix} {category.level} • {catDisp.tabLabel}
               </span>
-              <h1 className="serif-title" style={{ fontSize: 26, marginTop: 2 }}>
+              <h1 className="serif-title" style={{ fontSize: 25, marginTop: 2 }}>
                 {catDisp.title}
               </h1>
             </div>
@@ -514,7 +572,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             </div>
           )}
 
-          {/* 20-Word Chunks Selector (SlimStampen-style progression!) */}
+          {/* 20-Word Chunks Selector (Bölüm 1, 2, 3...) */}
           {chunks.length > 1 && (
             <div
               style={{
@@ -563,58 +621,6 @@ export const LearnView: React.FC<LearnViewProps> = ({
               </button>
             </div>
           )}
-
-          {/* Mode Switcher */}
-          <div className="mode-tabs">
-            <button
-              className={`mode-tab ${selectedMode === 'slimstampen' ? 'active' : ''}`}
-              onClick={() => {
-                setFocusMenuOpen(false);
-                onSelectMode('slimstampen');
-              }}
-            >
-              <Brain size={16} />
-              {uiLang === 'tr' ? 'Akıllı Tekrar' : 'SlimStampen'}
-            </button>
-            <button
-              className={`mode-tab ${selectedMode === 'les' ? 'active' : ''}`}
-              onClick={() => onSelectMode('les')}
-            >
-              <BookOpen size={16} />
-              {ui.learn.modes.les}
-            </button>
-            <button
-              className={`mode-tab ${selectedMode === 'quiz' ? 'active' : ''}`}
-              onClick={() => {
-                setFocusMenuOpen(false);
-                onSelectMode('quiz');
-              }}
-            >
-              <Gamepad2 size={16} />
-              {ui.learn.modes.quiz}
-            </button>
-            <button
-              className={`mode-tab ${selectedMode === 'flashcards' ? 'active' : ''}`}
-              onClick={() => onSelectMode('flashcards')}
-            >
-              <Layers size={16} />
-              {ui.learn.modes.flashcards}
-            </button>
-            <button
-              className={`mode-tab ${selectedMode === 'spreken' ? 'active' : ''}`}
-              onClick={() => onSelectMode('spreken')}
-            >
-              <Mic size={16} />
-              {ui.learn.modes.spreken}
-            </button>
-            <button
-              className={`mode-tab ${selectedMode === 'videos' ? 'active' : ''}`}
-              onClick={() => onSelectMode('videos')}
-            >
-              <Youtube size={16} />
-              {ui.learn.modes.videos}
-            </button>
-          </div>
         </>
       )}
 
