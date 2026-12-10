@@ -113,10 +113,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   const [isListening, setIsListening] = useState(false);
   const [shadowingMode, setShadowingMode] = useState(false);
+  const [liveTranscript, setLiveTranscript] = useState('');
+  const [manualSpeakInput, setManualSpeakInput] = useState('');
   const [speechResult, setSpeechResult] = useState<PronunciationResult | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
+  const latestTranscriptRef = useRef('');
+  const evaluatedRef = useRef(false);
 
   const words = isShuffled ? shuffledWords : rawWords;
   const learnedInCatCount = rawWords.filter((w) =>
@@ -222,16 +226,31 @@ export const LearnView: React.FC<LearnViewProps> = ({
     setIsListening(false);
   };
 
+  const evaluateSpokenText = (spoken: string) => {
+    if (!currentWord) return;
+    const targetPhrase = shadowingMode
+      ? currentWord.exampleTarget.split('|')[0].trim()
+      : currentWord.target.split('/')[0].trim();
+    const res = evaluatePronunciation(targetPhrase, spoken, uiLang);
+    setSpeechResult(res);
+    if (res.passed) {
+      onSpokenSuccess(currentWord.id);
+    }
+  };
+
   const startSpeakingPractice = () => {
     if (!currentWord) return;
     setSpeechResult(null);
     setSpeechError(null);
+    setLiveTranscript('');
+    latestTranscriptRef.current = '';
+    evaluatedRef.current = false;
 
     if (!isSpeechRecognitionSupported()) {
       setSpeechError(
         direction === 'tr-nl'
-          ? 'Tarayıcın konuşma tanımayı desteklemiyor (Chrome veya Edge önerilir). Dinle butonunu kullanıp yüksek sesle tekrar et!'
-          : 'Je browser ondersteunt spraakherkenning niet (werkt het beste in Chrome of Edge). Gebruik de luister-knop en oefen hardop!'
+          ? 'Tarayıcın doğrudan mikrofon tanımayı desteklemiyor. Aşağıdaki kutuya dokunup telefon klavyendeki mikrofon 🎙️ ile konuşabilirsin!'
+          : 'Je browser ondersteunt directe spraakherkenning niet. Tik op het vakje hieronder en gebruik de microfoon 🎙️ op je telefoon-toetsenbord!'
       );
       return;
     }
@@ -244,52 +263,85 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
     const recognition = new SpeechRecognitionCtor();
     recognition.lang = recLang;
-    recognition.interimResults = false;
+    // interimResults: true is CRITICAL for iOS Safari so live speech is captured before onend!
+    recognition.interimResults = true;
+    recognition.continuous = false;
     recognition.maxAlternatives = 3;
 
     recognition.onstart = () => setIsListening(true);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onresult = (event: any) => {
-      const alternatives: string[] = [];
-      for (let i = 0; i < event.results[0].length; i++) {
-        alternatives.push(event.results[0][i].transcript);
+      let combined = '';
+      let hasFinal = false;
+      const finals: string[] = [];
+
+      for (let i = 0; i < event.results.length; i++) {
+        const res = event.results[i];
+        if (res.isFinal) {
+          hasFinal = true;
+          for (let j = 0; j < res.length; j++) {
+            finals.push(res[j].transcript);
+          }
+        }
+        combined += res[0]?.transcript || '';
       }
 
-      const targetPhrase = shadowingMode
-        ? currentWord.exampleTarget.split('|')[0].trim()
-        : currentWord.target.split('/')[0].trim();
-      let best = evaluatePronunciation(targetPhrase, alternatives[0] || '', uiLang);
-      for (const alt of alternatives.slice(1)) {
-        const candidate = evaluatePronunciation(targetPhrase, alt, uiLang);
-        if (candidate.score > best.score) best = candidate;
+      const cleanLive = combined.trim();
+      if (cleanLive) {
+        latestTranscriptRef.current = cleanLive;
+        setLiveTranscript(cleanLive);
       }
 
-      setSpeechResult(best);
-      if (best.passed) {
-        onSpokenSuccess(currentWord.id);
+      if (hasFinal && finals.length > 0 && !evaluatedRef.current) {
+        evaluatedRef.current = true;
+        const targetPhrase = shadowingMode
+          ? currentWord.exampleTarget.split('|')[0].trim()
+          : currentWord.target.split('/')[0].trim();
+        let best = evaluatePronunciation(targetPhrase, finals[0] || '', uiLang);
+        for (const alt of finals.slice(1)) {
+          const candidate = evaluatePronunciation(targetPhrase, alt, uiLang);
+          if (candidate.score > best.score) best = candidate;
+        }
+        setSpeechResult(best);
+        if (best.passed) {
+          onSpokenSuccess(currentWord.id);
+        }
       }
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onerror = (event: any) => {
       setIsListening(false);
-      if (event.error === 'not-allowed') {
+      if (evaluatedRef.current) return;
+      if (latestTranscriptRef.current) {
+        evaluatedRef.current = true;
+        evaluateSpokenText(latestTranscriptRef.current);
+        return;
+      }
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setSpeechError(
           direction === 'tr-nl'
-            ? 'Mikrofon izni engellendi. Konuşmak için tarayıcıdan mikrofon izni ver.'
-            : 'Microfoontoegang is geblokkeerd. Geef toestemming in je browser om in te spreken.'
+            ? 'iPhone’da mikrofon/dikte izni kapalı olabilir (Ayarlar → Genel → Klavye → Dikteyi Etkinleştir). İstersen aşağıdaki kutuda klavye mikrofonunu 🎙️ kullan!'
+            : 'Op iPhone staat microfoon of Dicteren mogelijk uit (Instellingen → Algemeen → Toetsenbord → Schakel dicteren in). Of gebruik het toetsenbord-vakje hieronder met je iPhone-microfoon 🎙️!'
         );
       } else {
         setSpeechError(
           direction === 'tr-nl'
-            ? 'Ses duyulmadı. Mikrofona dokun ve net şekilde konuş!'
-            : 'Ik hoorde niets. Tik op de microfoon en spreek duidelijk in!'
+            ? 'Ses duyulmadı. Mikrofona dokunup net konuş, veya aşağıdaki kutuda telefon klavyendeki 🎙️ tuşunu kullan!'
+            : 'Ik hoorde niets. Tik op de microfoon en spreek duidelijk in, of gebruik het vakje hieronder met de 🎙️-knop op je iPhone-toetsenbord!'
         );
       }
     };
 
-    recognition.onend = () => setIsListening(false);
+    recognition.onend = () => {
+      setIsListening(false);
+      // On iOS Safari, onend often fires with only an interim result — evaluate it cleanly!
+      if (!evaluatedRef.current && latestTranscriptRef.current) {
+        evaluatedRef.current = true;
+        evaluateSpokenText(latestTranscriptRef.current);
+      }
+    };
 
     recognitionRef.current = recognition;
     try {
@@ -957,6 +1009,57 @@ export const LearnView: React.FC<LearnViewProps> = ({
           <div className="mono-label">
             {isListening ? ui.learn.listeningNow : ui.learn.tapMic}
           </div>
+
+          {isListening && liveTranscript && (
+            <div
+              style={{
+                marginTop: 8,
+                fontSize: 14,
+                fontWeight: 600,
+                color: 'var(--ink)',
+              }}
+            >
+              🎙️ &ldquo;{liveTranscript}&rdquo;
+            </div>
+          )}
+
+          {/* iPhone Keyboard Dictation Fallback (always works on iOS PWA!) */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!manualSpeakInput.trim()) return;
+              evaluateSpokenText(manualSpeakInput.trim());
+              setManualSpeakInput('');
+            }}
+            style={{
+              display: 'flex',
+              gap: 8,
+              marginTop: 14,
+              maxWidth: 420,
+              marginInline: 'auto',
+            }}
+          >
+            <input
+              type="text"
+              className="search-input"
+              style={{ paddingLeft: 14, fontSize: 13.5, padding: '9px 14px' }}
+              placeholder={
+                direction === 'tr-nl'
+                  ? 'iPhone klavye mikrofonu 🎙️ ile söyle veya yaz...'
+                  : 'Of spreek in via iPhone-toetsenbord 🎙️...'
+              }
+              value={manualSpeakInput}
+              onChange={(e) => setManualSpeakInput(e.target.value)}
+            />
+            <button
+              type="submit"
+              className="btn-soft"
+              style={{ padding: '8px 14px', fontSize: 12.5, flexShrink: 0 }}
+              disabled={!manualSpeakInput.trim()}
+            >
+              {direction === 'tr-nl' ? 'Kontrol et' : 'Check'}
+            </button>
+          </form>
 
           {speechResult && (
             <div

@@ -240,30 +240,57 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       return;
     }
 
+    stopSpeaking();
     const SpeechRecognitionCtor =
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     const recognition = new SpeechRecognitionCtor();
     recognition.lang = recLang;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    let latestSpoken = '';
+    let submitted = false;
 
     recognition.onstart = () => setIsListening(true);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onresult = (event: any) => {
-      const spoken = event.results[0][0].transcript || '';
-      setTypedReply(spoken);
-      handleAdvancedSubmit(spoken);
+      let combined = '';
+      let isFinal = false;
+      for (let i = 0; i < event.results.length; i++) {
+        combined += event.results[i][0]?.transcript || '';
+        if (event.results[i].isFinal) isFinal = true;
+      }
+      if (combined.trim()) {
+        latestSpoken = combined.trim();
+        setTypedReply(latestSpoken);
+      }
+      if (isFinal && latestSpoken && !submitted) {
+        submitted = true;
+        handleAdvancedSubmit(latestSpoken);
+      }
     };
     recognition.onerror = () => {
       setIsListening(false);
+      if (latestSpoken && !submitted) {
+        submitted = true;
+        handleAdvancedSubmit(latestSpoken);
+        return;
+      }
       setWrongFeedback(
         isTrToNl
-          ? 'Seni tam duyamadım — tekrar konuş veya cevabını yaz.'
-          : 'Ik hoorde je niet goed — probeer nog eens in te spreken of typ je antwoord.'
+          ? 'Seni tam duyamadım — tekrar konuş veya klavyendeki 🎙️ ile yaz.'
+          : 'Ik hoorde je niet goed — probeer nog eens of gebruik de 🎙️-knop op je iPhone-toetsenbord.'
       );
     };
-    recognition.onend = () => setIsListening(false);
+    recognition.onend = () => {
+      setIsListening(false);
+      if (latestSpoken && !submitted) {
+        submitted = true;
+        handleAdvancedSubmit(latestSpoken);
+      }
+    };
 
     recognitionRef.current = recognition;
     try {

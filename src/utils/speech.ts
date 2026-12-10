@@ -32,6 +32,8 @@ export function stopSpeaking(): void {
     sharedAudio.pause();
     try {
       sharedAudio.currentTime = 0;
+      sharedAudio.removeAttribute('src');
+      sharedAudio.load();
     } catch {
       // ignore
     }
