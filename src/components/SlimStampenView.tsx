@@ -1,0 +1,588 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Brain,
+  CheckCircle2,
+  Keyboard,
+  ListChecks,
+  Sparkles,
+  Volume2,
+  XCircle,
+  Zap,
+} from 'lucide-react';
+import { Category, LearningDirection, VocabItem } from '../types';
+import {
+  NextSlimPick,
+  pickNextSlimItem,
+  recordSlimAnswer,
+  SlimItemState,
+  WordChunk,
+} from '../utils/slimStampen';
+import { evaluateTurkishResponse, speakText } from '../utils/speech';
+import { getTargetLangCode, getUiText, resolveVocabItem } from '../utils/i18n';
+import { WordIllustration } from './WordIllustration';
+import { LaleMascot } from './LaleMascot';
+
+interface SlimStampenViewProps {
+  direction: LearningDirection;
+  category: Category;
+  chunk: WordChunk;
+  previousChunkWords: VocabItem[];
+  hasNextChunk: boolean;
+  learnedWordIds: string[];
+  onWordMastered: (wordId: string) => void;
+  onNextChunk: () => void;
+  onListenAudio: () => void;
+}
+
+const TURKISH_CHARS = ['ç', 'ğ', 'ı', 'İ', 'ö', 'ş', 'ü'];
+const DUTCH_CHARS = ['ij', 'ui', 'eu', 'oe', 'ë', 'é', 'ï'];
+
+export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
+  direction,
+  category,
+  chunk,
+  previousChunkWords,
+  hasNextChunk,
+  learnedWordIds,
+  onWordMastered,
+  onNextChunk,
+  onListenAudio,
+}) => {
+  const isTr = direction === 'tr-nl';
+  const ui = getUiText(direction);
+  const targetLang = getTargetLangCode(direction);
+  const helperKeys = isTr ? DUTCH_CHARS : TURKISH_CHARS;
+
+  const [answerStyle, setAnswerStyle] = useState<'choice' | 'type'>('choice');
+  const [states, setStates] = useState<Record<string, SlimItemState>>({});
+  const [turn, setTurn] = useState(0);
+  const [currentPick, setCurrentPick] = useState<NextSlimPick | null>(null);
+  const [phase, setPhase] = useState<'study' | 'test' | 'feedback'>('study');
+  const [selectedOpt, setSelectedOpt] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
+  const [lastResult, setLastResult] = useState<{
+    correct: boolean;
+    rtMs: number;
+    fast: boolean;
+  } | null>(null);
+
+  const sessionStartRef = useRef(Date.now());
+  const questionStartRef = useRef(Date.now());
+  const lastWordIdRef = useRef<string | null>(null);
+
+  const getNowSec = () => Math.max(1, (Date.now() - sessionStartRef.current) / 1000);
+
+  // Initialize / reset when chunk or direction changes
+  useEffect(() => {
+    sessionStartRef.current = Date.now();
+    // Pre-seed already learned words with 1 encounter so SlimStampen knows you saw them before
+    const initial: Record<string, SlimItemState> = {};
+    for (const w of chunk.words) {
+      if (learnedWordIds.includes(w.id)) {
+        initial[w.id] = {
+          wordId: w.id,
+          alpha: 0.28,
+          encounters: [{ timeSec: 0.1, correct: true, rtMs: 2500 }],
+          correctStreak: 1,
+          mastered: false,
+        };
+      }
+    }
+    setStates(initial);
+    setTurn(0);
+    lastWordIdRef.current = null;
+    const first = pickNextSlimItem(chunk.words, previousChunkWords, initial, 2, null, 0);
+    setCurrentPick(first);
+    setPhase(first?.isNewIntroduction ? 'study' : 'test');
+    setSelectedOpt(null);
+    setTyped('');
+    setLastResult(null);
+    questionStartRef.current = Date.now();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chunk.index, category.id, direction]);
+
+  const resolvedWord = useMemo(
+    () => (currentPick ? resolveVocabItem(currentPick.word, direction) : null),
+    [currentPick, direction]
+  );
+
+  // Build 4 shuffled options for Choice mode
+  const options = useMemo(() => {
+    if (!resolvedWord) return [];
+    const targetAnswer = resolvedWord.target.split('/')[0].trim();
+    const pool = [...chunk.words, ...previousChunkWords];
+    const distractors: string[] = [];
+    for (const item of pool) {
+      if (distractors.length >= 3) break;
+      const res = resolveVocabItem(item, direction);
+      const label = res.target.split('/')[0].trim();
+      if (
+        res.id !== resolvedWord.id &&
+        label.toLowerCase() !== targetAnswer.toLowerCase() &&
+        !distractors.includes(label)
+      ) {
+        distractors.push(label);
+      }
+    }
+    const all = [targetAnswer, ...distractors];
+    const seed = turn * 19 + resolvedWord.id.length * 7;
+    return all.sort((a, b) => {
+      const ha = (a.charCodeAt(0) * 31 + seed) % 97;
+      const hb = (b.charCodeAt(0) * 31 + seed) % 97;
+      return ha - hb;
+    });
+  }, [resolvedWord, chunk.words, previousChunkWords, direction, turn]);
+
+  // Compute chunk mastery stats
+  const masteredInChunk = chunk.words.filter((w) => states[w.id]?.mastered).length;
+  const learningInChunk = chunk.words.filter(
+    (w) => (states[w.id]?.encounters.length || 0) > 0 && !states[w.id]?.mastered
+  ).length;
+  const chunkComplete = chunk.words.length > 0 && masteredInChunk === chunk.words.length;
+  const masteryPct = Math.round((masteredInChunk / Math.max(1, chunk.words.length)) * 100);
+
+  const advanceToNext = (updatedStates: Record<string, SlimItemState>) => {
+    const nextTurn = turn + 1;
+    const nowSec = getNowSec();
+    const nextPick = pickNextSlimItem(
+      chunk.words,
+      previousChunkWords,
+      updatedStates,
+      nowSec,
+      lastWordIdRef.current,
+      nextTurn
+    );
+    setTurn(nextTurn);
+    setCurrentPick(nextPick);
+    setPhase(nextPick?.isNewIntroduction ? 'study' : 'test');
+    setSelectedOpt(null);
+    setTyped('');
+    setLastResult(null);
+    questionStartRef.current = Date.now();
+  };
+
+  const handleStudyDone = () => {
+    if (!currentPick) return;
+    // Record initial study exposure as an encounter and move to next adaptive pick
+    const nowSec = getNowSec();
+    const wordId = currentPick.word.id;
+    lastWordIdRef.current = wordId;
+    const nextState: SlimItemState = {
+      wordId,
+      alpha: 0.32,
+      encounters: [{ timeSec: nowSec, correct: true, rtMs: 3000 }],
+      correctStreak: 0,
+      mastered: false,
+    };
+    const nextStates = { ...states, [wordId]: nextState };
+    setStates(nextStates);
+    // Immediately test OR advance so the user quickly practices the new word
+    advanceToNext(nextStates);
+  };
+
+  const submitAnswer = (isCorrect: boolean) => {
+    if (!currentPick || !resolvedWord || phase !== 'test') return;
+    const rtMs = Date.now() - questionStartRef.current;
+    const nowSec = getNowSec();
+    const wordId = currentPick.word.id;
+    lastWordIdRef.current = wordId;
+
+    const updatedItem = recordSlimAnswer(states[wordId], wordId, isCorrect, rtMs, nowSec);
+    const updatedStates = { ...states, [wordId]: updatedItem };
+    setStates(updatedStates);
+    setLastResult({ correct: isCorrect, rtMs, fast: isCorrect && rtMs < 2600 });
+    setPhase('feedback');
+
+    if (isCorrect) {
+      speakText(resolvedWord.target.split('/')[0].trim(), targetLang);
+      onListenAudio();
+      if (updatedItem.mastered || updatedItem.correctStreak >= 1) {
+        onWordMastered(wordId);
+      }
+    }
+  };
+
+  if (!currentPick || !resolvedWord) return null;
+
+  const badgeText =
+    currentPick.reason === 'new'
+      ? isTr
+        ? '✨ YENİ KELİME'
+        : '✨ NIEUW WOORD'
+      : currentPick.reason === 'old-chunk'
+      ? isTr
+        ? '🔄 ÖNCEKİ BÖLÜMDEN TEKRAR'
+        : '🔄 HERHALING UIT EERDER DEEL'
+      : currentPick.reason === 'due'
+      ? isTr
+        ? '🧠 TAM ZAMANINDA TEKRAR'
+        : '🧠 NET OP TIJD HERHALEN'
+      : isTr
+      ? '⚡ PEKİŞTİRME'
+      : '⚡ VERSTERKEN';
+
+  return (
+    <div style={{ maxWidth: 700, margin: '0 auto' }}>
+      {/* SlimStampen Mastery Bar */}
+      <div
+        className="companion-card"
+        style={{ padding: '14px 18px', marginBottom: 14 }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Brain size={19} color="#49308A" />
+            <strong style={{ fontSize: 14.5 }}>
+              SlimStampen • {isTr ? `Bölüm ${chunk.index + 1}` : `Deel ${chunk.index + 1}`} (
+              {chunk.startNum}–{chunk.endNum})
+            </strong>
+          </div>
+
+          <div
+            style={{
+              display: 'inline-flex',
+              background: 'rgba(31,30,28,0.06)',
+              padding: 3,
+              borderRadius: 999,
+              gap: 4,
+            }}
+          >
+            <button
+              className={`quick-chip ${answerStyle === 'choice' ? 'primary' : ''}`}
+              style={{ border: 'none', padding: '5px 11px', fontSize: 11.5 }}
+              onClick={() => setAnswerStyle('choice')}
+            >
+              <ListChecks size={13} /> {isTr ? 'Seçmeli' : 'Keuze'}
+            </button>
+            <button
+              className={`quick-chip ${answerStyle === 'type' ? 'primary' : ''}`}
+              style={{ border: 'none', padding: '5px 11px', fontSize: 11.5 }}
+              onClick={() => setAnswerStyle('type')}
+            >
+              <Keyboard size={13} /> {isTr ? 'Yazmalı' : 'Typen'}
+            </button>
+          </div>
+        </div>
+
+        {/* 3-segment visual chunk bar: Mastered (green) + Learning (yellow) + New (grey) */}
+        <div
+          style={{
+            height: 10,
+            borderRadius: 999,
+            background: 'rgba(31,30,28,0.08)',
+            overflow: 'hidden',
+            display: 'flex',
+            marginTop: 10,
+          }}
+        >
+          <div
+            style={{
+              width: `${(masteredInChunk / chunk.words.length) * 100}%`,
+              background: '#2E8B57',
+              transition: 'width 0.35s ease',
+            }}
+          />
+          <div
+            style={{
+              width: `${(learningInChunk / chunk.words.length) * 100}%`,
+              background: '#FFD466',
+              transition: 'width 0.35s ease',
+            }}
+          />
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: 12,
+            color: 'var(--ink-muted)',
+            marginTop: 6,
+            flexWrap: 'wrap',
+            gap: 6,
+          }}
+        >
+          <span>
+            🟢 {masteredInChunk} {isTr ? 'öğrenildi' : 'gekend'} • 🟡 {learningInChunk}{' '}
+            {isTr ? 'çalışılıyor' : 'bezig'} • ⚪{' '}
+            {chunk.words.length - masteredInChunk - learningInChunk}{' '}
+            {isTr ? 'yeni' : 'nieuw'}
+          </span>
+          <strong style={{ color: 'var(--ink)' }}>{masteryPct}%</strong>
+        </div>
+      </div>
+
+      {/* Chunk Completed Celebration Banner */}
+      {chunkComplete && (
+        <div
+          className="companion-card"
+          style={{
+            background: 'var(--mint-soft)',
+            borderColor: '#2E8B57',
+            marginBottom: 14,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <LaleMascot mood="celebrating" size={52} />
+            <div>
+              <strong style={{ color: '#1F5E34', fontSize: 15 }}>
+                🎉 {isTr ? `Bölüm ${chunk.index + 1} tamamlandı!` : `Deel ${chunk.index + 1} helemaal onder de knie!`}
+              </strong>
+              <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                {hasNextChunk
+                  ? isTr
+                    ? 'Bir sonraki 20 kelimelik bölüme geçebilirsin (eski kelimeler otomatik tekrar edilir)!'
+                    : 'Ga door naar de volgende 20 woorden — oude woorden blijven automatisch herhaald worden!'
+                  : isTr
+                  ? 'Bu kategorideki tüm bölümleri bitirdin!'
+                  : 'Je hebt alle delen in deze categorie doorlopen!'}
+              </p>
+            </div>
+          </div>
+          {hasNextChunk && (
+            <button className="btn-coral" onClick={onNextChunk}>
+              <Sparkles size={15} />{' '}
+              {isTr ? `Bölüm ${chunk.index + 2}’ye geç` : `Naar Deel ${chunk.index + 2}`}{' '}
+              <ArrowRight size={15} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Main SlimStampen Card */}
+      <div className="lesson-card">
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 10,
+          }}
+        >
+          <span
+            className="mono-label"
+            style={{
+              background:
+                currentPick.reason === 'old-chunk'
+                  ? 'var(--blue-soft)'
+                  : currentPick.reason === 'due'
+                  ? 'var(--lavender-soft)'
+                  : 'var(--yellow-soft)',
+              padding: '4px 10px',
+              borderRadius: 999,
+              fontWeight: 700,
+              color: 'var(--ink)',
+            }}
+          >
+            {badgeText}
+          </span>
+          <span className="mono-label">
+            {isTr ? `TUR ${turn + 1}` : `BEURT ${turn + 1}`}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0' }}>
+          <WordIllustration
+            name={resolvedWord.illustration}
+            emoji={resolvedWord.emoji}
+            bg={category.softBg}
+            size={112}
+          />
+        </div>
+
+        {/* PHASE 1: NEW WORD STUDY INTRODUCTION */}
+        {phase === 'study' && (
+          <div>
+            <div className="turkish-word-big">{resolvedWord.target}</div>
+            <div className="phonetic-pill">🗣️ {resolvedWord.phonetic}</div>
+            <div className="dutch-meaning">{resolvedWord.native}</div>
+
+            <div style={{ marginTop: 12 }}>
+              <button
+                className="btn-soft"
+                onClick={() => {
+                  speakText(resolvedWord.target, targetLang);
+                  onListenAudio();
+                }}
+              >
+                <Volume2 size={15} /> {ui.learn.listen}
+              </button>
+            </div>
+
+            <div className="tip-box" style={{ marginTop: 14 }}>
+              <strong>{resolvedWord.exampleTarget}</strong>
+              <div style={{ color: 'var(--ink-muted)', marginTop: 2 }}>
+                {resolvedWord.exampleNative}
+              </div>
+            </div>
+
+            <button
+              className="btn-coral"
+              style={{ width: '100%', marginTop: 18 }}
+              onClick={() => {
+                speakText(resolvedWord.target, targetLang);
+                onListenAudio();
+                handleStudyDone();
+              }}
+            >
+              <Zap size={16} />{' '}
+              {isTr ? 'Gördüm, devam et!' : 'Gezien, ga door!'}
+            </button>
+          </div>
+        )}
+
+        {/* PHASE 2 & 3: ADAPTIVE TEST & FEEDBACK */}
+        {phase !== 'study' && (
+          <div>
+            <span className="mono-label">
+              {isTr ? 'DOĞRU HOLLANDACA KARŞILIĞI NEDİR?' : 'WAT IS DE JUISTE TURKSE VERTALING?'}
+            </span>
+            <h2 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
+              {resolvedWord.native}
+            </h2>
+
+            {answerStyle === 'choice' ? (
+              <div className="quiz-options-grid">
+                {options.map((opt) => {
+                  const targetAns = resolvedWord.target.split('/')[0].trim();
+                  const isRight = opt.toLowerCase() === targetAns.toLowerCase();
+                  const isSel = selectedOpt === opt;
+                  let cls = 'quiz-option';
+                  if (phase === 'feedback') {
+                    if (isRight) cls += ' correct';
+                    else if (isSel) cls += ' wrong';
+                  }
+                  return (
+                    <button
+                      key={opt}
+                      className={cls}
+                      disabled={phase !== 'test'}
+                      onClick={() => {
+                        setSelectedOpt(opt);
+                        submitAnswer(isRight);
+                      }}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!typed.trim() || phase !== 'test') return;
+                  const accepted = resolvedWord.target.split('/').map((s) => s.trim());
+                  const res = evaluateTurkishResponse(typed, accepted);
+                  submitAnswer(res.passed);
+                }}
+              >
+                <input
+                  type="text"
+                  className="search-input"
+                  style={{
+                    paddingLeft: 18,
+                    marginTop: 14,
+                    textAlign: 'center',
+                    fontSize: 17,
+                    fontWeight: 600,
+                  }}
+                  placeholder={ui.quiz.typePlaceholder}
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  disabled={phase !== 'test'}
+                  autoFocus
+                />
+                <div className="tr-keyboard">
+                  {helperKeys.map((ch) => (
+                    <button
+                      key={ch}
+                      type="button"
+                      className="tr-key"
+                      disabled={phase !== 'test'}
+                      onClick={() => setTyped((v) => v + ch)}
+                    >
+                      {ch}
+                    </button>
+                  ))}
+                </div>
+                {phase === 'test' && (
+                  <button
+                    type="submit"
+                    className="btn-coral"
+                    style={{ width: '100%', marginTop: 14 }}
+                    disabled={!typed.trim()}
+                  >
+                    {ui.quiz.checkAnswer}
+                  </button>
+                )}
+              </form>
+            )}
+
+            {phase === 'feedback' && lastResult && (
+              <div
+                style={{
+                  marginTop: 18,
+                  padding: '14px 16px',
+                  borderRadius: 20,
+                  background: lastResult.correct ? 'var(--mint-soft)' : 'var(--coral-soft)',
+                  border: `1.5px solid ${lastResult.correct ? '#2E8B57' : '#D9534F'}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  textAlign: 'left',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {lastResult.correct ? (
+                    <CheckCircle2 size={24} color="#1F5E34" />
+                  ) : (
+                    <XCircle size={24} color="#B03520" />
+                  )}
+                  <div>
+                    <strong>
+                      {lastResult.fast
+                        ? isTr
+                          ? '⚡ Çok hızlı ve doğru! Hafızan güçleniyor!'
+                          : '⚡ Razendsnel & goed! Sterk in je geheugen!'
+                        : lastResult.correct
+                        ? ui.quiz.correctMsg
+                        : isTr
+                        ? `Doğrusu: "${resolvedWord.target}" — bunu yakında tekrar soracağım!`
+                        : `Juiste antwoord: "${resolvedWord.target}" — ik herhaal deze snel weer!`}
+                    </strong>
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                      {resolvedWord.target} ({resolvedWord.phonetic}) • {(lastResult.rtMs / 1000).toFixed(1)}s
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  className="btn-dark"
+                  onClick={() => advanceToNext(states)}
+                >
+                  {ui.learn.next} <ArrowRight size={15} />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

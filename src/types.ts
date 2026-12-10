@@ -22,7 +22,7 @@ export type CategoryId =
 
 export type TabId = 'vandaag' | 'leren' | 'gesprek' | 'woorden' | 'voortgang';
 
-export type LearnMode = 'les' | 'quiz' | 'flashcards' | 'spreken' | 'videos';
+export type LearnMode = 'les' | 'slimstampen' | 'quiz' | 'flashcards' | 'spreken' | 'videos';
 
 export interface VocabItem {
   id: string;

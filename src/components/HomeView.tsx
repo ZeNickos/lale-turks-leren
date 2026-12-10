@@ -149,6 +149,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="quick-replies">
             <button
               className="quick-chip primary"
+              onClick={() => onJumpToLearn('meest-gebruikt', 'slimstampen')}
+            >
+              <Brain size={14} /> SlimStampen (20)
+            </button>
+            <button
+              className="quick-chip"
               onClick={() => onJumpToLearn('meest-gebruikt', 'les')}
             >
               <BookOpen size={14} /> {ui.home.quickPictures}

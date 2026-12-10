@@ -559,12 +559,18 @@ button {
 
 .mode-tabs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 5px;
   background: rgba(31, 30, 28, 0.06);
   padding: 5px;
   border-radius: 18px;
   margin-bottom: 18px;
+}
+
+@media (min-width: 720px) {
+  .mode-tabs {
+    grid-template-columns: repeat(6, 1fr);
+  }
 }
 
 .mode-tab {

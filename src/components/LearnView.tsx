@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Brain,
   Check,
   ExternalLink,
   Gamepad2,
@@ -26,6 +27,8 @@ import { CategoryId, LearningDirection, LearnMode, UserProgress } from '../types
 import { WordIllustration } from './WordIllustration';
 import { LaleMascot, MascotMood } from './LaleMascot';
 import { QuizMode } from './QuizMode';
+import { SlimStampenView } from './SlimStampenView';
+import { splitIntoChunks } from '../utils/slimStampen';
 import {
   evaluatePronunciation,
   isSpeechRecognitionSupported,
@@ -74,9 +77,27 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const category = CATEGORIES.find((c) => c.id === selectedCategory) || CATEGORIES[0];
   const catDisp = getCategoryDisplay(category, direction);
   const allVocab = getVocabForDirection(direction);
-  const rawWords = allVocab.filter((w) => w.categoryId === selectedCategory);
+  const allCategoryWords = allVocab.filter((w) => w.categoryId === selectedCategory);
+  const chunks = splitIntoChunks(allCategoryWords, 20);
   const allVideos = getYouTubeLessonsForDirection(direction);
   const videos = allVideos.filter((v) => v.categoryId === selectedCategory);
+
+  // Active 20-word chunk index (-1 means "All words in category")
+  const [activeChunkIdx, setActiveChunkIdx] = useState<number>(() => {
+    const firstIncomplete = chunks.findIndex((ch) =>
+      ch.words.some((w) => !progress.learnedWordIds.includes(w.id))
+    );
+    return firstIncomplete >= 0 ? firstIncomplete : 0;
+  });
+
+  const activeChunk =
+    activeChunkIdx >= 0 && chunks[activeChunkIdx] ? chunks[activeChunkIdx] : chunks[0];
+  const rawWords =
+    activeChunkIdx === -1 ? allCategoryWords : activeChunk?.words || allCategoryWords;
+  const previousChunkWords =
+    activeChunkIdx > 0
+      ? chunks.slice(0, activeChunkIdx).flatMap((c) => c.words)
+      : [];
 
   const [isShuffled, setIsShuffled] = useState(false);
   const [shuffledWords, setShuffledWords] = useState(rawWords);
@@ -117,17 +138,23 @@ export const LearnView: React.FC<LearnViewProps> = ({
     setSpeechError(null);
   };
 
-  // Only reset to first unlearned word when category or language direction changes
-  // (so switching between Plaatjes, Oefenen, Flashcards, Spreek in keeps your exact spot!)
+  // Reset to first incomplete 20-word chunk when category or language direction changes
   useEffect(() => {
-    const freshWords = getVocabForDirection(direction).filter(
+    const freshCatWords = getVocabForDirection(direction).filter(
       (w) => w.categoryId === selectedCategory
     );
-    const firstUnlearned = freshWords.findIndex(
+    const freshChunks = splitIntoChunks(freshCatWords, 20);
+    const firstIncChunk = freshChunks.findIndex((ch) =>
+      ch.words.some((w) => !progress.learnedWordIds.includes(w.id))
+    );
+    const targetChunkIdx = firstIncChunk >= 0 ? firstIncChunk : 0;
+    const chunkWords = freshChunks[targetChunkIdx]?.words || freshCatWords;
+    const firstUnlearned = chunkWords.findIndex(
       (w) => !progress.learnedWordIds.includes(w.id)
     );
+    setActiveChunkIdx(targetChunkIdx);
     setIsShuffled(false);
-    setShuffledWords(freshWords);
+    setShuffledWords(chunkWords);
     setIndex(firstUnlearned >= 0 ? firstUnlearned : 0);
     setFlipped(false);
     setSpeechResult(null);
@@ -135,6 +162,21 @@ export const LearnView: React.FC<LearnViewProps> = ({
     stopListening();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCategory, direction]);
+
+  const handleSelectChunk = (chunkIdx: number) => {
+    const targetWords =
+      chunkIdx === -1 ? allCategoryWords : chunks[chunkIdx]?.words || allCategoryWords;
+    const firstUnlearned = targetWords.findIndex(
+      (w) => !progress.learnedWordIds.includes(w.id)
+    );
+    setActiveChunkIdx(chunkIdx);
+    setIsShuffled(false);
+    setShuffledWords(targetWords);
+    setIndex(firstUnlearned >= 0 ? firstUnlearned : 0);
+    setFlipped(false);
+    setSpeechResult(null);
+    setSpeechError(null);
+  };
 
   useEffect(() => {
     setFlipped(false);
@@ -368,8 +410,65 @@ export const LearnView: React.FC<LearnViewProps> = ({
         </div>
       )}
 
+      {/* 20-Word Chunks Selector (SlimStampen-style progression!) */}
+      {chunks.length > 1 && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 7,
+            marginBottom: 14,
+            alignItems: 'center',
+          }}
+        >
+          {chunks.map((ch) => {
+            const learnedCount = ch.words.filter((w) =>
+              progress.learnedWordIds.includes(w.id)
+            ).length;
+            const done = learnedCount === ch.words.length;
+            const active = activeChunkIdx === ch.index;
+            return (
+              <button
+                key={ch.index}
+                className={`quick-chip ${active ? 'primary' : ''}`}
+                style={{
+                  padding: '6px 12px',
+                  fontSize: 12,
+                  background: active
+                    ? 'var(--ink)'
+                    : done
+                    ? 'var(--mint-soft)'
+                    : 'var(--bg-card)',
+                }}
+                onClick={() => handleSelectChunk(ch.index)}
+              >
+                {done ? '✅ ' : ''}
+                {direction === 'tr-nl' ? `Bölüm ${ch.index + 1}` : `Deel ${ch.index + 1}`} (
+                {ch.startNum}–{ch.endNum}) • {learnedCount}/{ch.words.length}
+              </button>
+            );
+          })}
+          <button
+            className={`quick-chip ${activeChunkIdx === -1 ? 'primary' : ''}`}
+            style={{ padding: '6px 12px', fontSize: 12 }}
+            onClick={() => handleSelectChunk(-1)}
+          >
+            {direction === 'tr-nl'
+              ? `Tümü (${allCategoryWords.length})`
+              : `Alles (${allCategoryWords.length})`}
+          </button>
+        </div>
+      )}
+
       {/* Mode Switcher */}
       <div className="mode-tabs">
+        <button
+          className={`mode-tab ${selectedMode === 'slimstampen' ? 'active' : ''}`}
+          onClick={() => onSelectMode('slimstampen')}
+        >
+          <Brain size={16} />
+          SlimStampen
+        </button>
         <button
           className={`mode-tab ${selectedMode === 'les' ? 'active' : ''}`}
           onClick={() => onSelectMode('les')}
@@ -406,6 +505,30 @@ export const LearnView: React.FC<LearnViewProps> = ({
           {ui.learn.modes.videos}
         </button>
       </div>
+
+      {/* MODE: SLIMSTAMPEN (Adaptive ACT-R 20-Word Chunks!) */}
+      {selectedMode === 'slimstampen' && activeChunk && (
+        <SlimStampenView
+          direction={direction}
+          category={category}
+          chunk={
+            activeChunkIdx === -1
+              ? {
+                  index: 0,
+                  startNum: 1,
+                  endNum: allCategoryWords.length,
+                  words: allCategoryWords,
+                }
+              : activeChunk
+          }
+          previousChunkWords={previousChunkWords}
+          hasNextChunk={activeChunkIdx >= 0 && activeChunkIdx + 1 < chunks.length}
+          learnedWordIds={progress.learnedWordIds}
+          onWordMastered={onMarkLearned}
+          onNextChunk={() => handleSelectChunk(activeChunkIdx + 1)}
+          onListenAudio={onListenAudio}
+        />
+      )}
 
       {/* MODE 0: QUIZ (Synced to current category index!) */}
       {selectedMode === 'quiz' && (
