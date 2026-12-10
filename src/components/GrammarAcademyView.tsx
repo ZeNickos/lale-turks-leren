@@ -1,20 +1,24 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   BookMarked,
   CheckCircle2,
   GraduationCap,
+  RotateCcw,
   Sparkles,
   Volume2,
   XCircle,
 } from 'lucide-react';
 import {
+  GrammarDrill,
   GrammarModule,
   GrammarStage,
   TURKISH_GRAMMAR_MODULES,
 } from '../data/grammarAcademyTr';
 import { DUTCH_GRAMMAR_MODULES } from '../data/grammarAcademyNl';
+import { EXTRA_DRILLS_TR } from '../data/grammarDrillsTr';
+import { EXTRA_DRILLS_NL } from '../data/grammarDrillsNl';
 import { LearningDirection, UserProgress } from '../types';
 import { speakText, stopSpeaking } from '../utils/speech';
 import { getTargetLangCode } from '../utils/i18n';
@@ -40,13 +44,58 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
 
   const [stageFilter, setStageFilter] = useState<'ALL' | GrammarStage>('ALL');
   const [activeModule, setActiveModule] = useState<GrammarModule | null>(null);
-  const [drillAnswers, setDrillAnswers] = useState<Record<number, number>>({});
+  const [lessonTab, setLessonTab] = useState<'theory' | 'practice'>('theory');
+  const [drillIdx, setDrillIdx] = useState(0);
+  const [drillSeed, setDrillSeed] = useState(1);
+  const [pickedOpt, setPickedOpt] = useState<number | null>(null);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [finishedDrills, setFinishedDrills] = useState(false);
+
+  const getAllDrillsFor = (mod: GrammarModule): GrammarDrill[] => {
+    const extra = isTr ? EXTRA_DRILLS_NL[mod.id] || [] : EXTRA_DRILLS_TR[mod.id] || [];
+    return [...mod.drills, ...extra];
+  };
 
   const openModule = (mod: GrammarModule) => {
     stopSpeaking();
     setActiveModule(mod);
-    setDrillAnswers({});
+    setLessonTab('theory');
+    setDrillIdx(0);
+    setDrillSeed((s) => s + 1);
+    setPickedOpt(null);
+    setCorrectCount(0);
+    setFinishedDrills(false);
   };
+
+  const resetDrills = () => {
+    setDrillIdx(0);
+    setDrillSeed((s) => s + 1);
+    setPickedOpt(null);
+    setCorrectCount(0);
+    setFinishedDrills(false);
+  };
+
+  const activeDrills = useMemo(
+    () => (activeModule ? getAllDrillsFor(activeModule) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeModule, isTr]
+  );
+
+  // Shuffled options for current drill so the correct answer is NEVER predictably first!
+  const currentDrill = activeDrills[drillIdx];
+  const shuffledOptions = useMemo(() => {
+    if (!currentDrill) return [];
+    const indexed = currentDrill.options.map((text, origIdx) => ({
+      text,
+      isCorrect: origIdx === currentDrill.correctIndex,
+    }));
+    const seed = drillSeed * 31 + drillIdx * 17 + currentDrill.prompt.length;
+    return [...indexed].sort((a, b) => {
+      const ha = (a.text.charCodeAt(0) * 29 + seed) % 97;
+      const hb = (b.text.charCodeAt(0) * 29 + seed) % 97;
+      return ha - hb;
+    });
+  }, [currentDrill, drillIdx, drillSeed]);
 
   const completedCount = modules.filter((m) => completedIds.includes(m.id)).length;
   const progressPct = Math.round((completedCount / modules.length) * 100);
@@ -214,7 +263,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                   }}
                 >
                   <span className="mono-label">
-                    {mod.drills.length} {isTr ? 'ALIŞTIRMA' : 'OEFENINGEN'} • +30 XP
+                    {getAllDrillsFor(mod).length} {isTr ? 'ALIŞTIRMA' : 'OEFENINGEN'} • +30 XP
                   </span>
                   <span
                     style={{
@@ -247,11 +296,9 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
   // ACTIVE GRAMMAR MODULE LESSON VIEW
   // ============================================
   const isCompleted = completedIds.includes(activeModule.id);
-  const allDrillsCorrect = activeModule.drills.every(
-    (d, i) => drillAnswers[i] === d.correctIndex
-  );
   const modIdx = modules.findIndex((m) => m.id === activeModule.id);
   const nextModule = modIdx >= 0 && modIdx + 1 < modules.length ? modules[modIdx + 1] : null;
+  const passedModule = finishedDrills && correctCount >= Math.ceil(activeDrills.length * 0.7);
 
   return (
     <div style={{ maxWidth: 820, margin: '0 auto' }}>
@@ -325,8 +372,39 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
         </div>
       </div>
 
-      {/* Explanation & Golden Rule */}
-      <div className="companion-card" style={{ marginBottom: 16 }}>
+      {/* Switch cleanly between Uitleg (Theory) and Oefenen (8-9 Interactive Drills) */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 6,
+          background: 'rgba(31, 30, 28, 0.06)',
+          padding: 5,
+          borderRadius: 16,
+          marginBottom: 16,
+        }}
+      >
+        <button
+          className={`mode-tab ${lessonTab === 'theory' ? 'active' : ''}`}
+          style={{ flexDirection: 'row', justifyContent: 'center', padding: '10px' }}
+          onClick={() => setLessonTab('theory')}
+        >
+          📖 {isTr ? 'Konu Anlatımı' : 'Uitleg & Voorbeelden'}
+        </button>
+        <button
+          className={`mode-tab ${lessonTab === 'practice' ? 'active' : ''}`}
+          style={{ flexDirection: 'row', justifyContent: 'center', padding: '10px' }}
+          onClick={() => setLessonTab('practice')}
+        >
+          🎯 {isTr ? `Alıştırmalar (${activeDrills.length})` : `Oefenen (${activeDrills.length})`}
+        </button>
+      </div>
+
+      {/* THEORY TAB */}
+      {lessonTab === 'theory' && (
+        <div>
+          {/* Explanation & Golden Rule */}
+          <div className="companion-card" style={{ marginBottom: 16 }}>
         <p style={{ fontSize: 15, lineHeight: 1.6 }}>{activeModule.intro}</p>
         <div
           style={{
@@ -554,58 +632,144 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
         </div>
       </div>
 
-      {/* Interactive Grammar Drills */}
-      <div className="companion-card">
-        <span className="mono-label">
-          {isTr
-            ? 'HEMEN PRATİK YAP (+30 XP)'
-            : 'DIRECT OEFENEN (+30 XP)'}
-        </span>
+          <button
+            className="btn-coral"
+            style={{ width: '100%', padding: '14px' }}
+            onClick={() => setLessonTab('practice')}
+          >
+            🎯{' '}
+            {isTr
+              ? `${activeDrills.length} Alıştırmayla Hemen Pratik Yap!`
+              : `Oefen direct met ${activeDrills.length} vragen!`}{' '}
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 14 }}>
-          {activeModule.drills.map((drill, dIdx) => {
-            const picked = drillAnswers[dIdx];
-            const answered = picked !== undefined;
-            const isRight = picked === drill.correctIndex;
+      {/* INTERACTIVE STEP-BY-STEP DRILL DECK */}
+      {lessonTab === 'practice' && (
+        <div className="companion-card">
+          {finishedDrills ? (
+            <div style={{ textAlign: 'center', padding: '14px 8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+                <LaleMascot mood={passedModule ? 'celebrating' : 'encouraging'} size={86} />
+              </div>
+              <span className="mono-label">
+                {isTr ? 'SONUÇ' : 'RESULTAAT'} • {correctCount}/{activeDrills.length}
+              </span>
+              <h2 className="serif-title" style={{ fontSize: 28, marginTop: 4 }}>
+                {passedModule
+                  ? isTr
+                    ? 'Harika! Bu dersi başardın! 🎉'
+                    : 'Top gedaan! Je hebt deze les onder de knie! 🎉'
+                  : isTr
+                  ? 'İyi deneme! Bir kez daha tekrar et 💪'
+                  : 'Goed geoefend! Probeer hem nog één keer 💪'}
+              </h2>
+              <p style={{ fontSize: 14, color: 'var(--ink-muted)', marginTop: 6 }}>
+                {isTr
+                  ? `${activeDrills.length} sorudan ${correctCount} tanesini doğru bildin.`
+                  : `Je had ${correctCount} van de ${activeDrills.length} vragen goed.`}
+              </p>
 
-            return (
               <div
-                key={dIdx}
                 style={{
-                  background: '#FFFFFF',
-                  border: '1.5px solid var(--border-soft)',
-                  borderRadius: 20,
-                  padding: '15px 16px',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  gap: 10,
+                  marginTop: 18,
+                  flexWrap: 'wrap',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <strong style={{ fontSize: 15 }}>
-                    {dIdx + 1}. {drill.prompt}
-                  </strong>
-                  {drill.audioText && (
+                <button className="btn-soft" onClick={resetDrills}>
+                  <RotateCcw size={15} /> {isTr ? 'Tekrar çalış' : 'Opnieuw oefenen'}
+                </button>
+                {passedModule && !isCompleted && (
+                  <button
+                    className="btn-coral"
+                    onClick={() => onCompleteModule(activeModule.id, 30)}
+                  >
+                    <Sparkles size={15} />{' '}
+                    {isTr ? 'Dersi Tamamla (+30 XP)' : 'Module Voltooien (+30 XP)'}
+                  </button>
+                )}
+                {nextModule && (
+                  <button className="btn-dark" onClick={() => openModule(nextModule)}>
+                    {isTr ? `Sonraki: Ders ${nextModule.number}` : `Volgende: Les ${nextModule.number}`}{' '}
+                    <ArrowRight size={15} />
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            currentDrill && (
+              <div>
+                {/* Progress bar */}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  }}
+                >
+                  <span className="mono-label">
+                    {isTr
+                      ? `SORU ${drillIdx + 1} / ${activeDrills.length}`
+                      : `VRAAG ${drillIdx + 1} VAN ${activeDrills.length}`}
+                  </span>
+                  <span className="mono-label" style={{ color: '#1F5E34', fontWeight: 700 }}>
+                    ✓ {correctCount} {isTr ? 'DOĞRU' : 'GOED'}
+                  </span>
+                </div>
+                <div className="quest-bar-wrap" style={{ height: 8, marginBottom: 16 }}>
+                  <div
+                    className="quest-bar-fill"
+                    style={{
+                      width: `${Math.round(((drillIdx + 1) / activeDrills.length) * 100)}%`,
+                      background: '#49308A',
+                    }}
+                  />
+                </div>
+
+                {/* Question prompt */}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                  }}
+                >
+                  <h2 className="serif-title" style={{ fontSize: 21, lineHeight: 1.3 }}>
+                    {currentDrill.prompt}
+                  </h2>
+                  {currentDrill.audioText && (
                     <button
                       type="button"
                       className="btn-soft"
-                      style={{ padding: '5px 10px', fontSize: 12, flexShrink: 0 }}
+                      style={{ padding: '7px 11px', flexShrink: 0 }}
                       onClick={() => {
-                        speakText(drill.audioText!, targetLang);
+                        speakText(currentDrill.audioText!, targetLang);
                         onListenAudio();
                       }}
                     >
-                      <Volume2 size={13} />
+                      <Volume2 size={15} />
                     </button>
                   )}
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
-                  {drill.options.map((opt, oIdx) => {
-                    let bg = 'var(--bg-cream)';
+                {/* Shuffled Options */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 16 }}>
+                  {shuffledOptions.map((opt, oIdx) => {
+                    const answered = pickedOpt !== null;
+                    let bg = '#FFFFFF';
                     let border = 'var(--border-ink)';
                     if (answered) {
-                      if (oIdx === drill.correctIndex) {
+                      if (opt.isCorrect) {
                         bg = 'var(--mint-soft)';
                         border = '#2E8B57';
-                      } else if (oIdx === picked) {
+                      } else if (oIdx === pickedOpt) {
                         bg = 'var(--coral-soft)';
                         border = '#D9534F';
                       }
@@ -614,102 +778,94 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                       <button
                         key={oIdx}
                         type="button"
+                        disabled={answered}
                         onClick={() => {
-                          setDrillAnswers((prev) => ({ ...prev, [dIdx]: oIdx }));
-                          if (oIdx === drill.correctIndex && drill.audioText) {
-                            speakText(drill.audioText, targetLang);
-                            onListenAudio();
+                          setPickedOpt(oIdx);
+                          if (opt.isCorrect) {
+                            setCorrectCount((c) => c + 1);
+                            if (currentDrill.audioText) {
+                              speakText(currentDrill.audioText, targetLang);
+                              onListenAudio();
+                            }
                           }
                         }}
                         style={{
                           background: bg,
                           border: `1.5px solid ${border}`,
-                          borderRadius: 14,
-                          padding: '10px 14px',
+                          borderRadius: 16,
+                          padding: '13px 16px',
                           textAlign: 'left',
-                          fontSize: 14,
+                          fontSize: 15,
                           fontWeight: 600,
                         }}
                       >
-                        {opt}
+                        {opt.text}
                       </button>
                     );
                   })}
                 </div>
 
-                {answered && (
+                {/* Instant Explanation & Next Button */}
+                {pickedOpt !== null && (
                   <div
                     style={{
-                      marginTop: 10,
-                      fontSize: 13,
-                      color: isRight ? '#1F5E34' : '#8A2B18',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 7,
+                      marginTop: 16,
+                      padding: '14px 16px',
+                      borderRadius: 18,
+                      background: shuffledOptions[pickedOpt]?.isCorrect
+                        ? 'var(--mint-soft)'
+                        : 'var(--coral-soft)',
+                      border: `1.5px solid ${
+                        shuffledOptions[pickedOpt]?.isCorrect ? '#2E8B57' : '#D9534F'
+                      }`,
                     }}
                   >
-                    {isRight ? (
-                      <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: 2 }} />
-                    ) : (
-                      <XCircle size={17} style={{ flexShrink: 0, marginTop: 2 }} />
-                    )}
-                    <span>{drill.explanation}</span>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                        fontSize: 13.5,
+                        color: shuffledOptions[pickedOpt]?.isCorrect ? '#1F5E34' : '#8A2B18',
+                      }}
+                    >
+                      {shuffledOptions[pickedOpt]?.isCorrect ? (
+                        <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                      ) : (
+                        <XCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                      )}
+                      <span>{currentDrill.explanation}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+                      <button
+                        className="btn-dark"
+                        onClick={() => {
+                          if (drillIdx + 1 < activeDrills.length) {
+                            setDrillIdx((i) => i + 1);
+                            setPickedOpt(null);
+                          } else {
+                            setFinishedDrills(true);
+                          }
+                        }}
+                      >
+                        {drillIdx + 1 < activeDrills.length
+                          ? isTr
+                            ? 'Sonraki soru'
+                            : 'Volgende vraag'
+                          : isTr
+                          ? 'Sonucu gör'
+                          : 'Bekijk resultaat'}{' '}
+                        <ArrowRight size={15} />
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
-            );
-          })}
+            )
+          )}
         </div>
-
-        {/* Complete & Next Module Footer */}
-        <div
-          style={{
-            marginTop: 20,
-            padding: '16px 18px',
-            borderRadius: 20,
-            background: allDrillsCorrect ? 'var(--mint-soft)' : 'var(--bg-cream)',
-            border: `1.5px solid ${allDrillsCorrect ? '#2E8B57' : 'var(--border-soft)'}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <strong>
-              {allDrillsCorrect
-                ? isTr
-                  ? '🎉 Harika! Tüm alıştırmaları doğru yaptın!'
-                  : '🎉 Super! Alle oefeningen goed gemaakt!'
-                : isTr
-                ? 'Dersi tamamlamak için yukarıdaki alıştırmaları çöz.'
-                : 'Maak de oefeningen hierboven om deze module af te ronden.'}
-            </strong>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {allDrillsCorrect && !isCompleted && (
-              <button
-                className="btn-coral"
-                onClick={() => onCompleteModule(activeModule.id, 30)}
-              >
-                <Sparkles size={15} />{' '}
-                {isTr ? 'Dersi Tamamla (+30 XP)' : 'Module Voltooien (+30 XP)'}
-              </button>
-            )}
-            {nextModule && (
-              <button
-                className="btn-dark"
-                onClick={() => openModule(nextModule)}
-              >
-                {isTr ? `Sonraki: Ders ${nextModule.number}` : `Volgende: Les ${nextModule.number}`}{' '}
-                <ArrowRight size={15} />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 };
