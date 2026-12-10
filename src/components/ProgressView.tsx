@@ -1,5 +1,5 @@
-import React from 'react';
-import { Award, Flame, Mic, Sparkles, Star, Trophy } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Award, Download, Flame, Mic, ShieldCheck, Sparkles, Star, Trophy, Upload } from 'lucide-react';
 import { CATEGORIES, VOCAB_ITEMS } from '../data/curriculum';
 import { UserProgress } from '../types';
 import { getLevelInfo } from '../utils/storage';
@@ -7,9 +7,48 @@ import { LaleMascot } from './LaleMascot';
 
 interface ProgressViewProps {
   progress: UserProgress;
+  onRestoreProgress?: (restored: UserProgress) => void;
 }
 
-export const ProgressView: React.FC<ProgressViewProps> = ({ progress }) => {
+export const ProgressView: React.FC<ProgressViewProps> = ({
+  progress,
+  onRestoreProgress,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
+
+  const handleDownloadBackup = () => {
+    const blob = new Blob([JSON.stringify(progress, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lale-turks-voortgang-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupStatus('Backup-bestand gedownload!');
+  };
+
+  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as UserProgress;
+        if (parsed && Array.isArray(parsed.learnedWordIds)) {
+          onRestoreProgress?.(parsed);
+          setBackupStatus('Voortgang hersteld!');
+        } else {
+          setBackupStatus('Ongeldig backup-bestand.');
+        }
+      } catch {
+        setBackupStatus('Kon het bestand niet lezen.');
+      }
+    };
+    reader.readAsText(file);
+  };
   const levelInfo = getLevelInfo(progress.xp);
   const totalWords = VOCAB_ITEMS.length;
   const learnedCount = progress.learnedWordIds.length;
@@ -312,6 +351,43 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ progress }) => {
             })}
           </div>
         </div>
+      </div>
+
+      {/* Progress Safety & Backup Card */}
+      <div className="companion-card" style={{ marginTop: 18, padding: '18px 20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <ShieldCheck size={22} color="#1F5E34" />
+          <div>
+            <strong style={{ fontSize: 15 }}>Voortgang veilig bewaren</strong>
+            <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+              Je voortgang blijft automatisch bewaard bij updates. Maak hier ook een backup voor een ander apparaat.
+            </p>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+          <button className="btn-dark" onClick={handleDownloadBackup}>
+            <Download size={15} /> Backup opslaan
+          </button>
+          <button
+            className="btn-soft"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload size={15} /> Backup herstellen
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json"
+            style={{ display: 'none' }}
+            onChange={handleImportBackup}
+          />
+        </div>
+        {backupStatus && (
+          <p style={{ fontSize: 12.5, fontWeight: 600, color: '#1F5E34', marginTop: 8 }}>
+            {backupStatus}
+          </p>
+        )}
       </div>
     </div>
   );

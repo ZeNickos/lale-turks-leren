@@ -1,5 +1,5 @@
 // Lale Turks PWA Service Worker — offline support + automatic cache refresh on updates
-const CACHE_NAME = 'lale-turks-v3';
+const CACHE_NAME = 'lale-turks-v4';
 const CORE_ASSETS = [
   './',
   './index.html',

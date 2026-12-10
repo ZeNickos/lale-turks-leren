@@ -1,10 +1,16 @@
-// Authentic Native Turkish TTS (local /api/tts proxy in dev, native iOS/browser tr-TR on static GitHub Pages)
-// Strict single-channel concurrency lock so audio NEVER overlaps!
+// Authentic Native Turkish TTS (direct MP3 on GitHub Pages & iOS Safari, local /api/tts in dev)
+// Single reusable Audio element + strict request ID lock so audio works reliably on iOS and NEVER overlaps!
 
-let activeAudio: HTMLAudioElement | null = null;
+let sharedAudio: HTMLAudioElement | null = null;
 let speechRequestId = 0;
-let proxyAvailable: boolean | null = null;
-const clientBlobCache = new Map<string, string>();
+
+function getSharedAudio(): HTMLAudioElement {
+  if (!sharedAudio) {
+    sharedAudio = new Audio();
+    sharedAudio.preload = 'auto';
+  }
+  return sharedAudio;
+}
 
 function cleanTextForSpeech(text: string): string {
   return text
@@ -21,12 +27,15 @@ function cleanTextForSpeech(text: string): string {
  */
 export function stopSpeaking(): void {
   speechRequestId += 1;
-  if (activeAudio) {
-    activeAudio.onended = null;
-    activeAudio.onerror = null;
-    activeAudio.pause();
-    activeAudio.currentTime = 0;
-    activeAudio = null;
+  if (sharedAudio) {
+    sharedAudio.onended = null;
+    sharedAudio.onerror = null;
+    sharedAudio.pause();
+    try {
+      sharedAudio.currentTime = 0;
+    } catch {
+      // ignore if not loaded yet
+    }
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
@@ -39,58 +48,18 @@ function isLocalDevHost(): boolean {
   return host === 'localhost' || host === '127.0.0.1';
 }
 
-export async function speakTurkish(text: string, slow = false): Promise<void> {
-  if (typeof window === 'undefined') return;
+function buildDirectTurkishTtsUrl(text: string, slow: boolean): string {
+  const speed = slow ? '0.24' : '1';
+  const q = encodeURIComponent(text.slice(0, 190));
+  return `https://translate.google.com/translate_tts?ie=UTF-8&tl=tr&client=tw-ob&ttsspeed=${speed}&q=${q}`;
+}
 
-  const cleanText = cleanTextForSpeech(text);
-  if (!cleanText) return;
-
-  // Cancel any previous playback immediately and claim the active speech token
-  stopSpeaking();
-  const myRequestId = speechRequestId;
-
-  const cacheKey = `${slow ? 'slow:' : 'norm:'}${cleanText}`;
-
-  // Use local /api/tts proxy when running on localhost dev server
-  if (isLocalDevHost() && proxyAvailable !== false) {
-    try {
-      let blobUrl = clientBlobCache.get(cacheKey);
-      if (!blobUrl) {
-        const res = await fetch(
-          `./api/tts?text=${encodeURIComponent(cleanText)}&slow=${slow ? '1' : '0'}`
-        );
-        if (!res.ok) throw new Error('TTS proxy unavailable');
-        const blob = await res.blob();
-        if (myRequestId !== speechRequestId) return; // superseded while fetching
-        blobUrl = URL.createObjectURL(blob);
-        clientBlobCache.set(cacheKey, blobUrl);
-        proxyAvailable = true;
-      }
-
-      if (myRequestId !== speechRequestId) return;
-
-      await new Promise<void>((resolve) => {
-        const audio = new Audio(blobUrl);
-        audio.playbackRate = slow ? 0.85 : 1.0;
-        activeAudio = audio;
-        const finish = () => {
-          if (activeAudio === audio) activeAudio = null;
-          resolve();
-        };
-        audio.onended = finish;
-        audio.onerror = finish;
-        audio.play().catch(finish);
-      });
-      return;
-    } catch {
-      proxyAvailable = false;
-      if (myRequestId !== speechRequestId) return;
-    }
-  }
-
-  // Static hosting / iOS PWA / Offline fallback: native tr-TR speechSynthesis
-  // (On iOS Safari / macOS / Android this uses the built-in native Turkish voice!)
-  await new Promise<void>((resolve) => {
+function fallbackSpeechSynthesis(
+  cleanText: string,
+  slow: boolean,
+  myRequestId: number
+): Promise<void> {
+  return new Promise<void>((resolve) => {
     if (myRequestId !== speechRequestId || !('speechSynthesis' in window)) {
       resolve();
       return;
@@ -114,6 +83,63 @@ export async function speakTurkish(text: string, slow = false): Promise<void> {
     utterance.onend = () => resolve();
     utterance.onerror = () => resolve();
     window.speechSynthesis.speak(utterance);
+  });
+}
+
+export function speakTurkish(text: string, slow = false): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+
+  const cleanText = cleanTextForSpeech(text);
+  if (!cleanText) return Promise.resolve();
+
+  // Cancel any previous playback immediately and claim the active speech token
+  stopSpeaking();
+  const myRequestId = speechRequestId;
+
+  // Build native Turkish MP3 URL (local proxy in dev, direct no-referrer MP3 on GitHub Pages / iOS!)
+  const audioUrl = isLocalDevHost()
+    ? `./api/tts?text=${encodeURIComponent(cleanText)}&slow=${slow ? '1' : '0'}`
+    : buildDirectTurkishTtsUrl(cleanText, slow);
+
+  return new Promise<void>((resolve) => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      fallbackSpeechSynthesis(cleanText, slow, myRequestId).then(resolve);
+      return;
+    }
+
+    const audio = getSharedAudio();
+    let settled = false;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      audio.onended = null;
+      audio.onerror = null;
+      resolve();
+    };
+
+    const handleFallback = () => {
+      if (settled) return;
+      settled = true;
+      audio.onended = null;
+      audio.onerror = null;
+      if (myRequestId !== speechRequestId) {
+        resolve();
+        return;
+      }
+      fallbackSpeechSynthesis(cleanText, slow, myRequestId).then(resolve);
+    };
+
+    audio.onended = finish;
+    audio.onerror = handleFallback;
+    audio.src = audioUrl;
+    audio.playbackRate = slow ? 0.85 : 1.0;
+
+    // Trigger play() synchronously inside the user gesture so iOS Safari always allows it!
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => handleFallback());
+    }
   });
 }
 

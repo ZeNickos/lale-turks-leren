@@ -1,6 +1,14 @@
 import { UserProgress } from '../types';
 
 const STORAGE_KEY = 'lale_turks_progress_v1';
+const BACKUP_KEY = 'lale_turks_progress_backup_v1';
+
+// Request persistent storage on iOS/Chrome so progress is protected against automatic eviction
+export function requestPersistentStorage(): void {
+  if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+    navigator.storage.persist().catch(() => {});
+  }
+}
 
 export function getTodayKey(): string {
   const now = new Date();
@@ -35,7 +43,7 @@ export function getDefaultProgress(): UserProgress {
 
 export function loadProgress(): UserProgress {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(BACKUP_KEY);
     if (!raw) return getDefaultProgress();
     const parsed = JSON.parse(raw) as UserProgress;
     const today = getTodayKey();
@@ -82,7 +90,9 @@ export function loadProgress(): UserProgress {
 
 export function saveProgress(progress: UserProgress): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    const serialized = JSON.stringify(progress);
+    localStorage.setItem(STORAGE_KEY, serialized);
+    localStorage.setItem(BACKUP_KEY, serialized);
   } catch {
     // ignore storage errors
   }

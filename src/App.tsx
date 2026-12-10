@@ -10,7 +10,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CategoryId, LearnMode, TabId, UserProgress } from './types';
-import { getLevelInfo, loadProgress, saveProgress } from './utils/storage';
+import { getLevelInfo, loadProgress, requestPersistentStorage, saveProgress } from './utils/storage';
 import { VOCAB_ITEMS } from './data/curriculum';
 import { LaleMascot } from './components/LaleMascot';
 import { HomeView } from './components/HomeView';
@@ -26,6 +26,10 @@ export function App() {
   const [selectedMode, setSelectedMode] = useState<LearnMode>('les');
   const [toast, setToast] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState(progress.userName || '');
+
+  useEffect(() => {
+    requestPersistentStorage();
+  }, []);
 
   useEffect(() => {
     saveProgress(progress);
@@ -326,7 +330,15 @@ export function App() {
           />
         )}
 
-        {activeTab === 'voortgang' && <ProgressView progress={progress} />}
+        {activeTab === 'voortgang' && (
+          <ProgressView
+            progress={progress}
+            onRestoreProgress={(restored) => {
+              setProgress(restored);
+              showToast('✅ Voortgang succesvol hersteld!');
+            }}
+          />
+        )}
       </main>
 
       {/* MOBILE FLOATING BOTTOM NAV (< 900px) */}
