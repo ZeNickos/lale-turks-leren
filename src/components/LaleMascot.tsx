@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 export type MascotMood = 'happy' | 'curious' | 'celebrating' | 'listening' | 'encouraging';
 
@@ -9,16 +9,32 @@ interface LaleMascotProps {
 }
 
 /**
- * Dodo — minimalist side-profile Dodo head logo with a tiny top hat,
- * bold uniform ink strokes (#1F1E1C), and warm coral (#FF7862) / cream palette.
+ * Dodo — clean minimalist side-profile Dodo head logo with a single continuous outer line,
+ * tiny tilted top hat, and warm coral (#FF7862) / peach-cream (#FFE7E1) palette.
  */
 export const LaleMascot: React.FC<LaleMascotProps> = ({
   mood = 'happy',
   size = 84,
   className = '',
 }) => {
+  const clipId = useId();
   const isListening = mood === 'listening';
   const isCelebrating = mood === 'celebrating';
+
+  // Single continuous outer silhouette of head, neck, and bulbous Dodo beak (fills viewBox generously!)
+  const headPath = `
+    M 33 108
+    C 32 95, 39 84, 32 74
+    C 21 62, 22 41, 35 30
+    C 49 18, 70 21, 79 36
+    C 83 43, 86 46, 94 46
+    C 107 46, 115 55, 113 69
+    C 111 83, 97 89, 86 82
+    C 80 78, 76 74, 71 76
+    C 65 78, 66 89, 73 102
+    C 76 107, 76 110, 72 111
+    C 58 114, 42 112, 33 108 Z
+  `;
 
   return (
     <svg
@@ -32,109 +48,75 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
       } ${className}`}
       aria-label="Dodo logo"
     >
+      <defs>
+        <clipPath id={clipId}>
+          <path d={headPath} />
+        </clipPath>
+      </defs>
+
       {/* Cute tilted mini top hat on the back of the head */}
-      <g transform={isCelebrating ? 'translate(0, -4) rotate(-36 39 32)' : 'rotate(-36 39 32)'}>
-        {/* Hat crown */}
-        <rect
-          x="29"
-          y="14"
-          width="20"
-          height="17"
-          rx="3"
-          fill="#1F1E1C"
+      <g transform={isCelebrating ? 'translate(0, -4) rotate(-36 33 28)' : 'rotate(-36 33 28)'}>
+        <rect x="21" y="7" width="24" height="20" rx="3.5" fill="#1F1E1C" />
+        <rect x="26" y="10.5" width="3.8" height="12" rx="1.9" fill="#FFFFFF" opacity="0.24" />
+        <rect x="14" y="25" width="38" height="5.8" rx="2.9" fill="#1F1E1C" />
+      </g>
+
+      {/* 1. Base coral fill (no stroke here — avoids double borders!) */}
+      <path d={headPath} fill="#FF7862" />
+
+      {/* 2. Continuous light peach face + beak clipped cleanly inside the head, with ONE clean dividing line */}
+      <g clipPath={`url(#${clipId})`}>
+        <path
+          d="M 60 32
+             C 45 32, 38 44, 41 58
+             C 44 70, 56 75, 68 72
+             C 77 70, 82 77, 92 86
+             L 120 88
+             L 120 38
+             L 78 32 Z"
+          fill="#FFE7E1"
+          stroke="#1F1E1C"
+          strokeWidth="5.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        {/* Subtle glossy highlight stripe on hat */}
-        <rect
-          x="33"
-          y="17"
-          width="3.2"
-          height="10"
-          rx="1.6"
+
+        {/* Soft white glossy highlight dot on the rounded beak tip */}
+        <ellipse
+          cx="100"
+          cy="61"
+          rx="4.6"
+          ry="2.9"
+          transform="rotate(18 100 61)"
           fill="#FFFFFF"
-          opacity="0.22"
-        />
-        {/* Hat brim */}
-        <rect
-          x="23"
-          y="29"
-          width="32"
-          height="5"
-          rx="2.5"
-          fill="#1F1E1C"
+          opacity="0.9"
         />
       </g>
 
-      {/* Main Dodo head & neck silhouette (clean side profile facing right, coral #FF7862) */}
+      {/* 3. Single continuous outer ink outline around the entire Dodo head & beak */}
       <path
-        d="M36 98
-           C34 86, 40 77, 36 69
-           C28 60, 27 44, 37 35
-           C48 25, 66 26, 75 37
-           C79 42, 81 47, 86 48
-           C96 47, 108 53, 107 66
-           C106 78, 94 84, 84 79
-           C79 76, 76 72, 71 73
-           C66 74, 65 82, 70 91
-           C72 95, 73 98, 73 98
-           Z"
-        fill="#FF7862"
+        d={headPath}
+        fill="none"
         stroke="#1F1E1C"
-        strokeWidth="5.5"
+        strokeWidth="5.8"
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-
-      {/* Subtle coral shadow curve under the neck */}
-      <path
-        d="M44 94 C44 84, 48 77, 45 71"
-        stroke="#E45F4A"
-        strokeWidth="4"
-        strokeLinecap="round"
-        opacity="0.55"
-      />
-
-      {/* Iconic continuous Dodo face mask + bulbous beak in warm light peach/cream */}
-      <path
-        d="M57 38
-           C46 38, 40 47, 42 57
-           C44 65, 53 69, 62 67
-           C68 66, 74 66, 79 71
-           C85 78, 97 79, 101 69
-           C104 60, 96 51, 86 52
-           C79 53, 74 49, 71 44
-           C67 39, 62 38, 57 38 Z"
-        fill="#FFE7E1"
-        stroke="#1F1E1C"
-        strokeWidth="5.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Soft glossy white highlight dot on the rounded beak tip (matching the reference!) */}
-      <ellipse
-        cx="93.5"
-        cy="61"
-        rx="4"
-        ry="2.6"
-        transform="rotate(20 93.5 61)"
-        fill="#FFFFFF"
-        opacity="0.88"
       />
 
       {/* Minimalist expressive dot eye */}
       {isCelebrating ? (
         <path
-          d="M52 53 Q57 47 62 53"
+          d="M52 53 Q58 46 64 53"
           stroke="#1F1E1C"
-          strokeWidth="4.2"
+          strokeWidth="4.6"
           strokeLinecap="round"
           fill="none"
         />
       ) : (
         <circle
-          cx={mood === 'curious' ? 58.5 : 56.5}
-          cy={mood === 'curious' ? 51.5 : 52.5}
-          r="4.2"
+          cx={mood === 'curious' ? 60 : 57.5}
+          cy={mood === 'curious' ? 51 : 52.5}
+          r="4.8"
           fill="#1F1E1C"
         />
       )}
@@ -142,8 +124,8 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
       {/* Sparkles when celebrating */}
       {isCelebrating && (
         <g fill="#FFD466" stroke="#1F1E1C" strokeWidth="1.6">
-          <path d="M16 32 L18.5 25 L21 32 L28 34.5 L21 37 L18.5 44 L16 37 L9 34.5 Z" />
-          <path d="M98 22 L100 16 L102 22 L108 24 L102 26 L100 32 L98 26 L92 24 Z" />
+          <path d="M12 36 L14.5 29 L17 36 L24 38.5 L17 41 L14.5 48 L12 41 L5 38.5 Z" />
+          <path d="M102 18 L104 12 L106 18 L112 20 L106 22 L104 28 L102 22 L96 20 Z" />
         </g>
       )}
     </svg>
