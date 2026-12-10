@@ -15,7 +15,7 @@ export interface GrammarTableRow {
 }
 
 export interface GrammarDrill {
-  kind?: 'choice' | 'order' | 'fill';
+  kind?: 'choice' | 'order' | 'fill' | 'produce';
   prompt: string;
   audioText?: string;
   // For 'choice' (default)
@@ -23,9 +23,11 @@ export interface GrammarDrill {
   correctIndex?: number;
   // For 'order' (drag & drop / tap words into correct order)
   tokens?: string[];
-  // For 'fill' (actively type the conjugated word / suffix / article)
+  // For 'fill' & 'produce' (actively type word/suffix or construct entire sentence from scratch)
   sentenceBefore?: string;
   sentenceAfter?: string;
+  sourcePrompt?: string;
+  hint?: string;
   acceptedAnswers?: string[];
   explanation: string;
 }
@@ -34,6 +36,7 @@ export interface GrammarModule {
   id: string;
   stage: GrammarStage;
   number: number;
+  isSynthesis?: boolean;
   emoji: string;
   color: string;
   softBg: string;

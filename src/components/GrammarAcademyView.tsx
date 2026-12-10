@@ -18,42 +18,54 @@ import {
   TURKISH_GRAMMAR_MODULES,
 } from '../data/grammarAcademyTr';
 import { TURKISH_GRAMMAR_EXTRA_MODULES } from '../data/grammarAcademyTrExtra';
+import { TURKISH_GRAMMAR_FINAL_MODULES } from '../data/grammarAcademyTrFinal';
 import { DUTCH_GRAMMAR_MODULES } from '../data/grammarAcademyNl';
 import { DUTCH_GRAMMAR_EXTRA_MODULES } from '../data/grammarAcademyNlExtra';
+import { DUTCH_GRAMMAR_FINAL_MODULES } from '../data/grammarAcademyNlFinal';
 import { EXTRA_DRILLS_TR } from '../data/grammarDrillsTr';
 import { EXTRA_DRILLS_NL } from '../data/grammarDrillsNl';
 import { APPLIED_DRILLS_NL, APPLIED_DRILLS_TR } from '../data/grammarAppliedDrills';
+import { PRODUCTION_AND_BALANCE_TR } from '../data/grammarProductionTr';
+import { PRODUCTION_AND_BALANCE_NL } from '../data/grammarProductionNl';
 
 const TR_MODULE_ORDER = [
-  'tr-g1', 'tr-g2', 'tr-g11', // Fase 0: Alfabet, Klinkerharmonie, Fıstıkçı Şahap + KeTÇaP + Tussenletters
-  'tr-g3', 'tr-g4', 'tr-g5', 'tr-g8', 'tr-g6', // A1: Zinsbouw, Zijn/Vragen, Naamvallen, Bezit, Nu (-iyor)
-  'tr-g7', 'tr-g9', 'tr-g12', 'tr-g13', // A2: Verleden/Toekomst, Kunnen/Moeten, Geniş Zaman, Emir/İstek/Koşul
-  'tr-g14', 'tr-g15', 'tr-g10', // B1-B2: -miş, Çatı (Passief/Causatief), Deelwoorden & Gerundia
+  'tr-g1', 'tr-g2', 'tr-g11', 'tr-syn-0', // Blok 0: Alfabet, Klinkerharmonie, Klankregels + Meesterproef 0
+  'tr-g3', 'tr-g4', 'tr-g5', 'tr-g8', 'tr-g6', 'tr-syn-a1', // Blok A1: SOV, Zijn/Vragen, Naamvallen, Bezit, -iyor + Meesterproef A1
+  'tr-g7', 'tr-g9', 'tr-g12', 'tr-g13', 'tr-g14', 'tr-g16', 'tr-syn-a2', // Blok A2: -di/-ecek, Kunnen/Moeten, Geniş Zaman, Emir/İstek/Koşul, -miş, Achterzetsels + Meesterproef A2
+  'tr-g15', 'tr-g17', 'tr-g10', 'tr-g18', 'tr-syn-b1', // Blok B1-B2: Çatı, Samengestelde tijden, Deelwoorden/Gerundia, Voegwoorden/Indirecte rede + Eindsynthese
 ];
 
 const NL_MODULE_ORDER = [
-  'nl-g1', 'nl-g2', // Aşama 0: Alfabe & Uzun/Kısa Ünlüler
-  'nl-g3', 'nl-g4', 'nl-g5', 'nl-g11', 'nl-g6', 'nl-g7', // A1: De/Het, V2, Şimdiki Zaman, Zamirler, Niet/Geen, Inversie
-  'nl-g12', 'nl-g13', 'nl-g9', 'nl-g8', 'nl-g14', // A2: Sıfat -e, Edatlar, Modal/Ayrılabilen, Perfectum, Imperfectum
-  'nl-g15', 'nl-g10', 'nl-g16', 'nl-g17', // B1-B2: TMP & Tang, Yan Cümleler, Er (4 sır), Passief & Zou/Zouden
+  'nl-g1', 'nl-g2', 'nl-syn-0', // Blok 0: Alfabe, Uzun/Kısa Ünlüler + Sentez 0
+  'nl-g3', 'nl-g18', 'nl-g4', 'nl-g5', 'nl-g11', 'nl-g6', 'nl-g7', 'nl-syn-a1', // Blok A1: De/Het, Meervoud, V2, Şimdiki Zaman, Zamirler, Niet/Geen, Inversie + Sentez A1
+  'nl-g12', 'nl-g13', 'nl-g9', 'nl-g19', 'nl-g20', 'nl-g8', 'nl-g14', 'nl-syn-a2', // Blok A2: Sıfat -e, Edatlar, Modal/Ayrılabilen, Om...te, Dan/Als & Zich, Perfectum, Imperfectum + Sentez A2
+  'nl-g15', 'nl-g10', 'nl-g21', 'nl-g16', 'nl-g17', 'nl-syn-b1', // Blok B1-B2: TMP & Tang, Yan Cümleler, İlgi Cümleleri (die/dat/waar), Er (4 sır), Passief & Zou + Final Sentez
 ];
 
 function buildOrderedModules(all: GrammarModule[], order: string[]): GrammarModule[] {
   const byId = new Map(all.map((m) => [m.id, m]));
   const ordered: GrammarModule[] = [];
+  let lessonCounter = 0;
   order.forEach((id) => {
     const found = byId.get(id);
-    if (found) ordered.push({ ...found, number: ordered.length + 1 });
+    if (found) {
+      if (found.isSynthesis) {
+        ordered.push({ ...found, number: 0 });
+      } else {
+        lessonCounter += 1;
+        ordered.push({ ...found, number: lessonCounter });
+      }
+    }
   });
   return ordered;
 }
 
 const ORDERED_TR_MODULES = buildOrderedModules(
-  [...TURKISH_GRAMMAR_MODULES, ...TURKISH_GRAMMAR_EXTRA_MODULES],
+  [...TURKISH_GRAMMAR_MODULES, ...TURKISH_GRAMMAR_EXTRA_MODULES, ...TURKISH_GRAMMAR_FINAL_MODULES],
   TR_MODULE_ORDER
 );
 const ORDERED_NL_MODULES = buildOrderedModules(
-  [...DUTCH_GRAMMAR_MODULES, ...DUTCH_GRAMMAR_EXTRA_MODULES],
+  [...DUTCH_GRAMMAR_MODULES, ...DUTCH_GRAMMAR_EXTRA_MODULES, ...DUTCH_GRAMMAR_FINAL_MODULES],
   NL_MODULE_ORDER
 );
 import { LearningDirection, UserProgress } from '../types';
@@ -104,6 +116,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
   const [orderIndices, setOrderIndices] = useState<number[]>([]);
   const [dragFromPos, setDragFromPos] = useState<number | null>(null);
   const [fillValue, setFillValue] = useState('');
+  const [showHint, setShowHint] = useState(false);
   const [drillOutcome, setDrillOutcome] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [correctCount, setCorrectCount] = useState(0);
   const [finishedDrills, setFinishedDrills] = useState(false);
@@ -119,8 +132,18 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
     const extra = isTr
       ? EXTRA_DRILLS_NL[mod.id] || []
       : EXTRA_DRILLS_TR[mod.id] || [];
-    // Put hands-on applied drills (drag/order & active fill) right at the start, then choice drills!
-    return [...applied, ...mod.drills, ...extra];
+    const prod = isTr
+      ? PRODUCTION_AND_BALANCE_NL[mod.id] || []
+      : PRODUCTION_AND_BALANCE_TR[mod.id] || [];
+    const combined = [...mod.drills, ...applied, ...extra, ...prod];
+    // Ramp difficulty smoothly: recognition ('choice') → construction ('order'/'fill') → free production ('produce')!
+    const rank = (d: GrammarDrill) => {
+      if (!d.kind || d.kind === 'choice') return 0;
+      if (d.kind === 'order') return 1;
+      if (d.kind === 'fill') return 2;
+      return 3; // 'produce' always at the end (Output Hypothesis!)
+    };
+    return [...combined].sort((a, b) => rank(a) - rank(b));
   };
 
   const resetCurrentQuestionState = () => {
@@ -128,6 +151,7 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
     setOrderIndices([]);
     setDragFromPos(null);
     setFillValue('');
+    setShowHint(false);
     setDrillOutcome('idle');
   };
 
@@ -143,7 +167,8 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
   const openModule = (mod: GrammarModule) => {
     stopSpeaking();
     setActiveModule(mod);
-    setLessonTab('theory');
+    // Synthesis / Meesterproef starts directly in practice mode!
+    setLessonTab(mod.isSynthesis ? 'practice' : 'theory');
     initQueueFor(mod);
   };
 
@@ -314,18 +339,18 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                 : st === '0'
                 ? isTr
                   ? '0: Telaffuz & Sesler'
-                  : '0: Uitspraak & Klank'
+                  : '0: Klank & Fundament'
                 : st === 'A1'
                 ? isTr
-                  ? 'A1: Temel Yapı'
-                  : 'A1: Fundament'
+                  ? 'A1: Temel & Soru'
+                  : 'A1: De Basis'
                 : st === 'A2'
                 ? isTr
-                  ? 'A2: Zamanlar & Soru'
-                  : 'A2: Tijden & Bezit'
+                  ? 'A2: Zamanlar & Edatlar'
+                  : 'A2: Tijden & Relaties'
                 : isTr
                 ? 'B1–B2: Uzmanlık'
-                : 'B1–B2: Expert'}
+                : 'B1–B2: Verdieping'}
             </button>
           ))}
         </div>
@@ -339,8 +364,14 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                 key={mod.id}
                 onClick={() => openModule(mod)}
                 style={{
-                  background: isDone ? 'var(--mint-soft)' : 'var(--bg-card)',
-                  border: `1.5px solid ${isDone ? '#2E8B57' : 'var(--border-ink)'}`,
+                  background: isDone
+                    ? 'var(--mint-soft)'
+                    : mod.isSynthesis
+                    ? 'var(--yellow-soft)'
+                    : 'var(--bg-card)',
+                  border: `1.5px solid ${
+                    isDone ? '#2E8B57' : mod.isSynthesis ? '#7A5400' : 'var(--border-ink)'
+                  }`,
                   borderRadius: 24,
                   padding: '18px 18px',
                   textAlign: 'left',
@@ -363,14 +394,18 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                     <span
                       className="mono-label"
                       style={{
-                        background: mod.color,
-                        color: mod.accentText,
+                        background: mod.isSynthesis ? '#1E1E1E' : mod.color,
+                        color: mod.isSynthesis ? '#FFFFFF' : mod.accentText,
                         padding: '3px 9px',
                         borderRadius: 999,
                         fontWeight: 700,
                       }}
                     >
-                      {isTr ? `DERS ${mod.number}` : `LES ${mod.number}`} • {mod.stage}
+                      {mod.isSynthesis
+                        ? isTr
+                          ? `🏆 SENTEZ • ${mod.stage}`
+                          : `🏆 MEESTERPROEF • ${mod.stage}`
+                        : `${isTr ? `DERS ${mod.number}` : `LES ${mod.number}`} • ${mod.stage}`}
                     </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       {isDone && <CheckCircle2 size={19} color="#1F5E34" />}
@@ -888,7 +923,9 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                     className="mono-label"
                     style={{
                       background:
-                        currentKind === 'order'
+                        currentKind === 'produce'
+                          ? 'var(--coral-soft)'
+                          : currentKind === 'order'
                           ? 'var(--yellow-soft)'
                           : currentKind === 'fill'
                           ? 'var(--blue-soft)'
@@ -899,7 +936,11 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                       fontWeight: 700,
                     }}
                   >
-                    {currentKind === 'order'
+                    {currentKind === 'produce'
+                      ? isTr
+                        ? '🚀 SERBEST ÜRETİM • TAM CÜMLE KUR'
+                        : '🚀 VRIJE PRODUCTIE • BOUW ZELF DE ZIN'
+                      : currentKind === 'order'
                       ? isTr
                         ? '🧩 SÜRÜKLE VEYA DOKUN • CÜMLE KUR'
                         : '🧩 SLEEP OF TIK • ZIN BOUWEN'
@@ -925,7 +966,8 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                   <h2 className="serif-title" style={{ fontSize: 21, lineHeight: 1.3 }}>
                     {currentDrill.prompt}
                   </h2>
-                  {currentDrill.audioText && (
+                  {/* Audio button hidden during free production until answered so user really constructs it! */}
+                  {currentDrill.audioText && (currentKind !== 'produce' || drillOutcome !== 'idle') && (
                     <button
                       type="button"
                       className="btn-soft"
@@ -1119,6 +1161,103 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                   </form>
                 )}
 
+                {/* KIND 2B: OPEN ACTIVE PRODUCTION (OUTPUT HYPOTHESIS) */}
+                {currentKind === 'produce' && (
+                  <form onSubmit={handleCheckFill} style={{ marginTop: 14 }}>
+                    {currentDrill.sourcePrompt && (
+                      <div
+                        style={{
+                          background: 'var(--cream-deep)',
+                          border: '1.5px solid var(--border-ink)',
+                          borderRadius: 18,
+                          padding: '14px 16px',
+                          marginBottom: 12,
+                          fontSize: 16.5,
+                          fontWeight: 700,
+                        }}
+                      >
+                        <span className="mono-label" style={{ display: 'block', marginBottom: 4 }}>
+                          {isTr ? '🇹🇷 HOLLANDACAYA ÇEVİR:' : '🇳🇱 BOUW IN HET TURKS:'}
+                        </span>
+                        “{currentDrill.sourcePrompt}”
+                      </div>
+                    )}
+
+                    <input
+                      type="text"
+                      className="search-input"
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px',
+                        fontSize: 16,
+                        fontWeight: 600,
+                      }}
+                      placeholder={
+                        isTr
+                          ? 'Tam Hollandaca cümleyi buraya yaz...'
+                          : 'Typ hier de volledige Turkse zin...'
+                      }
+                      value={fillValue}
+                      onChange={(e) => setFillValue(e.target.value)}
+                      disabled={drillOutcome !== 'idle'}
+                      autoFocus
+                    />
+
+                    <div className="tr-keyboard">
+                      {helperKeys.map((ch) => (
+                        <button
+                          key={ch}
+                          type="button"
+                          className="tr-key"
+                          disabled={drillOutcome !== 'idle'}
+                          onClick={() => setFillValue((v) => v + ch)}
+                        >
+                          {ch}
+                        </button>
+                      ))}
+                    </div>
+
+                    {currentDrill.hint && drillOutcome === 'idle' && (
+                      <div style={{ marginTop: 10 }}>
+                        {showHint ? (
+                          <div
+                            style={{
+                              fontSize: 13,
+                              background: 'var(--yellow-soft)',
+                              padding: '7px 12px',
+                              borderRadius: 12,
+                              color: '#7A5400',
+                              fontWeight: 600,
+                            }}
+                          >
+                            💡 {currentDrill.hint}
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-soft"
+                            style={{ padding: '5px 11px', fontSize: 12 }}
+                            onClick={() => setShowHint(true)}
+                          >
+                            💡 {isTr ? 'Küçük ipucu göster' : 'Toon kleine hint'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {drillOutcome === 'idle' && (
+                      <button
+                        type="submit"
+                        className="btn-coral"
+                        style={{ width: '100%', marginTop: 12 }}
+                        disabled={!fillValue.trim()}
+                      >
+                        {isTr ? 'Cümlemi kontrol et' : 'Controleer mijn zin'}
+                      </button>
+                    )}
+                  </form>
+                )}
+
                 {/* KIND 3: SHUFFLED MULTIPLE CHOICE */}
                 {currentKind === 'choice' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 16 }}>
@@ -1205,11 +1344,14 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                             {isTr ? 'Doğru sıra:' : 'Juiste volgorde:'} {currentDrill.tokens.join(' ')}
                           </strong>
                         )}
-                        {drillOutcome === 'wrong' && currentKind === 'fill' && currentDrill.acceptedAnswers && (
-                          <strong style={{ display: 'block', marginBottom: 3 }}>
-                            {isTr ? 'Doğru cevap:' : 'Juiste antwoord:'} {currentDrill.acceptedAnswers[0]}
-                          </strong>
-                        )}
+                        {drillOutcome === 'wrong' &&
+                          (currentKind === 'fill' || currentKind === 'produce') &&
+                          currentDrill.acceptedAnswers && (
+                            <strong style={{ display: 'block', marginBottom: 3 }}>
+                              {isTr ? 'Örnek doğru cevap:' : 'Voorbeeld goed antwoord:'}{' '}
+                              {currentDrill.audioText || currentDrill.acceptedAnswers[0]}
+                            </strong>
+                          )}
                         <span>{currentDrill.explanation}</span>
                         {drillOutcome === 'wrong' && (
                           <div style={{ fontWeight: 700, marginTop: 4 }}>

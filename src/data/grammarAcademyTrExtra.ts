@@ -241,7 +241,7 @@ export const TURKISH_GRAMMAR_EXTRA_MODULES: GrammarModule[] = [
   // FASE B1-B2: De Gehoorde / Afgeleide Verleden Tijd (-miş)
   {
     id: 'tr-g14',
-    stage: 'B1-B2',
+    stage: 'A2',
     number: 13,
     emoji: '👀',
     color: '#D4C4FF',
