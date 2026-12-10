@@ -52,6 +52,7 @@ export function App() {
   const [selectedMode, setSelectedMode] = useState<LearnMode>('les');
   const [toast, setToast] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState(progress.userName || '');
+  const [onboardingStep, setOnboardingStep] = useState<'language' | 'name'>('language');
   const [coupleCode, setCoupleCode] = useState<string>(() => loadCoupleCode());
   const [syncStatus, setSyncStatus] = useState<'idle' | 'connecting' | 'synced' | 'error'>('idle');
   const [partnerProgress, setPartnerProgress] = useState<UserProgress | null>(null);
@@ -157,6 +158,16 @@ export function App() {
     }, 2400);
   };
 
+  const handlePickOnboardingLanguage = (chosen: LearningDirection) => {
+    stopSpeaking();
+    saveDirection(chosen);
+    const nextProgress = loadProgress(chosen);
+    setDirection(chosen);
+    setProgress(nextProgress);
+    setNameInput(nextProgress.userName || '');
+    setOnboardingStep('name');
+  };
+
   const handleToggleDirection = () => {
     stopSpeaking();
     const nextDir: LearningDirection = direction === 'nl-tr' ? 'tr-nl' : 'nl-tr';
@@ -165,6 +176,9 @@ export function App() {
     setDirection(nextDir);
     setProgress(nextProgress);
     setNameInput(nextProgress.userName || '');
+    if (!nextProgress.onboarded) {
+      setOnboardingStep('name');
+    }
     setActiveTab('vandaag');
     showToast(
       nextDir === 'tr-nl'
@@ -316,53 +330,135 @@ export function App() {
         </div>
       )}
 
-      {/* Friendly Onboarding Modal */}
+      {/* Friendly 2-Step Onboarding Modal (Step 1: Choose Language, Step 2: Name in chosen language) */}
       {!progress.onboarded && (
         <div className="onboarding-overlay">
-          <form className="onboarding-card" onSubmit={handleFinishOnboarding}>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
-              <button
-                type="button"
-                className="flag-switch-btn"
-                onClick={handleToggleDirection}
+          {onboardingStep === 'language' ? (
+            <div className="onboarding-card">
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+                <LaleMascot mood="happy" size={104} />
+              </div>
+              <span className="mono-label">WELKOM • HOŞ GELDİN</span>
+              <h1 className="serif-title" style={{ fontSize: 28, marginTop: 4 }}>
+                Dodo
+              </h1>
+              <p
+                style={{
+                  fontSize: 14,
+                  color: 'var(--ink-muted)',
+                  marginTop: 6,
+                  lineHeight: 1.45,
+                }}
               >
-                {ui.switchLabel}
+                Kies je taal / Dilini seç
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
+                <button
+                  type="button"
+                  onClick={() => handlePickOnboardingLanguage('nl-tr')}
+                  style={{
+                    background: '#FFD466',
+                    border: '1.5px solid var(--ink)',
+                    borderRadius: 22,
+                    padding: '16px 18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 14,
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ fontSize: 30 }}>🇹🇷</span>
+                  <div>
+                    <strong style={{ fontSize: 16, display: 'block' }}>
+                      Ik wil Turks leren
+                    </strong>
+                    <span style={{ fontSize: 12.5, color: 'rgba(31,30,28,0.75)' }}>
+                      App in het Nederlands • Vanaf 0
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handlePickOnboardingLanguage('tr-nl')}
+                  style={{
+                    background: '#A8D5FF',
+                    border: '1.5px solid var(--ink)',
+                    borderRadius: 22,
+                    padding: '16px 18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 14,
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ fontSize: 30 }}>🇳🇱</span>
+                  <div>
+                    <strong style={{ fontSize: 16, display: 'block' }}>
+                      Hollandaca öğrenmek istiyorum
+                    </strong>
+                    <span style={{ fontSize: 12.5, color: 'rgba(31,30,28,0.75)' }}>
+                      Uygulama Türkçe • Sıfırdan başla
+                    </span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form className="onboarding-card" onSubmit={handleFinishOnboarding}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <button
+                  type="button"
+                  className="btn-soft"
+                  style={{ padding: '5px 11px', fontSize: 12 }}
+                  onClick={() => setOnboardingStep('language')}
+                >
+                  ← {direction === 'tr-nl' ? 'Geri' : 'Terug'}
+                </button>
+                <button
+                  type="button"
+                  className="flag-switch-btn"
+                  onClick={handleToggleDirection}
+                >
+                  {ui.switchLabel}
+                </button>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+                <LaleMascot mood="happy" size={110} />
+              </div>
+              <span className="mono-label">{ui.onboarding.eyebrow}</span>
+              <h1 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
+                {ui.onboarding.title}
+              </h1>
+              <p
+                style={{
+                  fontSize: 14.5,
+                  color: 'var(--ink-muted)',
+                  marginTop: 8,
+                  lineHeight: 1.45,
+                }}
+              >
+                {ui.onboarding.body}
+              </p>
+              <input
+                type="text"
+                className="search-input"
+                style={{ paddingLeft: 18, marginTop: 18, textAlign: 'center' }}
+                placeholder={ui.onboarding.placeholder}
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                autoFocus
+              />
+              <button
+                type="submit"
+                className="btn-coral"
+                style={{ width: '100%', marginTop: 14, padding: '14px' }}
+              >
+                {ui.onboarding.cta}
               </button>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-              <LaleMascot mood="happy" size={110} />
-            </div>
-            <span className="mono-label">{ui.onboarding.eyebrow}</span>
-            <h1 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
-              {ui.onboarding.title}
-            </h1>
-            <p
-              style={{
-                fontSize: 14.5,
-                color: 'var(--ink-muted)',
-                marginTop: 8,
-                lineHeight: 1.45,
-              }}
-            >
-              {ui.onboarding.body}
-            </p>
-            <input
-              type="text"
-              className="search-input"
-              style={{ paddingLeft: 18, marginTop: 18, textAlign: 'center' }}
-              placeholder={ui.onboarding.placeholder}
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              autoFocus
-            />
-            <button
-              type="submit"
-              className="btn-coral"
-              style={{ width: '100%', marginTop: 14, padding: '14px' }}
-            >
-              {ui.onboarding.cta}
-            </button>
-          </form>
+            </form>
+          )}
         </div>
       )}
 
