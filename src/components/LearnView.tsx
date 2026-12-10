@@ -109,6 +109,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   });
   const [flipped, setFlipped] = useState(false);
   const [reverseCard, setReverseCard] = useState(false);
+  const [focusMenuOpen, setFocusMenuOpen] = useState(false);
   const [customYtQuery, setCustomYtQuery] = useState('');
 
   const [isListening, setIsListening] = useState(false);
@@ -184,6 +185,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   useEffect(() => {
     setFlipped(false);
+    setFocusMenuOpen(false);
     setSpeechResult(null);
     setSpeechError(null);
     stopListening();
@@ -364,199 +366,257 @@ export const LearnView: React.FC<LearnViewProps> = ({
     ? 'encouraging'
     : 'curious';
 
+  const isFocusSession =
+    (selectedMode === 'slimstampen' || selectedMode === 'quiz') && !focusMenuOpen;
+
   return (
     <div>
-      {/* Wrapping Category Pills */}
-      <div className="category-pill-wrap">
-        {CATEGORIES.map((cat) => {
-          const active = cat.id === selectedCategory;
-          const disp = getCategoryDisplay(cat, direction);
-          return (
-            <button
-              key={cat.id}
-              className={`cat-pill-btn ${active ? 'active' : ''}`}
-              style={{
-                background: active ? cat.color : cat.softBg,
-                color: cat.accentText,
-              }}
-              onClick={() => onSelectCategory(cat.id)}
-            >
-              <span>{cat.iconEmoji}</span>
-              <span>{disp.title}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Category banner */}
-      <div
-        style={{
-          background: category.color,
-          borderRadius: 24,
-          padding: '16px 20px',
-          border: '1.5px solid var(--border-ink)',
-          marginBottom: 14,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 10,
-        }}
-      >
-        <div>
-          <span className="mono-label" style={{ color: category.accentText, fontWeight: 700 }}>
-            {ui.learn.levelPrefix} {category.level} • {catDisp.subtitle}
-          </span>
-          <h1 className="serif-title" style={{ fontSize: 26, marginTop: 2 }}>
-            {catDisp.title}
-          </h1>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <div
-            style={{
-              background: 'rgba(255,255,255,0.78)',
-              padding: '7px 14px',
-              borderRadius: 999,
-              fontSize: 13,
-              fontWeight: 700,
-            }}
-          >
-            {ui.learn.learnedCount(learnedInCatCount, rawWords.length)}
-          </div>
-          <button
-            className={isShuffled || allLearnedInCat ? 'btn-dark' : 'btn-soft'}
-            style={{ padding: '7px 14px', fontSize: 12.5 }}
-            onClick={triggerShuffle}
-          >
-            <Shuffle size={14} />
-            {isShuffled ? ui.learn.reshuffle : ui.learn.shuffle}
-          </button>
-        </div>
-      </div>
-
-      {allLearnedInCat && !isShuffled && (
+      {/* Compact Focus Mode Bar during active practice sessions (removes visual clutter!) */}
+      {isFocusSession ? (
         <div
           style={{
-            background: 'var(--mint-soft)',
-            border: '1.5px solid rgba(45, 130, 74, 0.3)',
-            borderRadius: 18,
-            padding: '12px 16px',
-            marginBottom: 14,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 10,
+            gap: 8,
+            marginBottom: 12,
+            padding: '8px 12px',
+            background: 'var(--bg-card)',
+            border: '1.5px solid var(--border-ink)',
+            borderRadius: 18,
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ fontSize: 13.5, fontWeight: 700, color: '#1F5E34' }}>
-            {ui.learn.allDoneBanner(rawWords.length, catDisp.title)}
+          <button
+            className="btn-soft"
+            style={{ padding: '6px 11px', fontSize: 12.5 }}
+            onClick={() => setFocusMenuOpen(true)}
+          >
+            <ArrowLeft size={14} /> {uiLang === 'tr' ? 'Kategoriler & Menü' : 'Overzicht & menu'}
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700 }}>
+            <span>{category.iconEmoji}</span>
+            <span>{catDisp.title}</span>
+            {chunks.length > 1 && activeChunkIdx >= 0 && (
+              <span className="mono-label" style={{ opacity: 0.75 }}>
+                • {uiLang === 'tr' ? `Bölüm ${activeChunkIdx + 1}` : `Deel ${activeChunkIdx + 1}`}
+              </span>
+            )}
+          </div>
+          <span
+            className="mono-label"
+            style={{
+              background: 'var(--lavender-soft)',
+              color: '#49308A',
+              padding: '3px 9px',
+              borderRadius: 999,
+              fontWeight: 700,
+            }}
+          >
+            🎯 {uiLang === 'tr' ? 'ODAK MODU' : 'FOCUSMODUS'}
           </span>
-          <button
-            className="btn-coral"
-            style={{ padding: '8px 14px', fontSize: 12.5 }}
-            onClick={triggerShuffle}
-          >
-            <Shuffle size={14} /> {ui.learn.practiceShuffle}
-          </button>
         </div>
-      )}
+      ) : (
+        <>
+          {/* Wrapping Category Pills */}
+          <div className="category-pill-wrap">
+            {CATEGORIES.map((cat) => {
+              const active = cat.id === selectedCategory;
+              const disp = getCategoryDisplay(cat, direction);
+              return (
+                <button
+                  key={cat.id}
+                  className={`cat-pill-btn ${active ? 'active' : ''}`}
+                  style={{
+                    background: active ? cat.color : cat.softBg,
+                    color: cat.accentText,
+                  }}
+                  onClick={() => onSelectCategory(cat.id)}
+                >
+                  <span>{cat.iconEmoji}</span>
+                  <span>{disp.title}</span>
+                </button>
+              );
+            })}
+          </div>
 
-      {/* 20-Word Chunks Selector (SlimStampen-style progression!) */}
-      {chunks.length > 1 && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 7,
-            marginBottom: 14,
-            alignItems: 'center',
-          }}
-        >
-          {chunks.map((ch) => {
-            const learnedCount = ch.words.filter((w) =>
-              progress.learnedWordIds.includes(w.id)
-            ).length;
-            const done = learnedCount === ch.words.length;
-            const active = activeChunkIdx === ch.index;
-            return (
-              <button
-                key={ch.index}
-                className={`quick-chip ${active ? 'primary' : ''}`}
+          {/* Category banner */}
+          <div
+            style={{
+              background: category.color,
+              borderRadius: 24,
+              padding: '16px 20px',
+              border: '1.5px solid var(--border-ink)',
+              marginBottom: 14,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div>
+              <span className="mono-label" style={{ color: category.accentText, fontWeight: 700 }}>
+                {ui.learn.levelPrefix} {category.level} • {catDisp.tabLabel}
+              </span>
+              <h1 className="serif-title" style={{ fontSize: 26, marginTop: 2 }}>
+                {catDisp.title}
+              </h1>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div
                 style={{
-                  padding: '6px 12px',
-                  fontSize: 12,
-                  background: active
-                    ? 'var(--ink)'
-                    : done
-                    ? 'var(--mint-soft)'
-                    : 'var(--bg-card)',
+                  background: 'rgba(255,255,255,0.78)',
+                  padding: '7px 14px',
+                  borderRadius: 999,
+                  fontSize: 13,
+                  fontWeight: 700,
                 }}
-                onClick={() => handleSelectChunk(ch.index)}
               >
-                {done ? '✅ ' : ''}
-                {direction === 'tr-nl' ? `Bölüm ${ch.index + 1}` : `Deel ${ch.index + 1}`} (
-                {ch.startNum}–{ch.endNum}) • {learnedCount}/{ch.words.length}
+                {ui.learn.learnedCount(learnedInCatCount, rawWords.length)}
+              </div>
+              <button
+                className={isShuffled || allLearnedInCat ? 'btn-dark' : 'btn-soft'}
+                style={{ padding: '7px 14px', fontSize: 12.5 }}
+                onClick={triggerShuffle}
+              >
+                <Shuffle size={14} />
+                {isShuffled ? ui.learn.reshuffle : ui.learn.shuffle}
               </button>
-            );
-          })}
-          <button
-            className={`quick-chip ${activeChunkIdx === -1 ? 'primary' : ''}`}
-            style={{ padding: '6px 12px', fontSize: 12 }}
-            onClick={() => handleSelectChunk(-1)}
-          >
-            {direction === 'tr-nl'
-              ? `Tümü (${allCategoryWords.length})`
-              : `Alles (${allCategoryWords.length})`}
-          </button>
-        </div>
-      )}
+            </div>
+          </div>
 
-      {/* Mode Switcher */}
-      <div className="mode-tabs">
-        <button
-          className={`mode-tab ${selectedMode === 'slimstampen' ? 'active' : ''}`}
-          onClick={() => onSelectMode('slimstampen')}
-        >
-          <Brain size={16} />
-          SlimStampen
-        </button>
-        <button
-          className={`mode-tab ${selectedMode === 'les' ? 'active' : ''}`}
-          onClick={() => onSelectMode('les')}
-        >
-          <BookOpen size={16} />
-          {ui.learn.modes.les}
-        </button>
-        <button
-          className={`mode-tab ${selectedMode === 'quiz' ? 'active' : ''}`}
-          onClick={() => onSelectMode('quiz')}
-        >
-          <Gamepad2 size={16} />
-          {ui.learn.modes.quiz}
-        </button>
-        <button
-          className={`mode-tab ${selectedMode === 'flashcards' ? 'active' : ''}`}
-          onClick={() => onSelectMode('flashcards')}
-        >
-          <Layers size={16} />
-          {ui.learn.modes.flashcards}
-        </button>
-        <button
-          className={`mode-tab ${selectedMode === 'spreken' ? 'active' : ''}`}
-          onClick={() => onSelectMode('spreken')}
-        >
-          <Mic size={16} />
-          {ui.learn.modes.spreken}
-        </button>
-        <button
-          className={`mode-tab ${selectedMode === 'videos' ? 'active' : ''}`}
-          onClick={() => onSelectMode('videos')}
-        >
-          <Youtube size={16} />
-          {ui.learn.modes.videos}
-        </button>
-      </div>
+          {allLearnedInCat && !isShuffled && (
+            <div
+              style={{
+                background: 'var(--mint-soft)',
+                border: '1.5px solid rgba(45, 130, 74, 0.3)',
+                borderRadius: 18,
+                padding: '12px 16px',
+                marginBottom: 14,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span style={{ fontSize: 13.5, fontWeight: 700, color: '#1F5E34' }}>
+                {ui.learn.allDoneBanner(rawWords.length, catDisp.title)}
+              </span>
+              <button
+                className="btn-coral"
+                style={{ padding: '8px 14px', fontSize: 12.5 }}
+                onClick={triggerShuffle}
+              >
+                <Shuffle size={14} /> {ui.learn.practiceShuffle}
+              </button>
+            </div>
+          )}
+
+          {/* 20-Word Chunks Selector (SlimStampen-style progression!) */}
+          {chunks.length > 1 && (
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 7,
+                marginBottom: 14,
+                alignItems: 'center',
+              }}
+            >
+              {chunks.map((ch) => {
+                const learnedCount = ch.words.filter((w) =>
+                  progress.learnedWordIds.includes(w.id)
+                ).length;
+                const done = learnedCount === ch.words.length;
+                const active = activeChunkIdx === ch.index;
+                return (
+                  <button
+                    key={ch.index}
+                    className={`quick-chip ${active ? 'primary' : ''}`}
+                    style={{
+                      padding: '6px 12px',
+                      fontSize: 12,
+                      background: active
+                        ? 'var(--ink)'
+                        : done
+                        ? 'var(--mint-soft)'
+                        : 'var(--bg-card)',
+                    }}
+                    onClick={() => handleSelectChunk(ch.index)}
+                  >
+                    {done ? '✅ ' : ''}
+                    {direction === 'tr-nl' ? `Bölüm ${ch.index + 1}` : `Deel ${ch.index + 1}`} (
+                    {ch.startNum}–{ch.endNum}) • {learnedCount}/{ch.words.length}
+                  </button>
+                );
+              })}
+              <button
+                className={`quick-chip ${activeChunkIdx === -1 ? 'primary' : ''}`}
+                style={{ padding: '6px 12px', fontSize: 12 }}
+                onClick={() => handleSelectChunk(-1)}
+              >
+                {direction === 'tr-nl'
+                  ? `Tümü (${allCategoryWords.length})`
+                  : `Alles (${allCategoryWords.length})`}
+              </button>
+            </div>
+          )}
+
+          {/* Mode Switcher */}
+          <div className="mode-tabs">
+            <button
+              className={`mode-tab ${selectedMode === 'slimstampen' ? 'active' : ''}`}
+              onClick={() => {
+                setFocusMenuOpen(false);
+                onSelectMode('slimstampen');
+              }}
+            >
+              <Brain size={16} />
+              {uiLang === 'tr' ? 'Akıllı Tekrar' : 'SlimStampen'}
+            </button>
+            <button
+              className={`mode-tab ${selectedMode === 'les' ? 'active' : ''}`}
+              onClick={() => onSelectMode('les')}
+            >
+              <BookOpen size={16} />
+              {ui.learn.modes.les}
+            </button>
+            <button
+              className={`mode-tab ${selectedMode === 'quiz' ? 'active' : ''}`}
+              onClick={() => {
+                setFocusMenuOpen(false);
+                onSelectMode('quiz');
+              }}
+            >
+              <Gamepad2 size={16} />
+              {ui.learn.modes.quiz}
+            </button>
+            <button
+              className={`mode-tab ${selectedMode === 'flashcards' ? 'active' : ''}`}
+              onClick={() => onSelectMode('flashcards')}
+            >
+              <Layers size={16} />
+              {ui.learn.modes.flashcards}
+            </button>
+            <button
+              className={`mode-tab ${selectedMode === 'spreken' ? 'active' : ''}`}
+              onClick={() => onSelectMode('spreken')}
+            >
+              <Mic size={16} />
+              {ui.learn.modes.spreken}
+            </button>
+            <button
+              className={`mode-tab ${selectedMode === 'videos' ? 'active' : ''}`}
+              onClick={() => onSelectMode('videos')}
+            >
+              <Youtube size={16} />
+              {ui.learn.modes.videos}
+            </button>
+          </div>
+        </>
+      )}
 
       {/* MODE: SLIMSTAMPEN (Adaptive ACT-R 20-Word Chunks!) */}
       {selectedMode === 'slimstampen' && activeChunk && (

@@ -25,6 +25,7 @@ import {
   requestPersistentStorage,
   saveDirection,
   saveProgress,
+  updateGrammarSynthesisSrs,
   updateSrsMap,
 } from './utils/storage';
 import { getVocabForDirection } from './data/curriculum';
@@ -238,6 +239,10 @@ export function App() {
         ...prev,
         xp: prev.xp + xpAdd,
         srsData: nextSrs,
+        dailyCounts: {
+          ...prev.dailyCounts,
+          srsReviewsDone: (prev.dailyCounts.srsReviewsDone || 0) + 1,
+        },
       };
     });
   };
@@ -341,16 +346,32 @@ export function App() {
   const handleCompleteGrammarModule = (moduleId: string, xpReward: number) => {
     setProgress((prev) => {
       const existing = prev.completedGrammarIds || [];
-      if (existing.includes(moduleId)) return prev;
+      const isSynthesis = moduleId.includes('-syn-');
+      const alreadyDone = existing.includes(moduleId);
+
+      // Regular lessons can only be completed once for XP; Synthesis exams can be re-reviewed after 7/30 days!
+      if (alreadyDone && !isSynthesis) return prev;
+
+      const nextGrammarSrs = isSynthesis
+        ? updateGrammarSynthesisSrs(prev.grammarSrs, moduleId)
+        : prev.grammarSrs;
+      const reviewCount = nextGrammarSrs?.[moduleId]?.reviewCount || 1;
+      const nextDays = reviewCount === 1 ? 7 : 30;
+
       showToast(
-        direction === 'tr-nl'
+        isSynthesis
+          ? direction === 'tr-nl'
+            ? `🏆 Sentez sınavı tamamlandı! +${xpReward} XP • ${nextDays} gün sonra tekrar`
+            : `🏆 Meesterproef gehaald! +${xpReward} XP • Herhaling over ${nextDays} dagen`
+          : direction === 'tr-nl'
           ? `🎓 Dil bilgisi dersi tamamlandı! +${xpReward} XP`
           : `🎓 Grammatica-module voltooid! +${xpReward} XP`
       );
       return {
         ...prev,
         xp: prev.xp + xpReward,
-        completedGrammarIds: [...existing, moduleId],
+        completedGrammarIds: alreadyDone ? existing : [...existing, moduleId],
+        grammarSrs: nextGrammarSrs,
       };
     });
   };

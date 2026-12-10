@@ -19,6 +19,7 @@ function makeDefaultExample(
 
   switch (categoryId) {
     case 'werkwoorden':
+    case 'werkwoorden-plus':
       return {
         exampleTr: `Bugün ${cleanTr.toLocaleLowerCase('tr-TR')} istiyorum.`,
         exampleNl: `Vandaag wil ik ${cleanNl}.`,
@@ -67,6 +68,7 @@ function makeDefaultExample(
       };
     case 'maatschappij':
     case 'cultuur':
+    case 'verdieping-b2':
       return {
         exampleTr: `Bugün "${cleanTr.toLocaleLowerCase('tr-TR')}" hakkında konuşuyoruz.`,
         exampleNl: `Vandaag praten we over "${cleanNl}".`,
@@ -77,6 +79,53 @@ function makeDefaultExample(
         exampleNl: `Dit is een ${cleanNl}.`,
       };
   }
+}
+
+export function trToDutchPhonetic(tr: string): string {
+  return tr
+    .split('/')[0]
+    .trim()
+    .replace(/Ç/g, 'Tsj')
+    .replace(/ç/g, 'tsj')
+    .replace(/Ş/g, 'Sj')
+    .replace(/ş/g, 'sj')
+    .replace(/C/g, 'Dzj')
+    .replace(/c/g, 'dzj')
+    .replace(/Ğ|ğ/g, '')
+    .replace(/ı/g, 'uh')
+    .replace(/İ/g, 'I')
+    .replace(/ü/g, 'uu')
+    .replace(/ö/g, 'eu')
+    .replace(/y/g, 'j');
+}
+
+export function buildCompactVocab(
+  categoryId: CategoryId,
+  prefix: string,
+  entries: string[]
+): VocabItem[] {
+  return entries.map((line, i) => {
+    const parts = line.split('|');
+    const turkish = (parts[0] || '').trim();
+    const dutch = (parts[1] || '').trim();
+    const emoji = (parts[2] || '✨').trim();
+    const exTr = parts[3]?.trim();
+    const exNl = parts[4]?.trim();
+    const phonetic = trToDutchPhonetic(turkish);
+    const def = makeDefaultExample(categoryId, turkish, dutch);
+    return {
+      id: `${prefix}-${i + 1}`,
+      categoryId,
+      turkish,
+      dutch,
+      phonetic,
+      exampleTr: exTr || def.exampleTr,
+      exampleNl: exNl || def.exampleNl,
+      visualTip: `Visualiseer "${dutch}" ${emoji} en spreek hardop uit: ${phonetic}.`,
+      illustration: 'badge',
+      emoji,
+    };
+  });
 }
 
 export function buildVocabPack(

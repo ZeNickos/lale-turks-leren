@@ -1,6 +1,6 @@
 export type LearningDirection = 'nl-tr' | 'tr-nl';
 
-export type CefrLevel = 'A1' | 'A2' | 'B1';
+export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2';
 
 export type CategoryId =
   | 'meest-gebruikt'
@@ -14,10 +14,12 @@ export type CategoryId =
   | 'kleuren-vormen'
   | 'reizen'
   | 'werkwoorden'
+  | 'werkwoorden-plus'
   | 'gevoelens'
   | 'gesprekken'
   | 'cultuur'
   | 'maatschappij'
+  | 'verdieping-b2'
   | 'grammatica';
 
 export type TabId = 'vandaag' | 'leren' | 'grammatica' | 'gesprek' | 'woorden' | 'voortgang';
@@ -81,6 +83,11 @@ export interface SrsEntry {
   nextReviewDate: string; // YYYY-MM-DD
 }
 
+export interface GrammarSrsEntry {
+  reviewCount: number; // 1 -> +7d, 2+ -> +30d
+  nextReviewDate: string; // YYYY-MM-DD
+}
+
 export interface PartnerNote {
   id: string;
   fromDir: LearningDirection;
@@ -101,6 +108,7 @@ export interface UserProgress {
   reviewWordIds: string[];
   spokenWordIds: string[];
   completedGrammarIds?: string[];
+  grammarSrs?: Record<string, GrammarSrsEntry>;
   srsData?: Record<string, SrsEntry>;
   dailyCounts: {
     date: string;
@@ -108,6 +116,7 @@ export interface UserProgress {
     flashcardsDone: number;
     spokenDone: number;
     audioListened: number;
+    srsReviewsDone?: number;
     claimedQuestIds: string[];
   };
 }

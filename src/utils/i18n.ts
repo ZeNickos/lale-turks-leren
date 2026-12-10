@@ -49,6 +49,58 @@ export interface ResolvedVocab {
   grammarRule?: string;
 }
 
+// Accurate het-word set for automatic de/het chunking on legacy bare Dutch nouns in tr-nl mode
+const HET_NOUNS = new Set([
+  'huis', 'water', 'brood', 'boek', 'kind', 'meisje', 'bed', 'raam', 'glas', 'mes',
+  'bord', 'ei', 'vlees', 'fruit', 'zout', 'ijs', 'bier', 'ontbijt', 'eten', 'drinken',
+  'dier', 'paard', 'schaap', 'konijn', 'varken', 'hert', 'bos', 'meer', 'strand', 'eiland',
+  'weer', 'licht', 'vuur', 'hout', 'zand', 'gras', 'blad', 'hart', 'hoofd', 'oog', 'oor',
+  'haar', 'gezicht', 'been', 'lichaam', 'bloed', 'bot', 'ziekenhuis', 'medicijn', 'recept',
+  'hemd', 'overhemd', 'shirt', 't-shirt', 'pak', 'vest', 'ondergoed', 'zwempak', 'horloge',
+  'station', 'vliegveld', 'vliegtuig', 'hotel', 'ticket', 'kaartje', 'paspoort', 'centrum',
+  'plein', 'museum', 'park', 'land', 'dorp', 'adres', 'nummer', 'geld', 'werk', 'kantoor',
+  'bedrijf', 'project', 'contract', 'salaris', 'examen', 'huiswerk', 'diploma', 'concert',
+  'theater', 'festival', 'lied', 'boekje', 'koffietje', 'katje', 'huisje', 'kopje', 'glasje',
+  'nieuws', 'internet', 'onderzoek', 'bewijs', 'probleem', 'antwoord', 'voorbeeld', 'verschil',
+  'resultaat', 'doel', 'plan', 'idee', 'gevoel', 'geluk', 'verdriet', 'geduld', 'vertrouwen',
+  'respect', 'recht', 'verbod', 'risico', 'detail', 'proces', 'weekend', 'jaar', 'uur', 'kwartier',
+  'seizoen', 'moment', 'begin', 'einde', 'midden', 'leven', 'verhaal', 'woord', 'gesprek',
+]);
+
+const NOUN_CATEGORIES = new Set<CategoryId>([
+  'eten-drinken',
+  'dieren',
+  'dagelijks',
+  'kleding',
+  'lichaam',
+  'familie',
+  'reizen',
+  'maatschappij',
+]);
+
+function applyDutchArticleChunk(rawDutch: string, categoryId: CategoryId): string {
+  const trimmed = rawDutch.trim();
+  // Skip phrases, already-articled words, verbs, adjectives, or sentences
+  if (
+    !NOUN_CATEGORIES.has(categoryId) ||
+    /^(de|het|een)\s/i.test(trimmed) ||
+    trimmed.includes(' ') ||
+    trimmed.includes('?') ||
+    trimmed.includes('!') ||
+    trimmed.length < 2
+  ) {
+    return trimmed;
+  }
+  const primary = trimmed.split('/')[0].trim();
+  const lower = primary.toLowerCase();
+  // Skip common infinitive verbs or adjectives that might appear in noun categories
+  if (/(en|ig|lijk|isch|baar|loos)$/.test(lower) && !HET_NOUNS.has(lower) && !['regen', 'deken', 'laken', 'kussen', 'bekken', 'oven', 'haven', 'molen', 'wagen', 'keuken', 'tuin'].includes(lower)) {
+    return trimmed;
+  }
+  const article = HET_NOUNS.has(lower) || lower.endsWith('je') ? 'het' : 'de';
+  return `${article} ${lower}`;
+}
+
 export function resolveVocabItem(
   item: VocabItem,
   dir: LearningDirection
@@ -71,8 +123,7 @@ export function resolveVocabItem(
   }
 
   // tr-nl: Turkish speaker learning Dutch!
-  // If this item is already a bespoke tr-nl grammar card (id starts with 'nlgr-'), use its fields directly!
-  if (item.id.startsWith('nlgr-')) {
+  if (item.id.startsWith('nlgr-') || item.id.startsWith('nlmp-')) {
     return {
       id: item.id,
       categoryId: item.categoryId,
@@ -84,12 +135,12 @@ export function resolveVocabItem(
       visualTip: item.visualTip,
       illustration: item.illustration,
       emoji: item.emoji,
-      isGrammar: true,
+      isGrammar: item.isGrammar,
       grammarRule: item.grammarRule,
     };
   }
 
-  const dutchTarget = item.dutch;
+  const dutchTarget = applyDutchArticleChunk(item.dutch, item.categoryId);
   const turkishNative = item.turkish;
   const phoneticHint = dutchToTurkishPhonetic(dutchTarget);
 
@@ -110,22 +161,45 @@ export function resolveVocabItem(
 }
 
 const CATEGORY_TR_DESC: Record<CategoryId, string> = {
-  'meest-gebruikt': 'En önemli ilk kelimeler ve günlük selamlaşmalar',
-  'cijfers-tijd': 'Sayılar, haftanın günleri, bugün ve yarın',
+  'meest-gebruikt': 'En önemli ilk kelimeler, selamlaşmalar ve günlük kalıplar',
+  'cijfers-tijd': 'Sayılar, haftanın günleri, saatler ve randevular',
+  'eten-drinken': 'Kahvaltı, fırın, market, restoran ve içecekler (de/het ile!)',
+  werkwoorden: 'Cümle kurmak için en temel günlük Hollandaca fiiller',
   familie: 'Aile bireyleri, arkadaşlar ve kendini tanıtma',
-  dieren: 'Hayvanlar, deniz, dağlar ve hava durumu',
-  'eten-drinken': 'Kahvaltı, restoran, lezzetler ve içecekler',
-  dagelijks: 'Evdeki odalar, eşyalar ve günlük nesneler',
-  kleding: 'Giysiler, bedenler, ayakkabılar ve alışveriş',
-  lichaam: 'Vücut bölümleri, doktor, eczane ve sağlık',
   'kleuren-vormen': 'Renkler, şekiller, ölçüler ve malzemeler',
-  reizen: 'Yol tarifi, otel, havaalanı ve şehir içi ulaşım',
-  werkwoorden: 'Cümle kurmak için en önemli Hollandaca fiiller',
-  gevoelens: 'Duygularını anlat ve dünyayı tarif et',
-  gesprekken: 'Akıcı günlük sohbetler için hazır cümleler',
-  cultuur: 'Müzik, spor, iş, hobiler ve günlük kültür',
-  maatschappij: 'Haberler, teknoloji ve fikirlerini ifade etme',
-  grammatica: '0’dan akıcılığa: Hollandaca de/het, fiiller ve cümle yapısı',
+  dieren: 'Hayvanlar, deniz, dağlar, mevsimler ve hava durumu',
+  dagelijks: 'Evdeki odalar, ev işleri ve günlük eşyalar (de/het ile!)',
+  kleding: 'Giysiler, bedenler, deneme ve alışveriş (de/het ile!)',
+  lichaam: 'Vücut, aile hekimi, eczane ve sağlık (de/het ile!)',
+  reizen: 'Toplu taşıma, istasyon, otel, havaalanı ve yol tarifi',
+  'werkwoorden-plus': 'Ayrılabilen fiiller ve sabit kalıplar (opgeven, wachten op, denken aan)',
+  gevoelens: 'Duygular, karakter özellikleri ve ince nüanslar',
+  gesprekken: 'Akıcı sohbetler, Hollanda doğrudanlığı ve günlük görgü kuralları',
+  cultuur: 'İş, eğitim, müzik, spor, hobiler ve günlük kültür',
+  grammatica: 'even, maar, toch, wel, eens, hoor, gewoon, eigenlijk — doğal konuşma sırları!',
+  maatschappij: 'Haberler, teknoloji, sürdürülebilirlik ve fikirlerini savunma',
+  'verdieping-b2': 'Akıcı B2 ifadeleri, deyimler ve günlük konuşmaların %98’ini anlama',
+};
+
+const CATEGORY_TR_TAB: Record<CategoryId, string> = {
+  'meest-gebruikt': 'TEMEL',
+  'cijfers-tijd': 'ZAMAN',
+  'eten-drinken': 'YİYECEK',
+  werkwoorden: 'FİİLLER',
+  familie: 'AİLE',
+  'kleuren-vormen': 'RENKLER',
+  dieren: 'DOĞA',
+  dagelijks: 'EV',
+  kleding: 'GİYİM',
+  lichaam: 'SAĞLIK',
+  reizen: 'SEYAHAT',
+  'werkwoorden-plus': 'FİİL+',
+  gevoelens: 'DUYGU',
+  gesprekken: 'SOHBET',
+  cultuur: 'KÜLTÜR',
+  grammatica: 'NÜANS',
+  maatschappij: 'TOPLUM',
+  'verdieping-b2': 'B2 PRO',
 };
 
 export function getCategoryDisplay(cat: Category, dir: LearningDirection) {
@@ -134,6 +208,7 @@ export function getCategoryDisplay(cat: Category, dir: LearningDirection) {
       title: cat.name,
       subtitle: cat.turkishName,
       shortDesc: cat.shortDesc,
+      tabLabel: cat.tabLabel,
       ytQuery: cat.youtubeSearchQuery,
     };
   }
@@ -141,6 +216,7 @@ export function getCategoryDisplay(cat: Category, dir: LearningDirection) {
     title: cat.turkishName,
     subtitle: cat.name,
     shortDesc: CATEGORY_TR_DESC[cat.id] || cat.shortDesc,
+    tabLabel: CATEGORY_TR_TAB[cat.id] || cat.turkishName.toLocaleUpperCase('tr-TR'),
     ytQuery: `Hollandaca öğreniyorum ${cat.turkishName} başlangıç telaffuz`,
   };
 }
@@ -161,7 +237,7 @@ export function getUiText(dir: LearningDirection) {
       onboarding: {
         eyebrow: 'WELKOM • HOŞ GELDİN',
         title: 'Merhaba! Ben Dodo',
-        body: 'Seninle 0’dan akıcı Hollandacaya — 1.000+ kelime, resimler, sesli telaffuz, bilgi kartları ve gerçek sohbetlerle! Sana nasıl sesleneyim?',
+        body: 'Seninle 0’dan akıcı Hollandacaya — 3.000 sık kullanılan kelime ve kalıp, resimler, sesli telaffuz, bilgi kartları ve gerçek sohbetlerle! Sana nasıl sesleneyim?',
         placeholder: 'Adın...',
         cta: 'Hadi başlayalım!',
       },
@@ -190,12 +266,13 @@ export function getUiText(dir: LearningDirection) {
         claim: 'Al',
         start: 'Başla',
         chooseCategory: 'Bir kategori seç',
-        categoryMeta: (cats: number, words: number) =>
-          `${cats} tema • 0’dan akıcılığa ${words} kelime ve cümle`,
+        categoryMeta: (_cats: number, _words: number) =>
+          '3.000 sık kullanılan kelime ve kalıp — günlük konuşmaların %98’ini anla',
         filterAll: (n: number) => `Hepsi (${n})`,
         filterA1: 'A1 Başlangıç',
         filterA2: 'A2 Günlük',
         filterB1: 'B1 Akıcı',
+        filterB2: 'B2 İleri',
         learnedOf: (a: number, b: number) => `${a} / ${b} kelime öğrenildi`,
       },
       learn: {
@@ -369,7 +446,7 @@ export function getUiText(dir: LearningDirection) {
     onboarding: {
       eyebrow: 'MERHABA • WELKOM',
       title: 'Hoi! Ik ben Dodo',
-      body: 'Samen bouwen we van 0 naar vloeiend Turks — met 1.000+ woorden, plaatjes, audio, flashcards en spreek-oefeningen. Hoe mag ik je noemen?',
+      body: 'Samen bouwen we van 0 naar vloeiend Turks — met 3.000 hoogfrequente woorden & zinnen, plaatjes, audio, flashcards en spreek-oefeningen. Hoe mag ik je noemen?',
       placeholder: 'Jouw naam...',
       cta: 'Laten we beginnen!',
     },
@@ -398,12 +475,13 @@ export function getUiText(dir: LearningDirection) {
       claim: 'Claim',
       start: 'Start',
       chooseCategory: 'Kies een categorie',
-      categoryMeta: (cats: number, words: number) =>
-        `${cats} thema’s • ${words} woorden & zinnen van 0 naar vloeiend`,
+      categoryMeta: (_cats: number, _words: number) =>
+        '3.000 hoogfrequente woorden & zinnen — voor 98% begrip van alledaagse gesprekken',
       filterAll: (n: number) => `Alles (${n})`,
       filterA1: 'A1 Basis',
       filterA2: 'A2 Dagelijks',
       filterB1: 'B1 Vloeiend',
+      filterB2: 'B2 Expert',
       learnedOf: (a: number, b: number) => `${a} / ${b} woorden geleerd`,
     },
     learn: {

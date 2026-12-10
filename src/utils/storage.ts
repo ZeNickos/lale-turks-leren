@@ -88,6 +88,30 @@ export function getDueSrsWordIds(progress: UserProgress): string[] {
   });
 }
 
+export function updateGrammarSynthesisSrs(
+  current: Record<string, { reviewCount: number; nextReviewDate: string }> | undefined,
+  moduleId: string
+): Record<string, { reviewCount: number; nextReviewDate: string }> {
+  const today = getTodayKey();
+  const prev = current?.[moduleId];
+  const nextCount = (prev?.reviewCount || 0) + 1;
+  // 1st completion -> review after 7 days; 2nd+ completion -> review after 30 days!
+  const intervalDays = nextCount === 1 ? 7 : 30;
+  return {
+    ...(current || {}),
+    [moduleId]: {
+      reviewCount: nextCount,
+      nextReviewDate: addDaysToKey(today, intervalDays),
+    },
+  };
+}
+
+export function getDaysUntilDate(targetKey: string): number {
+  const today = new Date(`${getTodayKey()}T12:00:00`);
+  const target = new Date(`${targetKey}T12:00:00`);
+  return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+}
+
 export function getDefaultProgress(): UserProgress {
   const today = getTodayKey();
   return {

@@ -80,8 +80,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const vocabList = getVocabForDirection(direction);
   const quests = getDailyQuestsForDirection(direction);
 
+  const SRS_DAILY_CAP = 25;
+  const srsDoneToday = progress.dailyCounts.srsReviewsDone || 0;
+  const srsRemainingBudget = Math.max(0, SRS_DAILY_CAP - srsDoneToday);
   const dueIds = getDueSrsWordIds(progress);
-  const dueWords = vocabList.filter((w) => dueIds.includes(w.id));
+  const allDueWords = vocabList.filter((w) => dueIds.includes(w.id));
+  const dueWords = allDueWords.slice(0, srsRemainingBudget);
+  const srsCapReached = srsRemainingBudget === 0 && allDueWords.length > 0;
   const activeSrsWord = dueWords[0] ? resolveVocabItem(dueWords[0], direction) : null;
   const activeSrsCat = activeSrsWord
     ? CATEGORIES.find((c) => c.id === activeSrsWord.categoryId)
@@ -154,7 +159,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               className="quick-chip primary"
               onClick={() => onJumpToLearn('meest-gebruikt', 'slimstampen')}
             >
-              <Brain size={14} /> SlimStampen (20)
+              <Brain size={14} /> {isTr ? 'Akıllı Tekrar (20)' : 'SlimStampen (20)'}
             </button>
             <button
               className="quick-chip"
@@ -270,12 +275,24 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     : 'Slim Herhalen (SRS Geheugen)'}
                 </strong>
                 <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
-                  {dueWords.length > 0
+                  {srsCapReached
                     ? isTr
-                      ? `Bugün tekrar edilmeye hazır ${dueWords.length} kelimen var!`
-                      : `Je hebt vandaag ${dueWords.length} ${
+                      ? `Harika! Günlük ${SRS_DAILY_CAP} tekrar limitini tamamladın (zihin yorgunluğunu önlemek için). Yarın devam edelim!`
+                      : `Top! Je hebt je gezonde daglimiet van ${SRS_DAILY_CAP} herhalingen gehaald (tegen review fatigue). Morgen weer verder!`
+                    : dueWords.length > 0
+                    ? isTr
+                      ? `Bugünkü oturumda ${dueWords.length} kelime hazır (${srsDoneToday}/${SRS_DAILY_CAP} günlük limit${
+                          allDueWords.length > dueWords.length
+                            ? ` • toplam kuyruk: ${allDueWords.length}`
+                            : ''
+                        })`
+                      : `Vandaag staan er ${dueWords.length} ${
                           dueWords.length === 1 ? 'woord' : 'woorden'
-                        } klaar om te herhalen!`
+                        } klaar (${srsDoneToday}/${SRS_DAILY_CAP} daglimiet${
+                          allDueWords.length > dueWords.length
+                            ? ` • totaal wachtrij: ${allDueWords.length}`
+                            : ''
+                        })`
                     : isTr
                     ? 'Harika! Bugünkü tüm tekrarlarını bitirdin!'
                     : 'Top! Je hebt alle herhalingen voor vandaag al gedaan!'}
@@ -317,7 +334,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               }}
             >
               <span className="mono-label">
-                {isTr ? `KALAN: ${dueWords.length}` : `NOG TE DOEN: ${dueWords.length}`}
+                {isTr
+                  ? `OTURUMDA KALAN: ${dueWords.length} • BUGÜN: ${srsDoneToday}/${SRS_DAILY_CAP}`
+                  : `NOG IN DEZE SESSIE: ${dueWords.length} • VANDAAG: ${srsDoneToday}/${SRS_DAILY_CAP}`}
               </span>
               <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }}>
                 <WordIllustration
@@ -399,18 +418,40 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </span>
       </div>
       <div className="quest-list">
-        {quests.map((quest) => {
+        {quests.map((quest, qIdx) => {
           const current = Math.min(quest.target, getQuestCount(quest.type));
           const isDone = current >= quest.target;
           const isClaimed = progress.dailyCounts.claimedQuestIds.includes(quest.id);
           const pct = Math.round((current / quest.target) * 100);
+          const isFirstSpeak = qIdx === 0 && quest.type === 'speak';
 
           return (
             <div
               key={quest.id}
               className={`quest-card ${isDone ? 'completed' : ''}`}
+              style={
+                isFirstSpeak && !isDone
+                  ? { background: 'var(--coral-soft)', borderColor: '#B03520' }
+                  : undefined
+              }
             >
               <div style={{ flex: 1 }}>
+                {isFirstSpeak && !isDone && (
+                  <span
+                    className="mono-label"
+                    style={{
+                      display: 'inline-block',
+                      background: '#B03520',
+                      color: '#FFFFFF',
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      fontWeight: 700,
+                      marginBottom: 5,
+                    }}
+                  >
+                    🎙️ {isTr ? '1. ADIM • GÜNE KONUŞARAK BAŞLA' : 'STAP 1 • START MET SPREKEN'}
+                  </span>
+                )}
                 <div
                   style={{
                     display: 'flex',
@@ -485,7 +526,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {(['ALL', 'A1', 'A2', 'B1'] as const).map((lvl) => (
+          {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
             <button
               key={lvl}
               className={`quick-chip ${levelFilter === lvl ? 'primary' : ''}`}
@@ -498,7 +539,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 ? ui.home.filterA1
                 : lvl === 'A2'
                 ? ui.home.filterA2
-                : ui.home.filterB1}
+                : lvl === 'B1'
+                ? ui.home.filterB1
+                : ui.home.filterB2}
             </button>
           ))}
         </div>

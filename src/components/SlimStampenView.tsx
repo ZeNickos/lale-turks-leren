@@ -54,7 +54,7 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
   const targetLang = getTargetLangCode(direction);
   const helperKeys = isTr ? DUTCH_CHARS : TURKISH_CHARS;
 
-  const [answerStyle, setAnswerStyle] = useState<'choice' | 'type'>('choice');
+  const [answerStyle, setAnswerStyle] = useState<'auto' | 'choice' | 'type'>('auto');
   const [states, setStates] = useState<Record<string, SlimItemState>>({});
   const [turn, setTurn] = useState(0);
   const [currentPick, setCurrentPick] = useState<NextSlimPick | null>(null);
@@ -134,13 +134,27 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     });
   }, [resolvedWord, chunk.words, previousChunkWords, direction, turn]);
 
-  // Compute chunk mastery stats
+  // Compute chunk mastery stats (clearly labeled as in-session reinforcement to prevent contradiction with learnedWordIds!)
+  const previouslyLearnedCount = chunk.words.filter((w) => learnedWordIds.includes(w.id)).length;
+  const isRefreshRound = chunk.words.length > 0 && previouslyLearnedCount === chunk.words.length;
   const masteredInChunk = chunk.words.filter((w) => states[w.id]?.mastered).length;
   const learningInChunk = chunk.words.filter(
     (w) => (states[w.id]?.encounters.length || 0) > 0 && !states[w.id]?.mastered
   ).length;
   const chunkComplete = chunk.words.length > 0 && masteredInChunk === chunk.words.length;
   const masteryPct = Math.round((masteredInChunk / Math.max(1, chunk.words.length)) * 100);
+
+  // Desirable Difficulties (Robert Bjork):
+  // First exposure/check = Choice (Seçmeli); Reinforcement (Pekiştirme / correctStreak >= 1 / old-chunk) = Type (Yazmalı)!
+  const activeItemState = currentPick ? states[currentPick.word.id] : undefined;
+  const effectiveAnswerStyle: 'choice' | 'type' =
+    answerStyle === 'auto'
+      ? (activeItemState?.correctStreak || 0) >= 1 ||
+        currentPick?.reason === 'reinforce' ||
+        currentPick?.reason === 'old-chunk'
+        ? 'type'
+        : 'choice'
+      : answerStyle;
 
   const advanceToNext = (updatedStates: Record<string, SlimItemState>) => {
     const nextTurn = turn + 1;
@@ -238,12 +252,27 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Brain size={19} color="#49308A" />
             <strong style={{ fontSize: 14.5 }}>
-              SlimStampen • {isTr ? `Bölüm ${chunk.index + 1}` : `Deel ${chunk.index + 1}`} (
+              {isTr ? 'Akıllı Tekrar' : 'SlimStampen'} •{' '}
+              {isTr ? `Bölüm ${chunk.index + 1}` : `Deel ${chunk.index + 1}`} (
               {chunk.startNum}–{chunk.endNum})
             </strong>
+            {isRefreshRound && (
+              <span
+                className="mono-label"
+                style={{
+                  background: 'var(--mint-soft)',
+                  color: '#1F5E34',
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  fontWeight: 700,
+                }}
+              >
+                🔁 {isTr ? 'Pekiştirme turu' : 'Verankeringsronde'}
+              </span>
+            )}
           </div>
 
           <div
@@ -256,15 +285,22 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
             }}
           >
             <button
+              className={`quick-chip ${answerStyle === 'auto' ? 'primary' : ''}`}
+              style={{ border: 'none', padding: '5px 10px', fontSize: 11.5 }}
+              onClick={() => setAnswerStyle('auto')}
+            >
+              <Zap size={12} /> {isTr ? 'Akıllı' : 'Auto'}
+            </button>
+            <button
               className={`quick-chip ${answerStyle === 'choice' ? 'primary' : ''}`}
-              style={{ border: 'none', padding: '5px 11px', fontSize: 11.5 }}
+              style={{ border: 'none', padding: '5px 10px', fontSize: 11.5 }}
               onClick={() => setAnswerStyle('choice')}
             >
               <ListChecks size={13} /> {isTr ? 'Seçmeli' : 'Keuze'}
             </button>
             <button
               className={`quick-chip ${answerStyle === 'type' ? 'primary' : ''}`}
-              style={{ border: 'none', padding: '5px 11px', fontSize: 11.5 }}
+              style={{ border: 'none', padding: '5px 10px', fontSize: 11.5 }}
               onClick={() => setAnswerStyle('type')}
             >
               <Keyboard size={13} /> {isTr ? 'Yazmalı' : 'Typen'}
@@ -311,10 +347,11 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
           }}
         >
           <span>
-            🟢 {masteredInChunk} {isTr ? 'öğrenildi' : 'gekend'} • 🟡 {learningInChunk}{' '}
-            {isTr ? 'çalışılıyor' : 'bezig'} • ⚪{' '}
+            🟢 {masteredInChunk}{' '}
+            {isTr ? 'bu oturumda pekiştirildi' : 'in deze sessie verankerd'} • 🟡{' '}
+            {learningInChunk} {isTr ? 'aktif tekrar' : 'actief'} • ⚪{' '}
             {chunk.words.length - masteredInChunk - learningInChunk}{' '}
-            {isTr ? 'yeni' : 'nieuw'}
+            {isTr ? 'sırada' : 'in wachtrij'}
           </span>
           <strong style={{ color: 'var(--ink)' }}>{masteryPct}%</strong>
         </div>
@@ -394,14 +431,17 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
           </span>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0' }}>
-          <WordIllustration
-            name={resolvedWord.illustration}
-            emoji={resolvedWord.emoji}
-            bg={category.softBg}
-            size={112}
-          />
-        </div>
+        {/* Hide illustration/emoji during active recall ('test') so memory retrieves the word, not the picture! */}
+        {phase !== 'test' && (
+          <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0' }}>
+            <WordIllustration
+              name={resolvedWord.illustration}
+              emoji={resolvedWord.emoji}
+              bg={category.softBg}
+              size={104}
+            />
+          </div>
+        )}
 
         {/* PHASE 1: NEW WORD STUDY INTRODUCTION */}
         {phase === 'study' && (
@@ -454,7 +494,7 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
               {resolvedWord.native}
             </h2>
 
-            {answerStyle === 'choice' ? (
+            {effectiveAnswerStyle === 'choice' ? (
               <div className="quiz-options-grid">
                 {options.map((opt) => {
                   const targetAns = resolvedWord.target.split('/')[0].trim();
@@ -533,51 +573,100 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
             )}
 
             {phase === 'feedback' && lastResult && (
-              <div
-                style={{
-                  marginTop: 18,
-                  padding: '14px 16px',
-                  borderRadius: 20,
-                  background: lastResult.correct ? 'var(--mint-soft)' : 'var(--coral-soft)',
-                  border: `1.5px solid ${lastResult.correct ? '#2E8B57' : '#D9534F'}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  textAlign: 'left',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {lastResult.correct ? (
-                    <CheckCircle2 size={24} color="#1F5E34" />
-                  ) : (
-                    <XCircle size={24} color="#B03520" />
-                  )}
-                  <div>
-                    <strong>
-                      {lastResult.fast
-                        ? isTr
-                          ? '⚡ Çok hızlı ve doğru! Hafızan güçleniyor!'
-                          : '⚡ Razendsnel & goed! Sterk in je geheugen!'
-                        : lastResult.correct
-                        ? ui.quiz.correctMsg
-                        : isTr
-                        ? `Doğrusu: "${resolvedWord.target}" — bunu yakında tekrar soracağım!`
-                        : `Juiste antwoord: "${resolvedWord.target}" — ik herhaal deze snel weer!`}
-                    </strong>
-                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
-                      {resolvedWord.target} ({resolvedWord.phonetic}) • {(lastResult.rtMs / 1000).toFixed(1)}s
+              <div style={{ marginTop: 18 }}>
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: 20,
+                    background: lastResult.correct ? 'var(--mint-soft)' : 'var(--coral-soft)',
+                    border: `1.5px solid ${lastResult.correct ? '#2E8B57' : '#D9534F'}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    textAlign: 'left',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    {lastResult.correct ? (
+                      <CheckCircle2 size={24} color="#1F5E34" />
+                    ) : (
+                      <XCircle size={24} color="#B03520" />
+                    )}
+                    <div>
+                      <strong>
+                        {lastResult.fast
+                          ? isTr
+                            ? '⚡ Çok hızlı ve doğru! Hafızan güçleniyor!'
+                            : '⚡ Razendsnel & goed! Sterk in je geheugen!'
+                          : lastResult.correct
+                          ? ui.quiz.correctMsg
+                          : isTr
+                          ? `Doğrusu: "${resolvedWord.target}" — bunu yakında tekrar soracağım!`
+                          : `Juiste antwoord: "${resolvedWord.target}" — ik herhaal deze snel weer!`}
+                      </strong>
+                      <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                        {resolvedWord.target} ({resolvedWord.phonetic}) •{' '}
+                        {(lastResult.rtMs / 1000).toFixed(1)}s
+                      </div>
                     </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn-soft"
+                      style={{ padding: '7px 11px' }}
+                      onClick={() => {
+                        speakText(resolvedWord.target.split('/')[0].trim(), targetLang);
+                        onListenAudio();
+                      }}
+                      aria-label={ui.learn.listenPronunciation}
+                    >
+                      <Volume2 size={15} />
+                    </button>
+                    <button
+                      className="btn-dark"
+                      onClick={() => advanceToNext(states)}
+                    >
+                      {ui.learn.next} <ArrowRight size={15} />
+                    </button>
                   </div>
                 </div>
 
-                <button
-                  className="btn-dark"
-                  onClick={() => advanceToNext(states)}
-                >
-                  {ui.learn.next} <ArrowRight size={15} />
-                </button>
+                {/* Contextual Example Sentence with Audio directly on the card */}
+                {resolvedWord.exampleTarget && (
+                  <div
+                    className="tip-box"
+                    style={{
+                      marginTop: 10,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div>
+                      <strong style={{ fontSize: 13.5 }}>{resolvedWord.exampleTarget}</strong>
+                      <div style={{ color: 'var(--ink-muted)', fontSize: 12.5, marginTop: 2 }}>
+                        {resolvedWord.exampleNative}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-soft"
+                      style={{ padding: '6px 10px', flexShrink: 0 }}
+                      onClick={() => {
+                        speakText(resolvedWord.exampleTarget, targetLang);
+                        onListenAudio();
+                      }}
+                    >
+                      <Volume2 size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

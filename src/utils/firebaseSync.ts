@@ -102,6 +102,10 @@ export function mergeProgress(
           local.dailyCounts.audioListened || 0,
           cloud.dailyCounts?.audioListened || 0
         ),
+        srsReviewsDone: Math.max(
+          local.dailyCounts.srsReviewsDone || 0,
+          cloud.dailyCounts?.srsReviewsDone || 0
+        ),
         claimedQuestIds: Array.from(
           new Set([
             ...(local.dailyCounts.claimedQuestIds || []),
@@ -121,6 +125,14 @@ export function mergeProgress(
     }
   }
 
+  const mergedGrammarSrs = { ...(cloud.grammarSrs || {}), ...(local.grammarSrs || {}) };
+  for (const [k, cVal] of Object.entries(cloud.grammarSrs || {})) {
+    const lVal = local.grammarSrs?.[k];
+    if (!lVal || cVal.reviewCount > lVal.reviewCount || cVal.nextReviewDate > lVal.nextReviewDate) {
+      mergedGrammarSrs[k] = cVal;
+    }
+  }
+
   return {
     ...local,
     userName: local.userName || cloud.userName || '',
@@ -135,6 +147,7 @@ export function mergeProgress(
     spokenWordIds: mergedSpoken,
     reviewWordIds: mergedReview,
     completedGrammarIds: mergedGrammar,
+    grammarSrs: mergedGrammarSrs,
     srsData: mergedSrs,
     dailyCounts: mergedDaily,
   };

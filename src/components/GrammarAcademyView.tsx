@@ -70,8 +70,14 @@ const ORDERED_NL_MODULES = buildOrderedModules(
 );
 import { LearningDirection, UserProgress } from '../types';
 import { evaluateTurkishResponse, speakText, stopSpeaking } from '../utils/speech';
+import { getDaysUntilDate, getTodayKey } from '../utils/storage';
 import { getTargetLangCode } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
+
+function getModuleXp(mod: GrammarModule): number {
+  if (!mod.isSynthesis) return 30;
+  return mod.stage === 'B1-B2' ? 100 : 60;
+}
 
 interface GrammarAcademyViewProps {
   direction: LearningDirection;
@@ -263,6 +269,17 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
 
   const completedCount = modules.filter((m) => completedIds.includes(m.id)).length;
   const progressPct = Math.round((completedCount / modules.length) * 100);
+  const todayKey = getTodayKey();
+  const grammarSrs = progress.grammarSrs || {};
+
+  const isSynthesisDue = (mod: GrammarModule): boolean => {
+    if (!mod.isSynthesis || !completedIds.includes(mod.id)) return false;
+    const entry = grammarSrs[mod.id];
+    if (!entry) return false;
+    return entry.nextReviewDate <= todayKey;
+  };
+
+  const dueSynthesisModules = modules.filter(isSynthesisDue);
 
   // ============================================
   // MODULE OVERVIEW / ROADMAP
@@ -321,6 +338,37 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
               />
             </div>
           </div>
+          {/* Due 7/30-day Synthesis Spaced Repetition Banner */}
+          {dueSynthesisModules.length > 0 && (
+            <div
+              style={{
+                marginTop: 14,
+                padding: '12px 14px',
+                borderRadius: 18,
+                background: 'var(--yellow-soft)',
+                border: '1.5px solid #7A5400',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ fontSize: 13.5, color: '#7A5400', fontWeight: 700 }}>
+                ⏰{' '}
+                {isTr
+                  ? `${dueSynthesisModules.length} Sentez Sınavı unutma eğrisine karşı tekrar bekliyor!`
+                  : `${dueSynthesisModules.length} Meesterproef staat klaar voor je 7/30-dagen herhaling tegen de vergeetcurve!`}
+              </div>
+              <button
+                className="btn-dark"
+                style={{ padding: '7px 13px', fontSize: 12.5 }}
+                onClick={() => openModule(dueSynthesisModules[0])}
+              >
+                {isTr ? 'Hemen tekrar et' : 'Nu herhalen'} <ArrowRight size={14} />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Stage Filter Pills */}
@@ -359,18 +407,30 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
         <div className="video-grid">
           {visible.map((mod) => {
             const isDone = completedIds.includes(mod.id);
+            const isDue = isSynthesisDue(mod);
+            const srsEntry = grammarSrs[mod.id];
+            const daysLeft = srsEntry ? getDaysUntilDate(srsEntry.nextReviewDate) : null;
+            const modXp = getModuleXp(mod);
             return (
               <button
                 key={mod.id}
                 onClick={() => openModule(mod)}
                 style={{
-                  background: isDone
+                  background: isDue
+                    ? 'var(--coral-soft)'
+                    : isDone
                     ? 'var(--mint-soft)'
                     : mod.isSynthesis
                     ? 'var(--yellow-soft)'
                     : 'var(--bg-card)',
                   border: `1.5px solid ${
-                    isDone ? '#2E8B57' : mod.isSynthesis ? '#7A5400' : 'var(--border-ink)'
+                    isDue
+                      ? '#D9534F'
+                      : isDone
+                      ? '#2E8B57'
+                      : mod.isSynthesis
+                      ? '#7A5400'
+                      : 'var(--border-ink)'
                   }`,
                   borderRadius: 24,
                   padding: '18px 18px',
@@ -434,29 +494,53 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     marginTop: 4,
+                    gap: 8,
+                    flexWrap: 'wrap',
                   }}
                 >
                   <span className="mono-label">
-                    {getAllDrillsFor(mod).length} {isTr ? 'ALIŞTIRMA' : 'OEFENINGEN'} • +30 XP
+                    {getAllDrillsFor(mod).length} {isTr ? 'ALIŞTIRMA' : 'OEFENINGEN'} • +{modXp} XP
                   </span>
-                  <span
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    <BookMarked size={14} />{' '}
-                    {isDone
-                      ? isTr
-                        ? 'Tekrar bak'
-                        : 'Herbekijk'
-                      : isTr
-                      ? 'Derse başla'
-                      : 'Start les'}
-                  </span>
+                  {isDue ? (
+                    <span
+                      className="mono-label"
+                      style={{
+                        background: '#D9534F',
+                        color: '#FFFFFF',
+                        padding: '3px 8px',
+                        borderRadius: 999,
+                        fontWeight: 700,
+                      }}
+                    >
+                      ⏰{' '}
+                      {isTr
+                        ? `${srsEntry?.reviewCount === 1 ? '7' : '30'} günlük tekrar!`
+                        : `${srsEntry?.reviewCount === 1 ? '7' : '30'}-dagen herhaling!`}
+                    </span>
+                  ) : mod.isSynthesis && isDone && daysLeft !== null && daysLeft > 0 ? (
+                    <span className="mono-label" style={{ color: '#1F5E34', fontWeight: 700 }}>
+                      🗓️ {isTr ? `${daysLeft} gün sonra tekrar` : `Herhaling over ${daysLeft}d`}
+                    </span>
+                  ) : (
+                    <span
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <BookMarked size={14} />{' '}
+                      {isDone
+                        ? isTr
+                          ? 'Tekrar bak'
+                          : 'Herbekijk'
+                        : isTr
+                        ? 'Derse başla'
+                        : 'Start les'}
+                    </span>
+                  )}
                 </div>
               </button>
             );
@@ -855,18 +939,32 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                 <button className="btn-soft" onClick={resetDrills}>
                   <RotateCcw size={15} /> {isTr ? 'Tekrar çalış' : 'Opnieuw oefenen'}
                 </button>
-                {passedModule && !isCompleted && (
+                {passedModule && (!isCompleted || isSynthesisDue(activeModule)) && (
                   <button
                     className="btn-coral"
-                    onClick={() => onCompleteModule(activeModule.id, 30)}
+                    onClick={() =>
+                      onCompleteModule(activeModule.id, getModuleXp(activeModule))
+                    }
                   >
                     <Sparkles size={15} />{' '}
-                    {isTr ? 'Dersi Tamamla (+30 XP)' : 'Module Voltooien (+30 XP)'}
+                    {activeModule.isSynthesis
+                      ? isTr
+                        ? `Sentez Sınavını Tamamla (+${getModuleXp(activeModule)} XP)`
+                        : `Meesterproef Voltooien (+${getModuleXp(activeModule)} XP)`
+                      : isTr
+                      ? `Dersi Tamamla (+${getModuleXp(activeModule)} XP)`
+                      : `Module Voltooien (+${getModuleXp(activeModule)} XP)`}
                   </button>
                 )}
                 {nextModule && (
                   <button className="btn-dark" onClick={() => openModule(nextModule)}>
-                    {isTr ? `Sonraki: Ders ${nextModule.number}` : `Volgende: Les ${nextModule.number}`}{' '}
+                    {nextModule.isSynthesis
+                      ? isTr
+                        ? `Sonraki: 🏆 Sentez (${nextModule.stage})`
+                        : `Volgende: 🏆 Meesterproef (${nextModule.stage})`
+                      : isTr
+                      ? `Sonraki: Ders ${nextModule.number}`
+                      : `Volgende: Les ${nextModule.number}`}{' '}
                     <ArrowRight size={15} />
                   </button>
                 )}
