@@ -12,6 +12,7 @@ function turkishTtsProxy(): Plugin {
           const url = new URL(req.url || '', 'http://localhost');
           const text = (url.searchParams.get('text') || '').trim();
           const slow = url.searchParams.get('slow') === '1';
+          const lang = url.searchParams.get('lang') === 'nl' ? 'nl' : 'tr';
 
           if (!text) {
             res.statusCode = 400;
@@ -19,13 +20,13 @@ function turkishTtsProxy(): Plugin {
             return;
           }
 
-          const cacheKey = `${slow ? 'slow:' : 'norm:'}${text}`;
+          const cacheKey = `${lang}:${slow ? 'slow:' : 'norm:'}${text}`;
           let audioBuffer = audioCache.get(cacheKey);
 
           if (!audioBuffer) {
-            // Google Translate native Turkish TTS (tl=tr)
+            // Google Translate native TTS (tl=tr or tl=nl)
             const speedParam = slow ? '&ttsspeed=0.24' : '&ttsspeed=1';
-            const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=tr&client=tw-ob${speedParam}&q=${encodeURIComponent(
+            const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang}&client=tw-ob${speedParam}&q=${encodeURIComponent(
               text.slice(0, 190)
             )}`;
 

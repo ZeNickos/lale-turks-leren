@@ -8,14 +8,21 @@ import {
   Shuffle,
   Volume2,
 } from 'lucide-react';
-import { CATEGORIES, VOCAB_ITEMS } from '../data/curriculum';
-import { CategoryId, UserProgress, VocabItem } from '../types';
+import { CATEGORIES, getVocabForDirection } from '../data/curriculum';
+import { CategoryId, LearningDirection, UserProgress, VocabItem } from '../types';
 import { WordIllustration } from './WordIllustration';
 import { LaleMascot } from './LaleMascot';
 import { QuizMode } from './QuizMode';
-import { speakTurkish } from '../utils/speech';
+import { speakText } from '../utils/speech';
+import {
+  getCategoryDisplay,
+  getTargetLangCode,
+  getUiText,
+  resolveVocabItem,
+} from '../utils/i18n';
 
 interface WordListViewProps {
+  direction: LearningDirection;
   progress: UserProgress;
   onStartLearning: () => void;
   onListenAudio: () => void;
@@ -32,23 +39,27 @@ function shuffleArray<T>(arr: T[]): T[] {
 }
 
 export const WordListView: React.FC<WordListViewProps> = ({
+  direction,
   progress,
   onStartLearning,
   onListenAudio,
   onMarkLearned,
 }) => {
+  const ui = getUiText(direction);
+  const targetLang = getTargetLangCode(direction);
+  const vocabList = getVocabForDirection(direction);
+
   const [filterMode, setFilterMode] = useState<'learned' | 'all'>('learned');
   const [catFilter, setCatFilter] = useState<CategoryId | 'all'>('all');
   const [query, setQuery] = useState('');
 
-  // Shuffle Study Session state
   const [shuffleDeck, setShuffleDeck] = useState<VocabItem[] | null>(null);
   const [shuffleMode, setShuffleMode] = useState<'flashcards' | 'quiz'>('flashcards');
   const [shuffleIdx, setShuffleIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [reverseCard, setReverseCard] = useState(false);
 
-  const filteredWords = VOCAB_ITEMS.filter((item) => {
+  const filteredWords = vocabList.filter((item) => {
     if (filterMode === 'learned' && !progress.learnedWordIds.includes(item.id)) {
       return false;
     }
@@ -70,18 +81,19 @@ export const WordListView: React.FC<WordListViewProps> = ({
     const source =
       filteredWords.length > 0
         ? filteredWords
-        : VOCAB_ITEMS.filter((w) => progress.learnedWordIds.includes(w.id));
+        : vocabList.filter((w) => progress.learnedWordIds.includes(w.id));
     if (source.length === 0) return;
     setShuffleDeck(shuffleArray(source));
     setShuffleIdx(0);
     setFlipped(false);
   };
 
-  // SHUFFLE STUDY OVERLAY VIEW
   if (shuffleDeck && shuffleDeck.length > 0) {
-    const current = shuffleDeck[shuffleIdx % shuffleDeck.length];
+    const rawCurrent = shuffleDeck[shuffleIdx % shuffleDeck.length];
+    const current = resolveVocabItem(rawCurrent, direction);
     const currentCat =
       CATEGORIES.find((c) => c.id === current.categoryId) || CATEGORIES[0];
+    const currentCatDisp = getCategoryDisplay(currentCat, direction);
 
     return (
       <div style={{ maxWidth: 700, margin: '0 auto' }}>
@@ -96,7 +108,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
           }}
         >
           <button className="btn-soft" onClick={() => setShuffleDeck(null)}>
-            <ArrowLeft size={15} /> Terug naar woordenlijst
+            <ArrowLeft size={15} /> {ui.words.backToList}
           </button>
 
           <div
@@ -113,14 +125,14 @@ export const WordListView: React.FC<WordListViewProps> = ({
               style={{ border: 'none', padding: '6px 13px', fontSize: 12 }}
               onClick={() => setShuffleMode('flashcards')}
             >
-              Flashcards
+              {ui.learn.modes.flashcards}
             </button>
             <button
               className={`quick-chip ${shuffleMode === 'quiz' ? 'primary' : ''}`}
               style={{ border: 'none', padding: '6px 13px', fontSize: 12 }}
               onClick={() => setShuffleMode('quiz')}
             >
-              Quiz & Typen
+              {ui.home.quickQuiz}
             </button>
           </div>
 
@@ -133,7 +145,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
               setFlipped(false);
             }}
           >
-            <Shuffle size={14} /> Opnieuw shufflen
+            <Shuffle size={14} /> {ui.learn.reshuffle}
           </button>
         </div>
 
@@ -149,14 +161,15 @@ export const WordListView: React.FC<WordListViewProps> = ({
             alignItems: 'center',
           }}
         >
-          <strong>🔀 Shuffle Oefensessie ({shuffleDeck.length} woorden)</strong>
+          <strong>{ui.words.shuffleSession(shuffleDeck.length)}</strong>
           <span className="mono-label">
-            WOORD {(shuffleIdx % shuffleDeck.length) + 1}/{shuffleDeck.length}
+            {ui.words.wordOf((shuffleIdx % shuffleDeck.length) + 1, shuffleDeck.length)}
           </span>
         </div>
 
         {shuffleMode === 'quiz' ? (
           <QuizMode
+            direction={direction}
             category={currentCat}
             words={shuffleDeck}
             onCorrectAnswer={(id) => onMarkLearned?.(id)}
@@ -174,7 +187,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
                 }}
               >
                 <RotateCcw size={13} />
-                {reverseCard ? 'NL → Turks' : 'Turks → NL'}
+                {reverseCard ? ui.learn.dirReverse : ui.learn.dirForward}
               </button>
             </div>
 
@@ -182,7 +195,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
               <div className={`flashcard-inner ${flipped ? 'flipped' : ''}`}>
                 <div className="flashcard-face">
                   <span className="mono-label" style={{ marginBottom: 8 }}>
-                    {currentCat.name} • TIK OM OM TE DRAAIEN
+                    {currentCatDisp.title} • {ui.learn.tapToFlip}
                   </span>
                   <WordIllustration
                     name={current.illustration}
@@ -191,7 +204,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
                     size={130}
                   />
                   <div className="turkish-word-big" style={{ fontSize: 32 }}>
-                    {reverseCard ? current.dutch : current.turkish}
+                    {reverseCard ? current.native : current.target}
                   </div>
                   {!reverseCard && (
                     <button
@@ -199,21 +212,21 @@ export const WordListView: React.FC<WordListViewProps> = ({
                       style={{ marginTop: 14 }}
                       onClick={(e) => {
                         e.stopPropagation();
-                        speakTurkish(current.turkish);
+                        speakText(current.target, targetLang);
                         onListenAudio();
                       }}
                     >
-                      <Volume2 size={15} /> Luister
+                      <Volume2 size={15} /> {ui.learn.listen}
                     </button>
                   )}
                 </div>
 
                 <div className="flashcard-face flashcard-back">
                   <span className="mono-label" style={{ marginBottom: 6 }}>
-                    {reverseCard ? 'TURKS' : 'NEDERLANDS'}
+                    {reverseCard ? ui.learn.targetLangUpper : ui.learn.nativeLangUpper}
                   </span>
                   <div className="turkish-word-big" style={{ fontSize: 32 }}>
-                    {reverseCard ? current.turkish : current.dutch}
+                    {reverseCard ? current.target : current.native}
                   </div>
                   <div className="phonetic-pill">🗣️ {current.phonetic}</div>
                   <p
@@ -225,20 +238,20 @@ export const WordListView: React.FC<WordListViewProps> = ({
                       lineHeight: 1.45,
                     }}
                   >
-                    <strong>{current.exampleTr}</strong>
+                    <strong>{current.exampleTarget}</strong>
                     <br />
-                    {current.exampleNl}
+                    {current.exampleNative}
                   </p>
                   <button
                     className="btn-dark"
                     style={{ marginTop: 14 }}
                     onClick={(e) => {
                       e.stopPropagation();
-                      speakTurkish(current.turkish);
+                      speakText(current.target, targetLang);
                       onListenAudio();
                     }}
                   >
-                    <Volume2 size={15} /> Luister uitspraak
+                    <Volume2 size={15} /> {ui.learn.listenPronunciation}
                   </button>
                 </div>
               </div>
@@ -254,7 +267,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
                   );
                 }}
               >
-                <ArrowLeft size={16} /> Vorige
+                <ArrowLeft size={16} /> {ui.learn.prev}
               </button>
               <button
                 className="btn-coral"
@@ -264,7 +277,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
                   setShuffleIdx((i) => (i + 1) % shuffleDeck.length);
                 }}
               >
-                Volgende woord <ArrowRight size={16} />
+                {ui.learn.nextWord} <ArrowRight size={16} />
               </button>
             </div>
           </div>
@@ -286,13 +299,12 @@ export const WordListView: React.FC<WordListViewProps> = ({
         }}
       >
         <div>
-          <span className="mono-label">OVERZICHT • WOORDENSCHAT</span>
+          <span className="mono-label">{ui.words.eyebrow}</span>
           <h1 className="serif-title" style={{ fontSize: 30, marginTop: 2 }}>
-            Mijn Woordenlijst
+            {ui.words.title}
           </h1>
           <p style={{ fontSize: 14, color: 'var(--ink-muted)', marginTop: 4 }}>
-            Je hebt <strong>{progress.learnedWordIds.length}</strong> van de{' '}
-            {VOCAB_ITEMS.length} woorden & zinnen geleerd.
+            {ui.words.subtitle(progress.learnedWordIds.length, vocabList.length)}
           </p>
         </div>
 
@@ -303,11 +315,10 @@ export const WordListView: React.FC<WordListViewProps> = ({
           onClick={startShuffleStudy}
         >
           <Shuffle size={15} />
-          Oefen lijst in Shuffle ({filteredWords.length})
+          {ui.words.shuffleBtn(filteredWords.length)}
         </button>
       </div>
 
-      {/* Controls row: Toggle + Search */}
       <div
         style={{
           display: 'grid',
@@ -332,14 +343,14 @@ export const WordListView: React.FC<WordListViewProps> = ({
             style={{ flexDirection: 'row', justifyContent: 'center', padding: '10px' }}
             onClick={() => setFilterMode('learned')}
           >
-            Geleerd ({progress.learnedWordIds.length})
+            {ui.words.learnedTab(progress.learnedWordIds.length)}
           </button>
           <button
             className={`mode-tab ${filterMode === 'all' ? 'active' : ''}`}
             style={{ flexDirection: 'row', justifyContent: 'center', padding: '10px' }}
             onClick={() => setFilterMode('all')}
           >
-            Alle woorden ({VOCAB_ITEMS.length})
+            {ui.words.allTab(vocabList.length)}
           </button>
         </div>
 
@@ -357,14 +368,13 @@ export const WordListView: React.FC<WordListViewProps> = ({
           <input
             type="text"
             className="search-input"
-            placeholder="Zoek op Turks of Nederlands woord..."
+            placeholder={ui.words.searchPlaceholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
       </div>
 
-      {/* Wrapping category filter pills */}
       <div
         style={{
           display: 'flex',
@@ -378,18 +388,21 @@ export const WordListView: React.FC<WordListViewProps> = ({
           style={{ padding: '6px 12px', fontSize: 12 }}
           onClick={() => setCatFilter('all')}
         >
-          Alles
+          {ui.words.allCats}
         </button>
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat.id}
-            className={`quick-chip ${catFilter === cat.id ? 'primary' : ''}`}
-            style={{ padding: '6px 12px', fontSize: 12, whiteSpace: 'nowrap' }}
-            onClick={() => setCatFilter(cat.id)}
-          >
-            {cat.iconEmoji} {cat.name}
-          </button>
-        ))}
+        {CATEGORIES.map((cat) => {
+          const disp = getCategoryDisplay(cat, direction);
+          return (
+            <button
+              key={cat.id}
+              className={`quick-chip ${catFilter === cat.id ? 'primary' : ''}`}
+              style={{ padding: '6px 12px', fontSize: 12, whiteSpace: 'nowrap' }}
+              onClick={() => setCatFilter(cat.id)}
+            >
+              {cat.iconEmoji} {disp.title}
+            </button>
+          );
+        })}
       </div>
 
       {filteredWords.length === 0 ? (
@@ -399,13 +412,13 @@ export const WordListView: React.FC<WordListViewProps> = ({
           </div>
           <h2 className="serif-title" style={{ fontSize: 22 }}>
             {filterMode === 'learned' && progress.learnedWordIds.length === 0
-              ? 'Je lijst is nog leeg!'
-              : 'Geen woorden gevonden'}
+              ? ui.words.emptyTitle
+              : ui.words.noMatchTitle}
           </h2>
           <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginTop: 6 }}>
             {filterMode === 'learned' && progress.learnedWordIds.length === 0
-              ? 'Zodra je in een les op "Geleerd!" klikt, verschijnt elk woord hier overzichtelijk met vertaling.'
-              : 'Probeer een ander zoekwoord of bekijk alle woorden.'}
+              ? ui.words.emptyBody
+              : ui.words.noMatchBody}
           </p>
           {filterMode === 'learned' && progress.learnedWordIds.length === 0 && (
             <button
@@ -413,14 +426,16 @@ export const WordListView: React.FC<WordListViewProps> = ({
               style={{ marginTop: 16 }}
               onClick={onStartLearning}
             >
-              Leer je eerste woord
+              {ui.words.learnFirst}
             </button>
           )}
         </div>
       ) : (
         <div className="word-grid">
-          {filteredWords.slice(0, 150).map((word) => {
+          {filteredWords.slice(0, 150).map((raw) => {
+            const word = resolveVocabItem(raw, direction);
             const cat = CATEGORIES.find((c) => c.id === word.categoryId);
+            const catDisp = cat ? getCategoryDisplay(cat, direction) : null;
             const isLearned = progress.learnedWordIds.includes(word.id);
 
             return (
@@ -433,10 +448,10 @@ export const WordListView: React.FC<WordListViewProps> = ({
                 />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <strong style={{ fontSize: 15.5 }}>{word.turkish}</strong>
+                    <strong style={{ fontSize: 15.5 }}>{word.target}</strong>
                     {isLearned && <CheckCircle2 size={15} color="#2E8B57" />}
                   </div>
-                  <div style={{ fontSize: 13.5, color: 'var(--ink)' }}>{word.dutch}</div>
+                  <div style={{ fontSize: 13.5, color: 'var(--ink)' }}>{word.native}</div>
                   <div
                     style={{
                       display: 'flex',
@@ -447,7 +462,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
                     }}
                   >
                     <span className="mono-label">{word.phonetic}</span>
-                    {cat && (
+                    {cat && catDisp && (
                       <span
                         style={{
                           fontSize: 10.5,
@@ -458,17 +473,17 @@ export const WordListView: React.FC<WordListViewProps> = ({
                           color: cat.accentText,
                         }}
                       >
-                        {cat.name}
+                        {catDisp.title}
                       </span>
                     )}
                   </div>
                 </div>
                 <button
                   onClick={() => {
-                    speakTurkish(word.turkish);
+                    speakText(word.target, targetLang);
                     onListenAudio();
                   }}
-                  aria-label={`Luister naar ${word.turkish}`}
+                  aria-label={ui.learn.listen}
                   style={{
                     width: 38,
                     height: 38,
@@ -490,7 +505,7 @@ export const WordListView: React.FC<WordListViewProps> = ({
       )}
       {filteredWords.length > 150 && (
         <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--ink-muted)', marginTop: 14 }}>
-          Toont de eerste 150 van {filteredWords.length} woorden — gebruik de zoekbalk of categoriefilters om gericht te zoeken, of oefen alles in Shuffle!
+          {ui.words.showingLimit(filteredWords.length)}
         </p>
       )}
     </div>

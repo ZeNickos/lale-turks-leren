@@ -17,8 +17,12 @@ import {
   Volume2,
   Youtube,
 } from 'lucide-react';
-import { CATEGORIES, VOCAB_ITEMS, YOUTUBE_LESSONS } from '../data/curriculum';
-import { CategoryId, LearnMode, UserProgress } from '../types';
+import {
+  CATEGORIES,
+  getVocabForDirection,
+  getYouTubeLessonsForDirection,
+} from '../data/curriculum';
+import { CategoryId, LearningDirection, LearnMode, UserProgress } from '../types';
 import { WordIllustration } from './WordIllustration';
 import { LaleMascot, MascotMood } from './LaleMascot';
 import { QuizMode } from './QuizMode';
@@ -26,10 +30,19 @@ import {
   evaluatePronunciation,
   isSpeechRecognitionSupported,
   PronunciationResult,
-  speakTurkish,
+  speakText,
+  stopSpeaking,
 } from '../utils/speech';
+import {
+  getCategoryDisplay,
+  getRecognitionLang,
+  getTargetLangCode,
+  getUiText,
+  resolveVocabItem,
+} from '../utils/i18n';
 
 interface LearnViewProps {
+  direction: LearningDirection;
   selectedCategory: CategoryId;
   selectedMode: LearnMode;
   progress: UserProgress;
@@ -42,6 +55,7 @@ interface LearnViewProps {
 }
 
 export const LearnView: React.FC<LearnViewProps> = ({
+  direction,
   selectedCategory,
   selectedMode,
   progress,
@@ -52,9 +66,17 @@ export const LearnView: React.FC<LearnViewProps> = ({
   onSpokenSuccess,
   onListenAudio,
 }) => {
+  const ui = getUiText(direction);
+  const targetLang = getTargetLangCode(direction);
+  const recLang = getRecognitionLang(direction);
+  const uiLang: 'nl' | 'tr' = direction === 'tr-nl' ? 'tr' : 'nl';
+
   const category = CATEGORIES.find((c) => c.id === selectedCategory) || CATEGORIES[0];
-  const rawWords = VOCAB_ITEMS.filter((w) => w.categoryId === selectedCategory);
-  const videos = YOUTUBE_LESSONS.filter((v) => v.categoryId === selectedCategory);
+  const catDisp = getCategoryDisplay(category, direction);
+  const allVocab = getVocabForDirection(direction);
+  const rawWords = allVocab.filter((w) => w.categoryId === selectedCategory);
+  const allVideos = getYouTubeLessonsForDirection(direction);
+  const videos = allVideos.filter((v) => v.categoryId === selectedCategory);
 
   const [isShuffled, setIsShuffled] = useState(false);
   const [shuffledWords, setShuffledWords] = useState(rawWords);
@@ -68,7 +90,6 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const [reverseCard, setReverseCard] = useState(false);
   const [customYtQuery, setCustomYtQuery] = useState('');
 
-  // Speaking state
   const [isListening, setIsListening] = useState(false);
   const [speechResult, setSpeechResult] = useState<PronunciationResult | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
@@ -95,9 +116,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
     setSpeechError(null);
   };
 
-  // Smart Resume: whenever category or mode changes, jump straight to first unlearned word!
   useEffect(() => {
-    const freshWords = VOCAB_ITEMS.filter((w) => w.categoryId === selectedCategory);
+    const freshWords = getVocabForDirection(direction).filter(
+      (w) => w.categoryId === selectedCategory
+    );
     const firstUnlearned = freshWords.findIndex(
       (w) => !progress.learnedWordIds.includes(w.id)
     );
@@ -109,9 +131,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
     setSpeechError(null);
     stopListening();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCategory, selectedMode]);
+  }, [selectedCategory, selectedMode, direction]);
 
-  const currentWord = words[index] || words[0];
+  const rawCurrent = words[index] || words[0];
+  const currentWord = rawCurrent ? resolveVocabItem(rawCurrent, direction) : null;
   const isLearned = currentWord
     ? progress.learnedWordIds.includes(currentWord.id)
     : false;
@@ -131,7 +154,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   };
 
   const handlePlayAudio = (text: string, slow = false) => {
-    speakTurkish(text, slow);
+    speakText(text, targetLang, slow);
     onListenAudio();
   };
 
@@ -154,27 +177,25 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
     if (!isSpeechRecognitionSupported()) {
       setSpeechError(
-        'Je browser ondersteunt spraakherkenning niet (werkt het beste in Chrome of Edge). Gebruik de luister-knop en oefen hardop!'
+        direction === 'tr-nl'
+          ? 'Tarayıcın konuşma tanımayı desteklemiyor (Chrome veya Edge önerilir). Dinle butonunu kullanıp yüksek sesle tekrar et!'
+          : 'Je browser ondersteunt spraakherkenning niet (werkt het beste in Chrome of Edge). Gebruik de luister-knop en oefen hardop!'
       );
       return;
     }
 
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopSpeaking();
 
     const SpeechRecognitionCtor =
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     const recognition = new SpeechRecognitionCtor();
-    recognition.lang = 'tr-TR';
+    recognition.lang = recLang;
     recognition.interimResults = false;
     recognition.maxAlternatives = 3;
 
-    recognition.onstart = () => {
-      setIsListening(true);
-    };
+    recognition.onstart = () => setIsListening(true);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onresult = (event: any) => {
@@ -183,10 +204,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
         alternatives.push(event.results[0][i].transcript);
       }
 
-      const targetPhrase = currentWord.turkish.split('/')[0].trim();
-      let best = evaluatePronunciation(targetPhrase, alternatives[0] || '');
+      const targetPhrase = currentWord.target.split('/')[0].trim();
+      let best = evaluatePronunciation(targetPhrase, alternatives[0] || '', uiLang);
       for (const alt of alternatives.slice(1)) {
-        const candidate = evaluatePronunciation(targetPhrase, alt);
+        const candidate = evaluatePronunciation(targetPhrase, alt, uiLang);
         if (candidate.score > best.score) best = candidate;
       }
 
@@ -201,18 +222,20 @@ export const LearnView: React.FC<LearnViewProps> = ({
       setIsListening(false);
       if (event.error === 'not-allowed') {
         setSpeechError(
-          'Microfoontoegang is geblokkeerd. Geef toestemming in je browser om in te spreken.'
+          direction === 'tr-nl'
+            ? 'Mikrofon izni engellendi. Konuşmak için tarayıcıdan mikrofon izni ver.'
+            : 'Microfoontoegang is geblokkeerd. Geef toestemming in je browser om in te spreken.'
         );
-      } else if (event.error === 'no-speech') {
-        setSpeechError('Ik hoorde niets. Tik op de microfoon en spreek duidelijk in!');
       } else {
-        setSpeechError('Er ging iets mis met de microfoon. Probeer het gerust nog een keer.');
+        setSpeechError(
+          direction === 'tr-nl'
+            ? 'Ses duyulmadı. Mikrofona dokun ve net şekilde konuş!'
+            : 'Ik hoorde niets. Tik op de microfoon en spreek duidelijk in!'
+        );
       }
     };
 
-    recognition.onend = () => {
-      setIsListening(false);
-    };
+    recognition.onend = () => setIsListening(false);
 
     recognitionRef.current = recognition;
     try {
@@ -237,10 +260,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   return (
     <div>
-      {/* Clean Wrapping Category Pills (Zero Scrollbars!) */}
+      {/* Wrapping Category Pills */}
       <div className="category-pill-wrap">
         {CATEGORIES.map((cat) => {
           const active = cat.id === selectedCategory;
+          const disp = getCategoryDisplay(cat, direction);
           return (
             <button
               key={cat.id}
@@ -252,7 +276,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               onClick={() => onSelectCategory(cat.id)}
             >
               <span>{cat.iconEmoji}</span>
-              <span>{cat.name}</span>
+              <span>{disp.title}</span>
             </button>
           );
         })}
@@ -275,10 +299,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
       >
         <div>
           <span className="mono-label" style={{ color: category.accentText, fontWeight: 700 }}>
-            NIVEAU {category.level} • {category.turkishName}
+            {ui.learn.levelPrefix} {category.level} • {catDisp.subtitle}
           </span>
           <h1 className="serif-title" style={{ fontSize: 26, marginTop: 2 }}>
-            {category.name}
+            {catDisp.title}
           </h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -291,16 +315,15 @@ export const LearnView: React.FC<LearnViewProps> = ({
               fontWeight: 700,
             }}
           >
-            {learnedInCatCount}/{rawWords.length} geleerd
+            {ui.learn.learnedCount(learnedInCatCount, rawWords.length)}
           </div>
           <button
             className={isShuffled || allLearnedInCat ? 'btn-dark' : 'btn-soft'}
             style={{ padding: '7px 14px', fontSize: 12.5 }}
             onClick={triggerShuffle}
-            title="Oefen deze categorie in willekeurige volgorde"
           >
             <Shuffle size={14} />
-            {isShuffled ? 'Opnieuw shufflen' : 'Shuffle'}
+            {isShuffled ? ui.learn.reshuffle : ui.learn.shuffle}
           </button>
         </div>
       </div>
@@ -321,14 +344,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
           }}
         >
           <span style={{ fontSize: 13.5, fontWeight: 700, color: '#1F5E34' }}>
-            🎉 Je hebt alle {rawWords.length} woorden in {category.name} geleerd!
+            {ui.learn.allDoneBanner(rawWords.length, catDisp.title)}
           </span>
           <button
             className="btn-coral"
             style={{ padding: '8px 14px', fontSize: 12.5 }}
             onClick={triggerShuffle}
           >
-            <Shuffle size={14} /> Oefen alles in Shuffle
+            <Shuffle size={14} /> {ui.learn.practiceShuffle}
           </button>
         </div>
       )}
@@ -340,41 +363,42 @@ export const LearnView: React.FC<LearnViewProps> = ({
           onClick={() => onSelectMode('les')}
         >
           <BookOpen size={16} />
-          Plaatjes
+          {ui.learn.modes.les}
         </button>
         <button
           className={`mode-tab ${selectedMode === 'quiz' ? 'active' : ''}`}
           onClick={() => onSelectMode('quiz')}
         >
           <Gamepad2 size={16} />
-          Oefenen
+          {ui.learn.modes.quiz}
         </button>
         <button
           className={`mode-tab ${selectedMode === 'flashcards' ? 'active' : ''}`}
           onClick={() => onSelectMode('flashcards')}
         >
           <Layers size={16} />
-          Flashcards
+          {ui.learn.modes.flashcards}
         </button>
         <button
           className={`mode-tab ${selectedMode === 'spreken' ? 'active' : ''}`}
           onClick={() => onSelectMode('spreken')}
         >
           <Mic size={16} />
-          Spreek in
+          {ui.learn.modes.spreken}
         </button>
         <button
           className={`mode-tab ${selectedMode === 'videos' ? 'active' : ''}`}
           onClick={() => onSelectMode('videos')}
         >
           <Youtube size={16} />
-          YouTube
+          {ui.learn.modes.videos}
         </button>
       </div>
 
-      {/* MODE 0: INTERACTIVE QUIZ (Choices, Fill-in-Blank, Typing) */}
+      {/* MODE 0: QUIZ */}
       {selectedMode === 'quiz' && (
         <QuizMode
+          direction={direction}
           category={category}
           words={words}
           onCorrectAnswer={(wordId) => onMarkLearned(wordId)}
@@ -382,7 +406,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
         />
       )}
 
-      {/* MODE 1: VISUAL LESSON (Responsive 2-col split on desktop) */}
+      {/* MODE 1: VISUAL LESSON */}
       {selectedMode === 'les' && currentWord && (
         <div className="lesson-card">
           <div
@@ -394,7 +418,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             }}
           >
             <span className="mono-label">
-              KAART {index + 1} VAN {words.length}
+              {ui.learn.cardCount(index + 1, words.length)}
             </span>
             {isLearned && (
               <span
@@ -410,13 +434,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   gap: 4,
                 }}
               >
-                <Check size={13} /> Geleerd
+                <Check size={13} /> {ui.learn.learnedBadge}
               </span>
             )}
           </div>
 
           <div className="lesson-split">
-            {/* Left column: Visual + Word + Audio */}
             <div className="lesson-visual-col">
               <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0' }}>
                 <WordIllustration
@@ -427,9 +450,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 />
               </div>
 
-              <div className="turkish-word-big">{currentWord.turkish}</div>
+              <div className="turkish-word-big">{currentWord.target}</div>
               <div className="phonetic-pill">🗣️ {currentWord.phonetic}</div>
-              <div className="dutch-meaning">{currentWord.dutch}</div>
+              <div className="dutch-meaning">{currentWord.native}</div>
 
               <div
                 style={{
@@ -441,20 +464,19 @@ export const LearnView: React.FC<LearnViewProps> = ({
               >
                 <button
                   className="btn-dark"
-                  onClick={() => handlePlayAudio(currentWord.turkish, false)}
+                  onClick={() => handlePlayAudio(currentWord.target, false)}
                 >
-                  <Volume2 size={16} /> Luister
+                  <Volume2 size={16} /> {ui.learn.listen}
                 </button>
                 <button
                   className="btn-soft"
-                  onClick={() => handlePlayAudio(currentWord.turkish, true)}
+                  onClick={() => handlePlayAudio(currentWord.target, true)}
                 >
-                  <Snail size={16} /> Langzaam
+                  <Snail size={16} /> {ui.learn.slow}
                 </button>
               </div>
             </div>
 
-            {/* Right column: Grammar, Example, Tip & Controls */}
             <div>
               {currentWord.grammarRule && (
                 <div
@@ -469,7 +491,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   }}
                 >
                   <div className="mono-label" style={{ color: '#49308A', marginBottom: 4 }}>
-                    BOUWREGEL
+                    {ui.learn.grammarRule}
                   </div>
                   <strong>{currentWord.grammarRule}</strong>
                 </div>
@@ -488,17 +510,17 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 }}
               >
                 <div>
-                  <div className="mono-label">VOORBEELDZIN</div>
+                  <div className="mono-label">{ui.learn.exampleSentence}</div>
                   <div style={{ fontWeight: 700, fontSize: 15, marginTop: 4 }}>
-                    {currentWord.exampleTr}
+                    {currentWord.exampleTarget}
                   </div>
                   <div style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginTop: 2 }}>
-                    {currentWord.exampleNl}
+                    {currentWord.exampleNative}
                   </div>
                 </div>
                 <button
-                  onClick={() => handlePlayAudio(currentWord.exampleTr, false)}
-                  aria-label="Luister voorbeeldzin"
+                  onClick={() => handlePlayAudio(currentWord.exampleTarget, false)}
+                  aria-label={ui.learn.listen}
                   style={{
                     width: 38,
                     height: 38,
@@ -517,7 +539,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
               <div className="tip-box">
                 <strong style={{ display: 'block', marginBottom: 4 }}>
-                  💡 Visueel ezelsbruggetje van Dodo:
+                  {ui.learn.visualTipTitle}
                 </strong>
                 {currentWord.visualTip}
               </div>
@@ -532,7 +554,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 }}
               >
                 <button className="btn-soft" onClick={handlePrev}>
-                  <ArrowLeft size={16} /> Vorige
+                  <ArrowLeft size={16} /> {ui.learn.prev}
                 </button>
 
                 <button
@@ -544,7 +566,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   }}
                 >
                   <Sparkles size={16} />
-                  {isLearned ? 'Volgende' : 'Geleerd! (+15 XP)'}
+                  {isLearned ? ui.learn.next : ui.learn.markLearned}
                 </button>
 
                 <button className="btn-soft" onClick={handleNext}>
@@ -568,7 +590,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             }}
           >
             <span className="mono-label">
-              FLASHCARD {index + 1} / {words.length}
+              {ui.learn.flashcardCount(index + 1, words.length)}
             </span>
             <button
               className="btn-soft"
@@ -579,7 +601,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               }}
             >
               <RotateCcw size={13} />
-              {reverseCard ? 'NL → Turks' : 'Turks → NL'}
+              {reverseCard ? ui.learn.dirReverse : ui.learn.dirForward}
             </button>
           </div>
 
@@ -587,7 +609,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
             <div className={`flashcard-inner ${flipped ? 'flipped' : ''}`}>
               <div className="flashcard-face">
                 <span className="mono-label" style={{ marginBottom: 8 }}>
-                  {reverseCard ? 'NEDERLANDS' : 'TURKS'} • TIK OM OM TE DRAAIEN
+                  {reverseCard ? ui.learn.nativeLangUpper : ui.learn.targetLangUpper} •{' '}
+                  {ui.learn.tapToFlip}
                 </span>
                 <WordIllustration
                   name={currentWord.illustration}
@@ -596,7 +619,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   size={136}
                 />
                 <div className="turkish-word-big" style={{ fontSize: 34 }}>
-                  {reverseCard ? currentWord.dutch : currentWord.turkish}
+                  {reverseCard ? currentWord.native : currentWord.target}
                 </div>
                 {!reverseCard && (
                   <button
@@ -604,20 +627,20 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     style={{ marginTop: 14 }}
                     onClick={(e) => {
                       e.stopPropagation();
-                      handlePlayAudio(currentWord.turkish, false);
+                      handlePlayAudio(currentWord.target, false);
                     }}
                   >
-                    <Volume2 size={15} /> Luister
+                    <Volume2 size={15} /> {ui.learn.listen}
                   </button>
                 )}
               </div>
 
               <div className="flashcard-face flashcard-back">
                 <span className="mono-label" style={{ marginBottom: 6 }}>
-                  {reverseCard ? 'TURKS' : 'NEDERLANDS'}
+                  {reverseCard ? ui.learn.targetLangUpper : ui.learn.nativeLangUpper}
                 </span>
                 <div className="turkish-word-big" style={{ fontSize: 34 }}>
-                  {reverseCard ? currentWord.turkish : currentWord.dutch}
+                  {reverseCard ? currentWord.target : currentWord.native}
                 </div>
                 <div className="phonetic-pill">🗣️ {currentWord.phonetic}</div>
                 <p
@@ -629,19 +652,19 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     lineHeight: 1.45,
                   }}
                 >
-                  <strong>{currentWord.exampleTr}</strong>
+                  <strong>{currentWord.exampleTarget}</strong>
                   <br />
-                  {currentWord.exampleNl}
+                  {currentWord.exampleNative}
                 </p>
                 <button
                   className="btn-dark"
                   style={{ marginTop: 16 }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    handlePlayAudio(currentWord.turkish, false);
+                    handlePlayAudio(currentWord.target, false);
                   }}
                 >
-                  <Volume2 size={15} /> Luister uitspraak
+                  <Volume2 size={15} /> {ui.learn.listenPronunciation}
                 </button>
               </div>
             </div>
@@ -656,7 +679,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 handleNext();
               }}
             >
-              Nog even oefenen
+              {ui.learn.practiceAgain}
             </button>
             <button
               className="btn-coral"
@@ -666,7 +689,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 handleNext();
               }}
             >
-              <Check size={16} /> Ken ik! (+10 XP)
+              <Check size={16} /> {ui.learn.iKnowIt}
             </button>
           </div>
         </div>
@@ -676,13 +699,23 @@ export const LearnView: React.FC<LearnViewProps> = ({
       {selectedMode === 'spreken' && currentWord && (
         <div className="lesson-card" style={{ maxWidth: 660, margin: '0 auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="mono-label">SPREEKOEFENING {index + 1}/{words.length}</span>
+            <span className="mono-label">
+              {ui.learn.speakCount(index + 1, words.length)}
+            </span>
             <span className="mono-label" style={{ color: '#B03520', fontWeight: 700 }}>
               +20 XP
             </span>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 12 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: 16,
+              marginTop: 12,
+            }}
+          >
             <LaleMascot mood={speakingMood} size={78} />
             <WordIllustration
               name={currentWord.illustration}
@@ -693,40 +726,40 @@ export const LearnView: React.FC<LearnViewProps> = ({
           </div>
 
           <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginTop: 10 }}>
-            Spreek dit Turkse woord hardop in:
+            {ui.learn.speakPrompt}
           </p>
           <div className="turkish-word-big" style={{ fontSize: 34 }}>
-            {currentWord.turkish.split('/')[0].trim()}
+            {currentWord.target.split('/')[0].trim()}
           </div>
           <div className="phonetic-pill">🗣️ {currentWord.phonetic}</div>
           <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-muted)' }}>
-            Betekenis: {currentWord.dutch}
+            {ui.learn.meaning}: {currentWord.native}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12 }}>
             <button
               className="btn-soft"
-              onClick={() => handlePlayAudio(currentWord.turkish.split('/')[0].trim(), false)}
+              onClick={() => handlePlayAudio(currentWord.target.split('/')[0].trim(), false)}
             >
-              <Volume2 size={15} /> Luister eerst
+              <Volume2 size={15} /> {ui.learn.listenFirst}
             </button>
             <button
               className="btn-soft"
-              onClick={() => handlePlayAudio(currentWord.turkish.split('/')[0].trim(), true)}
+              onClick={() => handlePlayAudio(currentWord.target.split('/')[0].trim(), true)}
             >
-              <Snail size={15} /> Langzaam
+              <Snail size={15} /> {ui.learn.slow}
             </button>
           </div>
 
           <button
             className={`mic-btn ${isListening ? 'listening' : ''}`}
             onClick={isListening ? stopListening : startSpeakingPractice}
-            aria-label={isListening ? 'Stop opnemen' : 'Start inspreken'}
+            aria-label={ui.learn.tapMic}
           >
             {isListening ? <MicOff size={34} /> : <Mic size={34} />}
           </button>
           <div className="mono-label">
-            {isListening ? 'IK LUISTER... SPREEK NU IN!' : 'TIK OP DE MICROFOON OM TE SPREKEN'}
+            {isListening ? ui.learn.listeningNow : ui.learn.tapMic}
           </div>
 
           {speechResult && (
@@ -741,14 +774,16 @@ export const LearnView: React.FC<LearnViewProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong>{speechResult.passed ? '🎉 Goed uitgesproken!' : '🔁 Bijna!'}</strong>
+                <strong>
+                  {speechResult.passed ? ui.learn.spokenGood : ui.learn.spokenClose}
+                </strong>
                 <span className="mono-label" style={{ fontWeight: 700 }}>
                   MATCH: {speechResult.score}%
                 </span>
               </div>
               <p style={{ fontSize: 13.5, marginTop: 4 }}>{speechResult.feedback}</p>
               <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 4 }}>
-                Ik hoorde: &ldquo;<strong>{speechResult.transcript}</strong>&rdquo;
+                {ui.learn.heard}: &ldquo;<strong>{speechResult.transcript}</strong>&rdquo;
               </p>
             </div>
           )}
@@ -772,15 +807,18 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   onClick={() => {
                     onSpokenSuccess(currentWord.id);
                     setSpeechResult({
-                      transcript: currentWord.turkish,
+                      transcript: currentWord.target,
                       score: 100,
                       passed: true,
-                      feedback: 'Super dat je hardop geoefend hebt! (+20 XP)',
+                      feedback:
+                        direction === 'tr-nl'
+                          ? 'Yüksek sesle çalıştığın için süper! (+20 XP)'
+                          : 'Super dat je hardop geoefend hebt! (+20 XP)',
                     });
                     setSpeechError(null);
                   }}
                 >
-                  Ik heb het hardop geoefend (+20 XP)
+                  {ui.learn.practicedOutLoud}
                 </button>
               </div>
             </div>
@@ -794,10 +832,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
             }}
           >
             <button className="btn-soft" onClick={handlePrev}>
-              <ArrowLeft size={16} /> Vorige
+              <ArrowLeft size={16} /> {ui.learn.prev}
             </button>
             <button className="btn-dark" onClick={handleNext}>
-              Volgende woord <ArrowRight size={16} />
+              {ui.learn.nextWord} <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -811,10 +849,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
               <LaleMascot mood="happy" size={56} />
               <div>
                 <strong style={{ fontSize: 15.5 }}>
-                  YouTube lessen voor {category.name}
+                  {ui.learn.ytTitle(catDisp.title)}
                 </strong>
                 <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 2 }}>
-                  Kijk korte video&apos;s om de echte Turkse klank en zinnen te horen!
+                  {ui.learn.ytSubtitle}
                 </p>
               </div>
             </div>
@@ -823,8 +861,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
               onSubmit={(e) => {
                 e.preventDefault();
                 const q = customYtQuery.trim()
-                  ? `Turks leren ${customYtQuery.trim()}`
-                  : category.youtubeSearchQuery;
+                  ? direction === 'tr-nl'
+                    ? `Hollandaca öğreniyorum ${customYtQuery.trim()}`
+                    : `Turks leren ${customYtQuery.trim()}`
+                  : catDisp.ytQuery;
                 openYouTubeSearch(q);
               }}
               style={{ display: 'flex', gap: 8, marginTop: 14 }}
@@ -843,13 +883,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 <input
                   type="text"
                   className="search-input"
-                  placeholder={`Zoek YouTube video over ${category.name.toLowerCase()}...`}
+                  placeholder={ui.learn.ytPlaceholder(catDisp.title)}
                   value={customYtQuery}
                   onChange={(e) => setCustomYtQuery(e.target.value)}
                 />
               </div>
               <button type="submit" className="btn-coral" style={{ padding: '10px 18px' }}>
-                Zoek
+                {ui.learn.search}
               </button>
             </form>
           </div>
@@ -905,7 +945,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     style={{ padding: '8px 14px', fontSize: 12.5 }}
                     onClick={() => openYouTubeSearch(video.searchQuery)}
                   >
-                    Open op YouTube <ExternalLink size={13} />
+                    {ui.learn.openYt} <ExternalLink size={13} />
                   </button>
                 </div>
               </div>
@@ -915,10 +955,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
           <button
             className="btn-soft"
             style={{ width: '100%', padding: '13px', justifyContent: 'center', marginTop: 14 }}
-            onClick={() => openYouTubeSearch(category.youtubeSearchQuery)}
+            onClick={() => openYouTubeSearch(catDisp.ytQuery)}
           >
             <Youtube size={17} color="#E62117" />
-            Meer YouTube-video&apos;s vinden voor {category.name}
+            {ui.learn.moreYt(catDisp.title)}
           </button>
         </div>
       )}

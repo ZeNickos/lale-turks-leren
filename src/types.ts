@@ -1,3 +1,5 @@
+export type LearningDirection = 'nl-tr' | 'tr-nl';
+
 export type CefrLevel = 'A1' | 'A2' | 'B1';
 
 export type CategoryId =

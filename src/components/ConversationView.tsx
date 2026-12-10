@@ -18,31 +18,46 @@ import {
   ConversationChoice,
   ConversationScenario,
 } from '../data/conversations';
+import { LearningDirection } from '../types';
 import { LaleMascot } from './LaleMascot';
 import {
   evaluateTurkishResponse,
   isSpeechRecognitionSupported,
-  speakTurkish,
+  speakText,
   stopSpeaking,
 } from '../utils/speech';
+import {
+  getRecognitionLang,
+  getTargetLangCode,
+  getUiText,
+} from '../utils/i18n';
 
 interface ConversationViewProps {
+  direction: LearningDirection;
   onCompleteConversation: (scenarioId: string, xp: number) => void;
   onListenAudio: () => void;
 }
 
 interface ChatMessage {
   sender: 'npc' | 'user';
-  turkish: string;
-  dutch?: string;
+  target: string; // Spoken in target language (Turkish in nl-tr, Dutch in tr-nl)
+  native?: string; // Translation in learner's language
 }
 
 const TURKISH_CHARS = ['ç', 'ğ', 'ı', 'İ', 'ö', 'ş', 'ü'];
+const DUTCH_CHARS = ['ij', 'ui', 'eu', 'oe', 'ë', 'é', 'ï'];
 
 export const ConversationView: React.FC<ConversationViewProps> = ({
+  direction,
   onCompleteConversation,
   onListenAudio,
 }) => {
+  const ui = getUiText(direction);
+  const targetLang = getTargetLangCode(direction);
+  const recLang = getRecognitionLang(direction);
+  const isTrToNl = direction === 'tr-nl';
+  const helperKeys = isTrToNl ? DUTCH_CHARS : TURKISH_CHARS;
+
   const [activeScenario, setActiveScenario] = useState<ConversationScenario | null>(null);
   const [levelFilter, setLevelFilter] = useState<'ALL' | 'A0' | 'A1' | 'A2' | 'B1'>('ALL');
   const [difficulty, setDifficulty] = useState<'beginner' | 'advanced'>('beginner');
@@ -59,6 +74,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const recognitionRef = useRef<any>(null);
   const turnSeqRef = useRef(0);
 
+  // Reset open scenario if direction changes
+  useEffect(() => {
+    turnSeqRef.current += 1;
+    stopSpeaking();
+    setActiveScenario(null);
+  }, [direction]);
+
   const shuffleChoices = (choices: ConversationChoice[]) => {
     const copy = [...choices];
     for (let i = copy.length - 1; i > 0; i--) {
@@ -67,6 +89,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
     return copy;
   };
+
+  const getNpcPair = (npcTr: string, npcNl: string) =>
+    isTrToNl ? { target: npcNl, native: npcTr } : { target: npcTr, native: npcNl };
+
+  const getChoicePair = (ch: ConversationChoice) =>
+    isTrToNl
+      ? { target: ch.dutch, native: ch.turkish }
+      : { target: ch.turkish, native: ch.dutch };
 
   const startScenario = (scenario: ConversationScenario) => {
     turnSeqRef.current += 1;
@@ -79,14 +109,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     setCompleted(false);
     const firstStep = scenario.steps[0];
     setShuffledChoices(shuffleChoices(firstStep.choices));
-    setMessages([
-      {
-        sender: 'npc',
-        turkish: firstStep.npcTr,
-        dutch: firstStep.npcNl,
-      },
-    ]);
-    speakTurkish(firstStep.npcTr);
+    const pair = getNpcPair(firstStep.npcTr, firstStep.npcNl);
+    setMessages([{ sender: 'npc', target: pair.target, native: pair.native }]);
+    speakText(pair.target, targetLang);
     onListenAudio();
   };
 
@@ -105,8 +130,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   }, []);
 
   const advanceConversation = async (
-    userTr: string,
-    userNl?: string,
+    userTarget: string,
+    userNative?: string,
     playUserAudioFirst = false
   ) => {
     if (!activeScenario) return;
@@ -119,26 +144,28 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     const nextIdx = stepIdx + 1;
     const newMessages: ChatMessage[] = [
       ...messages,
-      { sender: 'user', turkish: userTr, dutch: userNl },
+      { sender: 'user', target: userTarget, native: userNative },
     ];
 
     let npcLineToSpeak = '';
     if (nextIdx < activeScenario.steps.length) {
       const nextStep = activeScenario.steps[nextIdx];
+      const pair = getNpcPair(nextStep.npcTr, nextStep.npcNl);
       newMessages.push({
         sender: 'npc',
-        turkish: nextStep.npcTr,
-        dutch: nextStep.npcNl,
+        target: pair.target,
+        native: pair.native,
       });
       setMessages(newMessages);
       setStepIdx(nextIdx);
       setShuffledChoices(shuffleChoices(nextStep.choices));
-      npcLineToSpeak = nextStep.npcTr;
+      npcLineToSpeak = pair.target;
     } else {
+      const pair = getNpcPair(activeScenario.closingNpcTr, activeScenario.closingNpcNl);
       newMessages.push({
         sender: 'npc',
-        turkish: activeScenario.closingNpcTr,
-        dutch: activeScenario.closingNpcNl,
+        target: pair.target,
+        native: pair.native,
       });
       setMessages(newMessages);
       setCompleted(true);
@@ -146,27 +173,27 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         activeScenario.id,
         difficulty === 'advanced' ? 60 : 40
       );
-      npcLineToSpeak = activeScenario.closingNpcTr;
+      npcLineToSpeak = pair.target;
     }
 
-    // Play strictly sequentially — NEVER simultaneously!
     if (playUserAudioFirst) {
-      await speakTurkish(userTr);
+      await speakText(userTarget, targetLang);
       if (myTurn !== turnSeqRef.current) return;
       await new Promise((r) => setTimeout(r, 260));
       if (myTurn !== turnSeqRef.current) return;
     }
 
-    await speakTurkish(npcLineToSpeak);
+    await speakText(npcLineToSpeak, targetLang);
     onListenAudio();
   };
 
   const handleSelectChoice = (choice: ConversationChoice) => {
     if (choice.isCorrect) {
-      advanceConversation(choice.turkish, choice.dutch, true);
+      const pair = getChoicePair(choice);
+      advanceConversation(pair.target, pair.native, true);
     } else {
       setWrongFeedback(
-        choice.wrongHint || 'Dat past niet helemaal in dit gesprek — probeer een andere reactie!'
+        isTrToNl ? ui.conv.wrongGeneric : choice.wrongHint || ui.conv.wrongGeneric
       );
     }
   };
@@ -174,14 +201,22 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const handleAdvancedSubmit = (textToCheck: string) => {
     if (!activeScenario || !textToCheck.trim()) return;
     const currentStep = activeScenario.steps[stepIdx];
-    const evalRes = evaluateTurkishResponse(textToCheck, currentStep.acceptedAnswers);
+    const correctChoice = currentStep.choices.find((c) => c.isCorrect);
+
+    const accepted = isTrToNl
+      ? [correctChoice?.dutch || '']
+      : currentStep.acceptedAnswers;
+    const hintStr = isTrToNl ? correctChoice?.dutch || '' : currentStep.hintTr;
+    const promptNative = isTrToNl
+      ? `Hollandaca söyle: "${correctChoice?.turkish || ''}"`
+      : currentStep.dutchInstruction;
+
+    const evalRes = evaluateTurkishResponse(textToCheck, accepted);
 
     if (evalRes.passed) {
-      advanceConversation(textToCheck.trim(), currentStep.dutchInstruction);
+      advanceConversation(textToCheck.trim(), promptNative, false);
     } else {
-      setWrongFeedback(
-        `Bijna! Probeer iets zoals: "${currentStep.hintTr}" (of klik op Hint).`
-      );
+      setWrongFeedback(ui.conv.wrongAdv(hintStr));
     }
   };
 
@@ -198,7 +233,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
     if (!isSpeechRecognitionSupported()) {
       setWrongFeedback(
-        'Spraakherkenning werkt het beste in Chrome of Edge. Je kunt je antwoord ook gewoon typen!'
+        isTrToNl
+          ? 'Konuşma tanıma en iyi Chrome veya Edge’de çalışır. Cevabını yazabilirsin!'
+          : 'Spraakherkenning werkt het beste in Chrome of Edge. Je kunt je antwoord ook gewoon typen!'
       );
       return;
     }
@@ -208,7 +245,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     const recognition = new SpeechRecognitionCtor();
-    recognition.lang = 'tr-TR';
+    recognition.lang = recLang;
     recognition.interimResults = false;
 
     recognition.onstart = () => setIsListening(true);
@@ -220,7 +257,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     };
     recognition.onerror = () => {
       setIsListening(false);
-      setWrongFeedback('Ik hoorde je niet goed — probeer nog eens in te spreken of typ je antwoord.');
+      setWrongFeedback(
+        isTrToNl
+          ? 'Seni tam duyamadım — tekrar konuş veya cevabını yaz.'
+          : 'Ik hoorde je niet goed — probeer nog eens in te spreken of typ je antwoord.'
+      );
     };
     recognition.onend = () => setIsListening(false);
 
@@ -245,18 +286,15 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           <div className="companion-row">
             <LaleMascot mood="happy" size={76} />
             <div className="speech-bubble">
-              <span className="mono-label">ROLLENSPEL • {CONVERSATION_SCENARIOS.length} GESPREKKEN</span>
-              <h1 style={{ fontSize: 24 }}>Oefen echte Turkse gesprekken!</h1>
-              <p>
-                Begin met de supermakkelijke <strong>A0 Mini-gesprekjes</strong> (voorstellen,
-                hobby&apos;s, dieren) of oefen situaties zoals de bakkerij en supermarkt. De antwoorden
-                staan steeds door elkaar!
-              </p>
+              <span className="mono-label">
+                {ui.conv.eyebrow(CONVERSATION_SCENARIOS.length)}
+              </span>
+              <h1 style={{ fontSize: 24 }}>{ui.conv.title}</h1>
+              <p>{ui.conv.body}</p>
             </div>
           </div>
         </div>
 
-        {/* Level Filter Pills */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 16 }}>
           {(['ALL', 'A0', 'A1', 'A2', 'B1'] as const).map((lvl) => (
             <button
@@ -266,14 +304,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               onClick={() => setLevelFilter(lvl)}
             >
               {lvl === 'ALL'
-                ? `Alles (${CONVERSATION_SCENARIOS.length})`
+                ? ui.conv.all(CONVERSATION_SCENARIOS.length)
                 : lvl === 'A0'
-                ? '🌱 A0 Heel Makkelijk'
+                ? ui.conv.a0
                 : lvl === 'A1'
-                ? 'A1 Basis'
+                ? ui.conv.a1
                 : lvl === 'A2'
-                ? 'A2 Dagelijks'
-                : 'B1 Vloeiend'}
+                ? ui.conv.a2
+                : ui.conv.b1}
             </button>
           ))}
         </div>
@@ -283,7 +321,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <button
               key={sc.id}
               className="category-tile"
-              style={{ background: sc.color, minHeight: 175 }}
+              style={{ background: sc.color, minHeight: 165 }}
               onClick={() => startScenario(sc)}
             >
               <div>
@@ -304,24 +342,28 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                       fontWeight: 700,
                     }}
                   >
-                    {sc.level} • {sc.steps.length} STAPPEN
+                    {sc.level} • {ui.conv.steps(sc.steps.length)}
                   </span>
                   <span style={{ fontSize: 28 }}>{sc.emoji}</span>
                 </div>
-                <h3 style={{ marginTop: 10 }}>{sc.title}</h3>
+                <h3 style={{ marginTop: 10 }}>
+                  {isTrToNl ? sc.turkishTitle : sc.title}
+                </h3>
                 <div className="mono-label" style={{ color: sc.accentText, marginTop: 2 }}>
-                  {sc.turkishTitle} • met {sc.npcName}
+                  {isTrToNl ? sc.title : sc.turkishTitle} • {ui.conv.withNpc} {sc.npcName}
                 </div>
-                <p
-                  style={{
-                    fontSize: 12.5,
-                    color: 'rgba(31, 30, 28, 0.8)',
-                    marginTop: 6,
-                    lineHeight: 1.38,
-                  }}
-                >
-                  {sc.description}
-                </p>
+                {!isTrToNl && (
+                  <p
+                    style={{
+                      fontSize: 12.5,
+                      color: 'rgba(31, 30, 28, 0.8)',
+                      marginTop: 6,
+                      lineHeight: 1.38,
+                    }}
+                  >
+                    {sc.description}
+                  </p>
+                )}
               </div>
             </button>
           ))}
@@ -332,10 +374,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
   // ACTIVE CONVERSATION SCREEN
   const currentStep = activeScenario.steps[stepIdx];
+  const correctChoice = currentStep?.choices.find((c) => c.isCorrect);
+  const advInstruction = isTrToNl
+    ? `🇹🇷 Hollandaca şöyle söyle: "${correctChoice?.turkish || ''}"`
+    : `🇳🇱 ${currentStep?.dutchInstruction || ''}`;
+  const advHint = isTrToNl ? correctChoice?.dutch || '' : currentStep?.hintTr || '';
 
   return (
     <div style={{ maxWidth: 760, margin: '0 auto' }}>
-      {/* Top Scenario Header */}
       <div
         style={{
           display: 'flex',
@@ -354,10 +400,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             setActiveScenario(null);
           }}
         >
-          <ArrowLeft size={15} /> Alle gesprekken
+          <ArrowLeft size={15} /> {ui.conv.allChats}
         </button>
 
-        {/* Beginner vs Gevorderd Toggle */}
         <div
           style={{
             display: 'inline-flex',
@@ -375,7 +420,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               setWrongFeedback(null);
             }}
           >
-            🟢 Kies reactie
+            {ui.conv.modeBeginner}
           </button>
           <button
             className={`quick-chip ${difficulty === 'advanced' ? 'primary' : ''}`}
@@ -385,7 +430,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               setWrongFeedback(null);
             }}
           >
-            <Flame size={13} /> Gevorderd (Typ/Spreek)
+            <Flame size={13} /> {ui.conv.modeAdvanced}
           </button>
         </div>
 
@@ -395,7 +440,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           onClick={() => setShowTranslations((s) => !s)}
         >
           {showTranslations ? <EyeOff size={14} /> : <Eye size={14} />}
-          {showTranslations ? 'Verberg NL' : 'Toon NL'}
+          {showTranslations ? ui.conv.hideTrans : ui.conv.showTrans}
         </button>
       </div>
 
@@ -416,10 +461,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           <span style={{ fontSize: 32 }}>{activeScenario.emoji}</span>
           <div>
             <span className="mono-label" style={{ color: activeScenario.accentText, fontWeight: 700 }}>
-              {activeScenario.turkishTitle} • {activeScenario.npcName} ({activeScenario.npcRole})
+              {isTrToNl ? activeScenario.title : activeScenario.turkishTitle} • {activeScenario.npcName}
             </span>
             <h2 className="serif-title" style={{ fontSize: 22 }}>
-              {activeScenario.title}
+              {isTrToNl ? activeScenario.turkishTitle : activeScenario.title}
             </h2>
           </div>
         </div>
@@ -433,8 +478,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           }}
         >
           {completed
-            ? 'Voltooid!'
-            : `Stap ${stepIdx + 1}/${activeScenario.steps.length}`}
+            ? ui.conv.completedBadge
+            : ui.conv.stepOf(stepIdx + 1, activeScenario.steps.length)}
         </span>
       </div>
 
@@ -447,13 +492,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           >
             <div className={`chat-bubble ${msg.sender === 'user' ? 'user' : 'npc'}`}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <strong style={{ fontSize: 15.5 }}>{msg.turkish}</strong>
+                <strong style={{ fontSize: 15.5 }}>{msg.target}</strong>
                 <button
                   onClick={() => {
-                    speakTurkish(msg.turkish);
+                    speakText(msg.target, targetLang);
                     onListenAudio();
                   }}
-                  aria-label="Luister bericht"
+                  aria-label={ui.learn.listen}
                   style={{
                     width: 28,
                     height: 28,
@@ -471,7 +516,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   <Volume2 size={14} />
                 </button>
               </div>
-              {showTranslations && msg.dutch && (
+              {showTranslations && msg.native && (
                 <div
                   style={{
                     fontSize: 12.5,
@@ -479,7 +524,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     opacity: msg.sender === 'user' ? 0.85 : 0.72,
                   }}
                 >
-                  {msg.dutch}
+                  {msg.native}
                 </div>
               )}
             </div>
@@ -487,7 +532,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         ))}
       </div>
 
-      {/* Wrong feedback banner */}
       {wrongFeedback && (
         <div
           style={{
@@ -503,7 +547,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         </div>
       )}
 
-      {/* Response Area */}
       {completed ? (
         <div
           className="companion-card"
@@ -517,13 +560,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               size={22}
               style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }}
             />
-            Gesprek geslaagd! Harika!
+            {ui.conv.finishedTitle}
           </h2>
           <p style={{ fontSize: 14, color: 'var(--ink-muted)', marginTop: 6 }}>
-            Je hebt dit gesprek in het Turks helemaal afgerond (+
-            {difficulty === 'advanced' ? 60 : 40} XP).
-            {difficulty === 'beginner' &&
-              ' Klaar voor meer uitdaging? Probeer hem nu in Gevorderd-modus!'}
+            {ui.conv.finishedBody(
+              difficulty === 'advanced' ? 60 : 40,
+              difficulty === 'beginner'
+            )}
           </p>
           <div
             style={{
@@ -535,7 +578,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             }}
           >
             <button className="btn-soft" onClick={() => startScenario(activeScenario)}>
-              <RotateCcw size={15} /> Nog een keer
+              <RotateCcw size={15} /> {ui.conv.tryAgain}
             </button>
             {difficulty === 'beginner' && (
               <button
@@ -545,61 +588,62 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   startScenario(activeScenario);
                 }}
               >
-                <Sparkles size={15} /> Probeer op Gevorderd
+                <Sparkles size={15} /> {ui.conv.tryAdvanced}
               </button>
             )}
             <button className="btn-dark" onClick={() => setActiveScenario(null)}>
-              Ander gesprek kiezen
+              {ui.conv.otherChat}
             </button>
           </div>
         </div>
       ) : difficulty === 'beginner' ? (
-        /* BEGINNER MODE: Clickable Reply Choices */
         <div className="companion-card" style={{ marginTop: 14 }}>
-          <span className="mono-label">KIES JOUW REACTIE IN HET TURKS</span>
+          <span className="mono-label">{ui.conv.pickReply}</span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 10 }}>
-            {shuffledChoices.map((ch) => (
-              <button
-                key={ch.turkish}
-                className="reply-choice-btn"
-                onClick={() => handleSelectChoice(ch)}
-              >
-                <div style={{ textAlign: 'left' }}>
-                  <strong style={{ fontSize: 15, display: 'block' }}>{ch.turkish}</strong>
-                  {showTranslations && (
-                    <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                      {ch.dutch}
-                    </span>
-                  )}
-                </div>
-                <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakTurkish(ch.turkish);
-                    onListenAudio();
-                  }}
-                  role="button"
-                  aria-label="Luister optie"
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: '50%',
-                    background: 'var(--bg-cream)',
-                    border: '1px solid var(--border-ink)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
+            {shuffledChoices.map((ch) => {
+              const pair = getChoicePair(ch);
+              return (
+                <button
+                  key={ch.turkish}
+                  className="reply-choice-btn"
+                  onClick={() => handleSelectChoice(ch)}
                 >
-                  <Volume2 size={15} />
-                </span>
-              </button>
-            ))}
+                  <div style={{ textAlign: 'left' }}>
+                    <strong style={{ fontSize: 15, display: 'block' }}>{pair.target}</strong>
+                    {showTranslations && (
+                      <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                        {pair.native}
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakText(pair.target, targetLang);
+                      onListenAudio();
+                    }}
+                    role="button"
+                    aria-label={ui.learn.listen}
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: '50%',
+                      background: 'var(--bg-cream)',
+                      border: '1px solid var(--border-ink)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Volume2 size={15} />
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : (
-        /* ADVANCED MODE: Dutch Prompt -> Type or Speak Turkish! */
         <div className="companion-card" style={{ marginTop: 14 }}>
           <div
             style={{
@@ -610,20 +654,18 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             }}
           >
             <span className="mono-label" style={{ color: '#B03520', fontWeight: 700 }}>
-              🔥 GEVORDERD • REAGEER IN HET TURKS
+              {ui.conv.advHeader}
             </span>
             <button
               className="btn-soft"
               style={{ padding: '5px 11px', fontSize: 12 }}
               onClick={() => setShowHint((h) => !h)}
             >
-              <HelpCircle size={13} /> {showHint ? 'Verberg hint' : 'Hint'}
+              <HelpCircle size={13} /> {showHint ? ui.conv.hideHint : ui.quiz.hint}
             </button>
           </div>
 
-          <p style={{ fontSize: 16, fontWeight: 700, marginTop: 8 }}>
-            🇳🇱 {currentStep.dutchInstruction}
-          </p>
+          <p style={{ fontSize: 16, fontWeight: 700, marginTop: 8 }}>{advInstruction}</p>
 
           {showHint && (
             <div
@@ -639,14 +681,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               }}
             >
               <span>
-                Voorbeeld: <strong>{currentStep.hintTr}</strong>
+                {ui.conv.example}: <strong>{advHint}</strong>
               </span>
               <button
                 onClick={() => {
-                  speakTurkish(currentStep.hintTr);
+                  speakText(advHint, targetLang);
                   onListenAudio();
                 }}
-                aria-label="Luister voorbeeld"
+                aria-label={ui.learn.listen}
               >
                 <Volume2 size={15} />
               </button>
@@ -664,14 +706,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               type="text"
               className="search-input"
               style={{ paddingLeft: 16, flex: 1 }}
-              placeholder="Typ je Turkse reactie of gebruik de microfoon..."
+              placeholder={ui.conv.advPlaceholder}
               value={typedReply}
               onChange={(e) => setTypedReply(e.target.value)}
             />
             <button
               type="button"
               onClick={toggleVoiceReply}
-              aria-label={isListening ? 'Stop inspreken' : 'Spreek reactie in'}
+              aria-label={ui.learn.tapMic}
               style={{
                 width: 46,
                 height: 46,
@@ -693,7 +735,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           </form>
 
           <div className="tr-keyboard">
-            {TURKISH_CHARS.map((ch) => (
+            {helperKeys.map((ch) => (
               <button
                 key={ch}
                 type="button"

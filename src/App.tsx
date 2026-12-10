@@ -9,9 +9,24 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
-import { CategoryId, LearnMode, TabId, UserProgress } from './types';
-import { getLevelInfo, loadProgress, requestPersistentStorage, saveProgress } from './utils/storage';
-import { VOCAB_ITEMS } from './data/curriculum';
+import {
+  CategoryId,
+  LearningDirection,
+  LearnMode,
+  TabId,
+  UserProgress,
+} from './types';
+import {
+  getLevelInfo,
+  loadDirection,
+  loadProgress,
+  requestPersistentStorage,
+  saveDirection,
+  saveProgress,
+} from './utils/storage';
+import { getVocabForDirection } from './data/curriculum';
+import { getUiText } from './utils/i18n';
+import { stopSpeaking } from './utils/speech';
 import { LaleMascot } from './components/LaleMascot';
 import { HomeView } from './components/HomeView';
 import { LearnView } from './components/LearnView';
@@ -20,26 +35,48 @@ import { WordListView } from './components/WordListView';
 import { ProgressView } from './components/ProgressView';
 
 export function App() {
-  const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
+  const [direction, setDirection] = useState<LearningDirection>(() => loadDirection());
+  const [progress, setProgress] = useState<UserProgress>(() =>
+    loadProgress(loadDirection())
+  );
   const [activeTab, setActiveTab] = useState<TabId>('vandaag');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('meest-gebruikt');
   const [selectedMode, setSelectedMode] = useState<LearnMode>('les');
   const [toast, setToast] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState(progress.userName || '');
 
+  const ui = getUiText(direction);
+  const vocabList = getVocabForDirection(direction);
+
   useEffect(() => {
     requestPersistentStorage();
   }, []);
 
   useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
+    saveProgress(progress, direction);
+  }, [progress, direction]);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => {
       setToast((curr) => (curr === msg ? null : curr));
     }, 2400);
+  };
+
+  const handleToggleDirection = () => {
+    stopSpeaking();
+    const nextDir: LearningDirection = direction === 'nl-tr' ? 'tr-nl' : 'nl-tr';
+    saveDirection(nextDir);
+    const nextProgress = loadProgress(nextDir);
+    setDirection(nextDir);
+    setProgress(nextProgress);
+    setNameInput(nextProgress.userName || '');
+    setActiveTab('vandaag');
+    showToast(
+      nextDir === 'tr-nl'
+        ? '🇳🇱 Hollandaca öğrenme moduna geçildi!'
+        : '🇹🇷 Terug naar Turks leren!'
+    );
   };
 
   const handleJumpToLearn = (cat: CategoryId, mode: LearnMode) => {
@@ -52,7 +89,7 @@ export function App() {
     setProgress((prev) => {
       const already = prev.learnedWordIds.includes(wordId);
       if (already) return prev;
-      showToast('✨ +15 XP! Woord toegevoegd aan je lijst');
+      showToast(ui.toasts.learned);
       return {
         ...prev,
         xp: prev.xp + 15,
@@ -72,7 +109,7 @@ export function App() {
           ? [...prev.learnedWordIds, wordId]
           : prev.learnedWordIds;
       const xpAdd = known ? 10 : 3;
-      showToast(known ? '🎉 +10 XP! Goed onthouden!' : '👍 +3 XP! We oefenen hem later nog eens');
+      showToast(known ? ui.toasts.flashKnown : ui.toasts.flashReview);
       return {
         ...prev,
         xp: prev.xp + xpAdd,
@@ -90,7 +127,7 @@ export function App() {
       const spoken = prev.spokenWordIds.includes(wordId)
         ? prev.spokenWordIds
         : [...prev.spokenWordIds, wordId];
-      showToast('🎤 +20 XP! Super uitgesproken!');
+      showToast(ui.toasts.spoken);
       return {
         ...prev,
         xp: prev.xp + 20,
@@ -116,7 +153,7 @@ export function App() {
   const handleClaimQuest = (questId: string, xpReward: number) => {
     setProgress((prev) => {
       if (prev.dailyCounts.claimedQuestIds.includes(questId)) return prev;
-      showToast(`🏆 Dagopdracht voltooid! +${xpReward} XP`);
+      showToast(ui.toasts.quest(xpReward));
       return {
         ...prev,
         xp: prev.xp + xpReward,
@@ -130,7 +167,7 @@ export function App() {
 
   const handleCompleteConversation = (_scenarioId: string, xpReward: number) => {
     setProgress((prev) => {
-      showToast(`💬 Gesprek voltooid! +${xpReward} XP`);
+      showToast(ui.toasts.chat(xpReward));
       return {
         ...prev,
         xp: prev.xp + xpReward,
@@ -142,22 +179,37 @@ export function App() {
     e.preventDefault();
     setProgress((prev) => ({
       ...prev,
-      userName: nameInput.trim() || 'Vriend',
+      userName: nameInput.trim() || ui.greetings.friend,
       onboarded: true,
     }));
   };
 
-  const levelInfo = getLevelInfo(progress.xp);
+  const levelInfo = getLevelInfo(progress.xp, direction);
   const fluencyPct = Math.round(
-    (progress.learnedWordIds.length / VOCAB_ITEMS.length) * 100
+    (progress.learnedWordIds.length / vocabList.length) * 100
   );
 
-  const navItems: { id: TabId; label: string; shortLabel: string; icon: React.ElementType }[] = [
-    { id: 'vandaag', label: 'Vandaag', shortLabel: 'Vandaag', icon: Home },
-    { id: 'leren', label: 'Leren', shortLabel: 'Leren', icon: BookOpen },
-    { id: 'gesprek', label: 'Gesprekken', shortLabel: 'Gesprek', icon: MessageCircle },
-    { id: 'woorden', label: 'Woordenlijst', shortLabel: 'Woorden', icon: ListChecks },
-    { id: 'voortgang', label: 'Voortgang', shortLabel: 'Score', icon: BarChart3 },
+  const navItems: {
+    id: TabId;
+    label: string;
+    shortLabel: string;
+    icon: React.ElementType;
+  }[] = [
+    { id: 'vandaag', label: ui.nav.vandaag, shortLabel: ui.nav.vandaag, icon: Home },
+    { id: 'leren', label: ui.nav.leren, shortLabel: ui.nav.leren, icon: BookOpen },
+    { id: 'gesprek', label: ui.nav.gesprek, shortLabel: ui.nav.gesprek, icon: MessageCircle },
+    {
+      id: 'woorden',
+      label: ui.nav.woorden,
+      shortLabel: direction === 'tr-nl' ? 'Kelimeler' : 'Woorden',
+      icon: ListChecks,
+    },
+    {
+      id: 'voortgang',
+      label: ui.nav.voortgang,
+      shortLabel: direction === 'tr-nl' ? 'Puan' : 'Score',
+      icon: BarChart3,
+    },
   ];
 
   return (
@@ -174,12 +226,21 @@ export function App() {
       {!progress.onboarded && (
         <div className="onboarding-overlay">
           <form className="onboarding-card" onSubmit={handleFinishOnboarding}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
+              <button
+                type="button"
+                className="flag-switch-btn"
+                onClick={handleToggleDirection}
+              >
+                {ui.switchLabel}
+              </button>
+            </div>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
               <LaleMascot mood="happy" size={110} />
             </div>
-            <span className="mono-label">MERHABA • WELKOM</span>
+            <span className="mono-label">{ui.onboarding.eyebrow}</span>
             <h1 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
-              Hoi! Ik ben Dodo
+              {ui.onboarding.title}
             </h1>
             <p
               style={{
@@ -189,14 +250,13 @@ export function App() {
                 lineHeight: 1.45,
               }}
             >
-              Samen bouwen we van 0 naar vloeiend Turks — met {VOCAB_ITEMS.length}+ woorden,
-              plaatjes, audio, flashcards en spreek-oefeningen. Hoe mag ik je noemen?
+              {ui.onboarding.body}
             </p>
             <input
               type="text"
               className="search-input"
               style={{ paddingLeft: 18, marginTop: 18, textAlign: 'center' }}
-              placeholder="Jouw naam..."
+              placeholder={ui.onboarding.placeholder}
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
               autoFocus
@@ -206,7 +266,7 @@ export function App() {
               className="btn-coral"
               style={{ width: '100%', marginTop: 14, padding: '14px' }}
             >
-              Laten we beginnen!
+              {ui.onboarding.cta}
             </button>
           </form>
         </div>
@@ -220,10 +280,20 @@ export function App() {
             <div>
               <div className="brand-title">Dodo</div>
               <div className="mono-label" style={{ fontSize: 10 }}>
-                TURKS TAALMAATJE
+                {ui.appTagline}
               </div>
             </div>
           </div>
+
+          {/* Corner Flag Switcher on Desktop */}
+          <button
+            className="flag-switch-btn"
+            style={{ width: '100%', justifyContent: 'center', marginTop: 14 }}
+            onClick={handleToggleDirection}
+            title="Wissel taalrichting (NL ⇄ TR)"
+          >
+            {ui.switchLabel}
+          </button>
 
           <nav className="sidebar-nav">
             {navItems.map((item) => {
@@ -242,7 +312,7 @@ export function App() {
           </nav>
         </div>
 
-        {/* Sidebar Fluency & Stats Card */}
+        {/* Sidebar Stats Card */}
         <div className="sidebar-stats-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div className="stat-pill streak" style={{ padding: '4px 10px', fontSize: 12 }}>
@@ -258,7 +328,7 @@ export function App() {
               <span className="mono-label">{fluencyPct}%</span>
             </div>
             <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
-              {progress.learnedWordIds.length} / {VOCAB_ITEMS.length} woorden geleerd
+              {ui.home.learnedOf(progress.learnedWordIds.length, vocabList.length)}
             </div>
             <div className="quest-bar-wrap" style={{ marginTop: 8 }}>
               <div
@@ -270,21 +340,29 @@ export function App() {
         </div>
       </aside>
 
-      {/* MOBILE TOP HEADER (< 900px) */}
+      {/* MOBILE TOP HEADER (< 900px) with Flag Switcher in top-right corner */}
       <header className="top-bar">
         <div className="brand-mark">
           <LaleMascot mood="happy" size={34} />
           <span className="brand-title">Dodo</span>
         </div>
         <div className="header-pills">
-          <div className="stat-pill streak" title="Dagen op rij">
+          <div className="stat-pill streak">
             <Flame size={14} fill="#FF7862" />
             {progress.streak}
           </div>
-          <div className="stat-pill xp" title="Jouw XP punten">
+          <div className="stat-pill xp">
             <Zap size={14} fill="#FFD466" />
             {progress.xp} XP
           </div>
+          <button
+            className="flag-switch-btn"
+            onClick={handleToggleDirection}
+            title="Wissel taalrichting (NL ⇄ TR)"
+            aria-label={ui.switchLabel}
+          >
+            {ui.switchShort}
+          </button>
         </div>
       </header>
 
@@ -292,6 +370,7 @@ export function App() {
       <main className="main-content">
         {activeTab === 'vandaag' && (
           <HomeView
+            direction={direction}
             progress={progress}
             onJumpToLearn={handleJumpToLearn}
             onOpenConversations={() => setActiveTab('gesprek')}
@@ -302,6 +381,7 @@ export function App() {
 
         {activeTab === 'leren' && (
           <LearnView
+            direction={direction}
             selectedCategory={selectedCategory}
             selectedMode={selectedMode}
             progress={progress}
@@ -316,6 +396,7 @@ export function App() {
 
         {activeTab === 'gesprek' && (
           <ConversationView
+            direction={direction}
             onCompleteConversation={handleCompleteConversation}
             onListenAudio={handleListenAudio}
           />
@@ -323,6 +404,7 @@ export function App() {
 
         {activeTab === 'woorden' && (
           <WordListView
+            direction={direction}
             progress={progress}
             onStartLearning={() => handleJumpToLearn('meest-gebruikt', 'les')}
             onListenAudio={handleListenAudio}
@@ -332,10 +414,11 @@ export function App() {
 
         {activeTab === 'voortgang' && (
           <ProgressView
+            direction={direction}
             progress={progress}
             onRestoreProgress={(restored) => {
               setProgress(restored);
-              showToast('✅ Voortgang succesvol hersteld!');
+              showToast(ui.toasts.restored);
             }}
           />
         )}

@@ -1,9 +1,38 @@
-import { UserProgress } from '../types';
+import { LearningDirection, UserProgress } from '../types';
 
-const STORAGE_KEY = 'lale_turks_progress_v1';
-const BACKUP_KEY = 'lale_turks_progress_backup_v1';
+const DIRECTION_KEY = 'dodo_learning_direction_v1';
 
-// Request persistent storage on iOS/Chrome so progress is protected against automatic eviction
+function getStorageKeys(dir: LearningDirection) {
+  if (dir === 'tr-nl') {
+    return {
+      main: 'dodo_dutch_progress_v1',
+      backup: 'dodo_dutch_progress_backup_v1',
+    };
+  }
+  // Keep original keys for nl-tr so user's existing Turkish progress is 100% preserved!
+  return {
+    main: 'lale_turks_progress_v1',
+    backup: 'lale_turks_progress_backup_v1',
+  };
+}
+
+export function loadDirection(): LearningDirection {
+  try {
+    const saved = localStorage.getItem(DIRECTION_KEY);
+    return saved === 'tr-nl' ? 'tr-nl' : 'nl-tr';
+  } catch {
+    return 'nl-tr';
+  }
+}
+
+export function saveDirection(dir: LearningDirection): void {
+  try {
+    localStorage.setItem(DIRECTION_KEY, dir);
+  } catch {
+    // ignore
+  }
+}
+
 export function requestPersistentStorage(): void {
   if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
     navigator.storage.persist().catch(() => {});
@@ -41,14 +70,14 @@ export function getDefaultProgress(): UserProgress {
   };
 }
 
-export function loadProgress(): UserProgress {
+export function loadProgress(dir: LearningDirection = 'nl-tr'): UserProgress {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(BACKUP_KEY);
+    const keys = getStorageKeys(dir);
+    const raw = localStorage.getItem(keys.main) || localStorage.getItem(keys.backup);
     if (!raw) return getDefaultProgress();
     const parsed = JSON.parse(raw) as UserProgress;
     const today = getTodayKey();
 
-    // Reset daily counts if it's a new day & update streak
     if (parsed.dailyCounts?.date !== today) {
       const lastDate = new Date(parsed.lastActiveDate || today);
       const nowDate = new Date(today);
@@ -88,31 +117,48 @@ export function loadProgress(): UserProgress {
   }
 }
 
-export function saveProgress(progress: UserProgress): void {
+export function saveProgress(
+  progress: UserProgress,
+  dir: LearningDirection = 'nl-tr'
+): void {
   try {
+    const keys = getStorageKeys(dir);
     const serialized = JSON.stringify(progress);
-    localStorage.setItem(STORAGE_KEY, serialized);
-    localStorage.setItem(BACKUP_KEY, serialized);
+    localStorage.setItem(keys.main, serialized);
+    localStorage.setItem(keys.backup, serialized);
   } catch {
     // ignore storage errors
   }
 }
 
-export function getLevelInfo(xp: number): {
+export function getLevelInfo(
+  xp: number,
+  dir: LearningDirection = 'nl-tr'
+): {
   level: number;
   title: string;
   currentLevelXp: number;
   nextLevelXp: number;
   percent: number;
 } {
-  const levels = [
-    { min: 0, title: 'Nieuwsgierige Starter' },
-    { min: 80, title: 'Eerste Woordjes' },
-    { min: 180, title: 'Çay-Besteller' },
-    { min: 320, title: 'Taalbouwer' },
-    { min: 500, title: 'Istanbul Ontdekker' },
-    { min: 750, title: 'Turkse Spraakmaker' },
-  ];
+  const levels =
+    dir === 'tr-nl'
+      ? [
+          { min: 0, title: 'Meraklı Başlangıç' },
+          { min: 80, title: 'İlk Kelimeler' },
+          { min: 180, title: 'Kafe Siparişçisi' },
+          { min: 320, title: 'Cümle Kurucu' },
+          { min: 500, title: 'Amsterdam Kaşifi' },
+          { min: 750, title: 'Akıcı Konuşmacı' },
+        ]
+      : [
+          { min: 0, title: 'Nieuwsgierige Starter' },
+          { min: 80, title: 'Eerste Woordjes' },
+          { min: 180, title: 'Çay-Besteller' },
+          { min: 320, title: 'Taalbouwer' },
+          { min: 500, title: 'Istanbul Ontdekker' },
+          { min: 750, title: 'Turkse Spraakmaker' },
+        ];
 
   let idx = 0;
   for (let i = 0; i < levels.length; i++) {

@@ -10,14 +10,16 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
-import { Category, VocabItem } from '../types';
-import { VOCAB_ITEMS } from '../data/curriculum';
+import { Category, LearningDirection, VocabItem } from '../types';
+import { getVocabForDirection } from '../data/curriculum';
 import { WordIllustration } from './WordIllustration';
-import { evaluateTurkishResponse, speakTurkish } from '../utils/speech';
+import { evaluateTurkishResponse, speakText } from '../utils/speech';
+import { getTargetLangCode, getUiText, resolveVocabItem } from '../utils/i18n';
 
 type QuizSubMode = 'keuze' | 'zin' | 'typen';
 
 interface QuizModeProps {
+  direction: LearningDirection;
   category: Category;
   words: VocabItem[];
   onCorrectAnswer: (wordId: string, xp: number) => void;
@@ -25,28 +27,25 @@ interface QuizModeProps {
 }
 
 const TURKISH_CHARS = ['ç', 'ğ', 'ı', 'İ', 'ö', 'ş', 'ü'];
+const DUTCH_CHARS = ['ij', 'ui', 'eu', 'oe', 'ë', 'é', 'ï'];
 
-function buildSentenceBlank(word: VocabItem): {
+function buildSentenceBlank(targetWord: string, exampleTarget: string): {
   sentenceWithBlank: string;
   missingToken: string;
 } {
-  const base = word.turkish.split('/')[0].trim();
-  const example = word.exampleTr;
-
-  // Try to match the base word (case-insensitive) inside the example sentence
+  const base = targetWord.split('/')[0].trim();
   const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const regex = new RegExp(`\\b${escaped}[a-zA-ZçğıİöşüÇĞÖŞÜ]*`, 'i');
-  const match = example.match(regex);
+  const regex = new RegExp(`\\b${escaped}[a-zA-ZçğıİöşüÇĞÖŞÜëéï]*`, 'i');
+  const match = exampleTarget.match(regex);
 
   if (match && match[0]) {
     return {
-      sentenceWithBlank: example.replace(match[0], '_______'),
+      sentenceWithBlank: exampleTarget.replace(match[0], '_______'),
       missingToken: match[0],
     };
   }
 
-  // Fallback: blank the longest meaningful word in the sentence
-  const tokens = example.split(' ');
+  const tokens = exampleTarget.split(' ');
   let longest = tokens[0] || base;
   for (const t of tokens) {
     const clean = t.replace(/[.,!?]/g, '');
@@ -56,17 +55,22 @@ function buildSentenceBlank(word: VocabItem): {
   }
   const cleanMissing = longest.replace(/[.,!?]/g, '');
   return {
-    sentenceWithBlank: example.replace(cleanMissing, '_______'),
+    sentenceWithBlank: exampleTarget.replace(cleanMissing, '_______'),
     missingToken: cleanMissing,
   };
 }
 
 export const QuizMode: React.FC<QuizModeProps> = ({
+  direction,
   category,
   words,
   onCorrectAnswer,
   onListenAudio,
 }) => {
+  const ui = getUiText(direction);
+  const targetLang = getTargetLangCode(direction);
+  const helperKeys = direction === 'tr-nl' ? DUTCH_CHARS : TURKISH_CHARS;
+
   const [subMode, setSubMode] = useState<QuizSubMode>('keuze');
   const [idx, setIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
@@ -75,30 +79,34 @@ export const QuizMode: React.FC<QuizModeProps> = ({
   const [showHint, setShowHint] = useState(false);
   const [streak, setStreak] = useState(0);
 
-  const currentWord = words[idx % words.length] || words[0];
+  const rawWord = words[idx % words.length] || words[0];
+  const currentWord = useMemo(
+    () => resolveVocabItem(rawWord, direction),
+    [rawWord, direction]
+  );
 
   const sentenceData = useMemo(
-    () => buildSentenceBlank(currentWord),
+    () => buildSentenceBlank(currentWord.target, currentWord.exampleTarget),
     [currentWord]
   );
 
-  // Build 4 deterministic shuffled options for current word
   const options = useMemo(() => {
     const targetAnswer =
       subMode === 'zin'
         ? sentenceData.missingToken
-        : currentWord.turkish.split('/')[0].trim();
+        : currentWord.target.split('/')[0].trim();
 
-    const pool = words.length >= 4 ? words : VOCAB_ITEMS;
+    const allVocab = getVocabForDirection(direction);
+    const pool = words.length >= 4 ? words : allVocab;
     const distractors: string[] = [];
     let cursor = (idx + 1) % pool.length;
     let safety = 0;
 
     while (distractors.length < 3 && safety < pool.length * 2) {
       safety++;
-      const candidate = pool[cursor];
+      const candidate = resolveVocabItem(pool[cursor], direction);
       cursor = (cursor + 1) % pool.length;
-      const label = candidate.turkish.split('/')[0].trim();
+      const label = candidate.target.split('/')[0].trim();
       if (
         candidate.id !== currentWord.id &&
         label.toLowerCase() !== targetAnswer.toLowerCase() &&
@@ -109,19 +117,18 @@ export const QuizMode: React.FC<QuizModeProps> = ({
     }
 
     const all = [targetAnswer, ...distractors];
-    // Deterministic shuffle based on idx + word id length
     const seed = idx + currentWord.id.length;
     return all.sort((a, b) => {
       const ha = (a.charCodeAt(0) * 31 + seed * 7) % 97;
       const hb = (b.charCodeAt(0) * 31 + seed * 7) % 97;
       return ha - hb;
     });
-  }, [currentWord, words, idx, subMode, sentenceData]);
+  }, [currentWord, words, idx, subMode, sentenceData, direction]);
 
   const expectedAnswer =
     subMode === 'zin'
       ? sentenceData.missingToken
-      : currentWord.turkish.split('/')[0].trim();
+      : currentWord.target.split('/')[0].trim();
 
   const resetQuestion = (nextIdx?: number) => {
     setSelectedOption(null);
@@ -140,7 +147,10 @@ export const QuizMode: React.FC<QuizModeProps> = ({
     if (isCorrect) {
       setResult('correct');
       setStreak((s) => s + 1);
-      speakTurkish(subMode === 'zin' ? currentWord.exampleTr : expectedAnswer);
+      speakText(
+        subMode === 'zin' ? currentWord.exampleTarget : expectedAnswer,
+        targetLang
+      );
       onListenAudio();
       onCorrectAnswer(currentWord.id, 15);
     } else {
@@ -153,13 +163,13 @@ export const QuizMode: React.FC<QuizModeProps> = ({
     e.preventDefault();
     if (!typedValue.trim() || result !== 'idle') return;
 
-    const accepted = currentWord.turkish.split('/').map((s) => s.trim());
+    const accepted = currentWord.target.split('/').map((s) => s.trim());
     const evalRes = evaluateTurkishResponse(typedValue, accepted);
 
     if (evalRes.passed) {
       setResult('correct');
       setStreak((s) => s + 1);
-      speakTurkish(accepted[0]);
+      speakText(accepted[0], targetLang);
       onListenAudio();
       onCorrectAnswer(currentWord.id, 20);
     } else {
@@ -170,7 +180,6 @@ export const QuizMode: React.FC<QuizModeProps> = ({
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto' }}>
-      {/* Sub-mode switcher: Woordkeuze | Zin aanvullen | Typen */}
       <div
         style={{
           display: 'grid',
@@ -187,7 +196,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
             resetQuestion();
           }}
         >
-          <ListChecks size={15} /> Woordkeuze
+          <ListChecks size={15} /> {ui.quiz.choice}
         </button>
         <button
           className={`quick-chip ${subMode === 'zin' ? 'primary' : ''}`}
@@ -197,7 +206,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
             resetQuestion();
           }}
         >
-          <TextCursorInput size={15} /> Zin aanvullen
+          <TextCursorInput size={15} /> {ui.quiz.fillBlank}
         </button>
         <button
           className={`quick-chip ${subMode === 'typen' ? 'primary' : ''}`}
@@ -207,12 +216,11 @@ export const QuizMode: React.FC<QuizModeProps> = ({
             resetQuestion();
           }}
         >
-          <Keyboard size={15} /> Typ het woord
+          <Keyboard size={15} /> {ui.quiz.typeWord}
         </button>
       </div>
 
       <div className="lesson-card">
-        {/* Top bar */}
         <div
           style={{
             display: 'flex',
@@ -222,7 +230,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           }}
         >
           <span className="mono-label">
-            OEFENING {(idx % words.length) + 1} / {words.length}
+            {ui.quiz.questionCount((idx % words.length) + 1, words.length)}
           </span>
           {streak > 0 && (
             <span
@@ -235,12 +243,11 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                 fontWeight: 700,
               }}
             >
-              🔥 {streak} OP RIJ
+              {ui.quiz.streak(streak)}
             </span>
           )}
         </div>
 
-        {/* Visual Prompt */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
           <WordIllustration
             name={currentWord.illustration}
@@ -250,23 +257,22 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           />
         </div>
 
-        {/* MODE A: WOORDKEUZE */}
         {subMode === 'keuze' && (
           <>
-            <span className="mono-label">KIES HET JUISTE TURKSE WOORD</span>
+            <span className="mono-label">{ui.quiz.pickPrompt}</span>
             <h2 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
-              {currentWord.dutch}
+              {currentWord.native}
             </h2>
             <div style={{ marginTop: 10 }}>
               <button
                 className="btn-soft"
                 style={{ fontSize: 12.5, padding: '6px 12px' }}
                 onClick={() => {
-                  speakTurkish(expectedAnswer);
+                  speakText(expectedAnswer, targetLang);
                   onListenAudio();
                 }}
               >
-                <Volume2 size={14} /> Luister hint
+                <Volume2 size={14} /> {ui.quiz.listenHint}
               </button>
             </div>
 
@@ -293,10 +299,9 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           </>
         )}
 
-        {/* MODE B: ZIN AANVULLEN */}
         {subMode === 'zin' && (
           <>
-            <span className="mono-label">VUL HET JUISTE WOORD IN DE ZIN IN</span>
+            <span className="mono-label">{ui.quiz.fillPrompt}</span>
             <div
               style={{
                 background: 'var(--bg-cream)',
@@ -308,11 +313,11 @@ export const QuizMode: React.FC<QuizModeProps> = ({
             >
               <div className="serif-title" style={{ fontSize: 23, lineHeight: 1.35 }}>
                 {result === 'correct'
-                  ? currentWord.exampleTr
+                  ? currentWord.exampleTarget
                   : sentenceData.sentenceWithBlank}
               </div>
               <div style={{ fontSize: 14, color: 'var(--ink-muted)', marginTop: 6 }}>
-                &ldquo;{currentWord.exampleNl}&rdquo;
+                &ldquo;{currentWord.exampleNative}&rdquo;
               </div>
             </div>
 
@@ -321,11 +326,11 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                 className="btn-soft"
                 style={{ fontSize: 12.5, padding: '6px 12px' }}
                 onClick={() => {
-                  speakTurkish(currentWord.exampleTr);
+                  speakText(currentWord.exampleTarget, targetLang);
                   onListenAudio();
                 }}
               >
-                <Volume2 size={14} /> Luister de hele zin
+                <Volume2 size={14} /> {ui.quiz.listenSentence}
               </button>
             </div>
 
@@ -352,12 +357,11 @@ export const QuizMode: React.FC<QuizModeProps> = ({
           </>
         )}
 
-        {/* MODE C: TYP HET WOORD */}
         {subMode === 'typen' && (
           <form onSubmit={handleCheckTyped}>
-            <span className="mono-label">TYP HET TURKSE WOORD</span>
+            <span className="mono-label">{ui.quiz.typePrompt}</span>
             <h2 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
-              {currentWord.dutch}
+              {currentWord.native}
             </h2>
 
             <div
@@ -373,11 +377,11 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                 className="btn-soft"
                 style={{ fontSize: 12.5, padding: '6px 12px' }}
                 onClick={() => {
-                  speakTurkish(expectedAnswer);
+                  speakText(expectedAnswer, targetLang);
                   onListenAudio();
                 }}
               >
-                <Volume2 size={14} /> Luister
+                <Volume2 size={14} /> {ui.learn.listen}
               </button>
               <button
                 type="button"
@@ -386,7 +390,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                 onClick={() => setShowHint((h) => !h)}
               >
                 <HelpCircle size={14} />{' '}
-                {showHint ? `Begint met: ${expectedAnswer.slice(0, 2)}...` : 'Hint'}
+                {showHint ? ui.quiz.startsWith(expectedAnswer.slice(0, 2)) : ui.quiz.hint}
               </button>
             </div>
 
@@ -400,16 +404,15 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                 fontSize: 17,
                 fontWeight: 600,
               }}
-              placeholder="Typ je antwoord in het Turks..."
+              placeholder={ui.quiz.typePlaceholder}
               value={typedValue}
               onChange={(e) => setTypedValue(e.target.value)}
               disabled={result !== 'idle'}
               autoFocus
             />
 
-            {/* Special Turkish character keys */}
             <div className="tr-keyboard">
-              {TURKISH_CHARS.map((ch) => (
+              {helperKeys.map((ch) => (
                 <button
                   key={ch}
                   type="button"
@@ -429,13 +432,12 @@ export const QuizMode: React.FC<QuizModeProps> = ({
                 style={{ width: '100%', marginTop: 14 }}
                 disabled={!typedValue.trim()}
               >
-                Controleer antwoord
+                {ui.quiz.checkAnswer}
               </button>
             )}
           </form>
         )}
 
-        {/* Feedback Banner */}
         {result !== 'idle' && (
           <div
             style={{
@@ -461,20 +463,17 @@ export const QuizMode: React.FC<QuizModeProps> = ({
               <div>
                 <strong>
                   {result === 'correct'
-                    ? 'Harika! Helemaal goed!'
-                    : `Bijna! Het juiste antwoord is: "${expectedAnswer}"`}
+                    ? ui.quiz.correctMsg
+                    : ui.quiz.wrongMsg(expectedAnswer)}
                 </strong>
                 <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
-                  {currentWord.turkish} = {currentWord.dutch} ({currentWord.phonetic})
+                  {currentWord.target} = {currentWord.native} ({currentWord.phonetic})
                 </div>
               </div>
             </div>
 
-            <button
-              className="btn-dark"
-              onClick={() => resetQuestion(idx + 1)}
-            >
-              Volgende <ArrowRight size={15} />
+            <button className="btn-dark" onClick={() => resetQuestion(idx + 1)}>
+              {ui.learn.next} <ArrowRight size={15} />
             </button>
           </div>
         )}
@@ -486,7 +485,7 @@ export const QuizMode: React.FC<QuizModeProps> = ({
               style={{ fontSize: 12.5, padding: '7px 13px' }}
               onClick={() => resetQuestion(idx + 1)}
             >
-              Sla over <Sparkles size={13} />
+              {ui.quiz.skip} <Sparkles size={13} />
             </button>
           </div>
         )}

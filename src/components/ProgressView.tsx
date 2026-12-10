@@ -1,19 +1,34 @@
 import React, { useRef, useState } from 'react';
-import { Award, Download, Flame, Mic, ShieldCheck, Sparkles, Star, Trophy, Upload } from 'lucide-react';
-import { CATEGORIES, VOCAB_ITEMS } from '../data/curriculum';
-import { UserProgress } from '../types';
+import {
+  Award,
+  Download,
+  Flame,
+  Mic,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Trophy,
+  Upload,
+} from 'lucide-react';
+import { CATEGORIES, getVocabForDirection } from '../data/curriculum';
+import { LearningDirection, UserProgress } from '../types';
 import { getLevelInfo } from '../utils/storage';
+import { getCategoryDisplay, getUiText } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
 
 interface ProgressViewProps {
+  direction: LearningDirection;
   progress: UserProgress;
   onRestoreProgress?: (restored: UserProgress) => void;
 }
 
 export const ProgressView: React.FC<ProgressViewProps> = ({
+  direction,
   progress,
   onRestoreProgress,
 }) => {
+  const ui = getUiText(direction);
+  const vocabList = getVocabForDirection(direction);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
 
@@ -24,10 +39,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `dodo-turks-voortgang-${new Date().toISOString().slice(0, 10)}.json`;
+    const prefix = direction === 'tr-nl' ? 'dodo-hollandaca' : 'dodo-turks';
+    a.download = `${prefix}-voortgang-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setBackupStatus('Backup-bestand gedownload!');
+    setBackupStatus(ui.progress.backupSaved);
   };
 
   const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -39,28 +55,28 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
         const parsed = JSON.parse(String(reader.result)) as UserProgress;
         if (parsed && Array.isArray(parsed.learnedWordIds)) {
           onRestoreProgress?.(parsed);
-          setBackupStatus('Voortgang hersteld!');
+          setBackupStatus(ui.progress.backupRestored);
         } else {
-          setBackupStatus('Ongeldig backup-bestand.');
+          setBackupStatus(ui.progress.backupInvalid);
         }
       } catch {
-        setBackupStatus('Kon het bestand niet lezen.');
+        setBackupStatus(ui.progress.backupInvalid);
       }
     };
     reader.readAsText(file);
   };
-  const levelInfo = getLevelInfo(progress.xp);
-  const totalWords = VOCAB_ITEMS.length;
+
+  const levelInfo = getLevelInfo(progress.xp, direction);
+  const totalWords = vocabList.length;
   const learnedCount = progress.learnedWordIds.length;
   const overallScore = Number(((learnedCount / totalWords) * 10).toFixed(1));
 
-  // Segmented pastel ring grouped by A1, A2, B1 + 3 highlight segments (6 crisp arcs)
   const ringSegments = [
-    { label: 'A1 Basis', cats: ['meest-gebruikt', 'cijfers-tijd'], color: '#FFD466', soft: '#FFF3CC' },
+    { label: 'A1 Basis', cats: ['meest-gebruikt', 'cijfers-tijd', 'kleuren-vormen'], color: '#FFD466', soft: '#FFF3CC' },
     { label: 'A1 Mens & Natuur', cats: ['familie', 'dieren'], color: '#A8DFB5', soft: '#E3F6E8' },
-    { label: 'A2 Leven', cats: ['eten-drinken', 'dagelijks'], color: '#FF9E8A', soft: '#FFE7E1' },
+    { label: 'A2 Leven', cats: ['eten-drinken', 'dagelijks', 'kleding', 'lichaam'], color: '#FF9E8A', soft: '#FFE7E1' },
     { label: 'A2 Actie & Reis', cats: ['reizen', 'werkwoorden'], color: '#A8D5FF', soft: '#E3F2FF' },
-    { label: 'B1 Spreken', cats: ['gevoelens', 'gesprekken', 'cultuur'], color: '#FFC2DC', soft: '#FFEAF3' },
+    { label: 'B1 Spreken', cats: ['gevoelens', 'gesprekken', 'cultuur', 'maatschappij'], color: '#FFC2DC', soft: '#FFEAF3' },
     { label: 'Grammatica', cats: ['grammatica'], color: '#D4C4FF', soft: '#F0EAFF' },
   ];
 
@@ -69,35 +85,36 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   const segmentLength = circumference / ringSegments.length;
   const gap = 10;
 
+  const isTr = direction === 'tr-nl';
   const badges = [
     {
       id: 'first-word',
-      title: 'Eerste Stap',
-      desc: '1 woord geleerd',
+      title: isTr ? 'İlk Adım' : 'Eerste Stap',
+      desc: isTr ? '1 kelime öğrenildi' : '1 woord geleerd',
       unlocked: learnedCount >= 1,
       color: '#FFD466',
       icon: Star,
     },
     {
       id: 'ten-words',
-      title: 'Woordverzamelaar',
-      desc: '10 woorden geleerd',
+      title: isTr ? 'Kelime Avcısı' : 'Woordverzamelaar',
+      desc: isTr ? '10 kelime öğrenildi' : '10 woorden geleerd',
       unlocked: learnedCount >= 10,
       color: '#A8DFB5',
       icon: Sparkles,
     },
     {
       id: 'speaker',
-      title: 'Spraakmaker',
-      desc: '3 woorden ingesproken',
+      title: isTr ? 'Konuşmacı' : 'Spraakmaker',
+      desc: isTr ? '3 kelime seslendirildi' : '3 woorden ingesproken',
       unlocked: progress.spokenWordIds.length >= 3,
       color: '#A8D5FF',
       icon: Mic,
     },
     {
       id: 'xp-200',
-      title: '200 XP Held',
-      desc: '200 punten behaald',
+      title: isTr ? '200 XP Kahramanı' : '200 XP Held',
+      desc: isTr ? '200 puan kazanıldı' : '200 punten behaald',
       unlocked: progress.xp >= 200,
       color: '#FF9E8A',
       icon: Trophy,
@@ -107,14 +124,13 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   return (
     <div>
       <div style={{ marginBottom: 14 }}>
-        <span className="mono-label">MIJN VOORTGANG • OP WEG NAAR VLOEIEND</span>
+        <span className="mono-label">{ui.progress.eyebrow}</span>
         <h1 className="serif-title" style={{ fontSize: 30, marginTop: 2 }}>
-          Jouw Turkse Reis
+          {ui.progress.title}
         </h1>
       </div>
 
       <div className="progress-grid">
-        {/* Left Column: Score Ring + Streak + Badges */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div
             className="companion-card"
@@ -128,7 +144,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <div style={{ position: 'relative', width: 210, height: 210 }}>
               <svg width="210" height="210" viewBox="0 0 210 210">
                 {ringSegments.map((seg, idx) => {
-                  const segWords = VOCAB_ITEMS.filter((w) => seg.cats.includes(w.categoryId));
+                  const segWords = vocabList.filter((w) => seg.cats.includes(w.categoryId));
                   const segLearned = segWords.filter((w) =>
                     progress.learnedWordIds.includes(w.id)
                   ).length;
@@ -179,7 +195,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                 <span className="serif-title" style={{ fontSize: 44 }}>
                   {overallScore.toFixed(1)}
                 </span>
-                <span className="mono-label">TAALSCORE / 10</span>
+                <span className="mono-label">{ui.progress.scoreLabel}</span>
                 <span
                   style={{
                     fontSize: 11,
@@ -212,10 +228,14 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                 <Flame size={28} fill="#FFD466" color="#FFFFFF" />
                 <div>
                   <strong style={{ fontSize: 16, display: 'block' }}>
-                    {progress.streak} {progress.streak === 1 ? 'dag' : 'dagen'} reeks!
+                    {ui.progress.streakDays(progress.streak)}
                   </strong>
                   <span style={{ fontSize: 12.5, opacity: 0.92 }}>
-                    {progress.xp} XP totaal • Nog {levelInfo.nextLevelXp - levelInfo.currentLevelXp} XP tot level {levelInfo.level + 1}
+                    {ui.progress.xpMeta(
+                      progress.xp,
+                      levelInfo.nextLevelXp - levelInfo.currentLevelXp,
+                      levelInfo.level + 1
+                    )}
                   </span>
                 </div>
               </div>
@@ -223,10 +243,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             </div>
           </div>
 
-          {/* Badges */}
           <div>
             <div className="section-head" style={{ marginTop: 4 }}>
-              <h2>Behaalde badges</h2>
+              <h2>{ui.progress.badges}</h2>
               <Award size={18} />
             </div>
             <div className="badges-grid">
@@ -271,7 +290,6 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           </div>
         </div>
 
-        {/* Right Column: All 12 Category Progress Bars */}
         <div className="companion-card" style={{ padding: '20px 22px' }}>
           <div
             style={{
@@ -282,16 +300,17 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             }}
           >
             <h2 className="serif-title" style={{ fontSize: 21 }}>
-              Voortgang per categorie
+              {ui.progress.byCategory}
             </h2>
             <span className="mono-label">
-              {learnedCount}/{totalWords} WOORDEN
+              {ui.progress.wordsLabel(learnedCount, totalWords)}
             </span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
             {CATEGORIES.map((cat) => {
-              const catWords = VOCAB_ITEMS.filter((w) => w.categoryId === cat.id);
+              const disp = getCategoryDisplay(cat, direction);
+              const catWords = vocabList.filter((w) => w.categoryId === cat.id);
               const catLearned = catWords.filter((w) =>
                 progress.learnedWordIds.includes(w.id)
               ).length;
@@ -309,7 +328,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                       <span>{cat.iconEmoji}</span>
-                      <strong style={{ fontSize: 14 }}>{cat.name}</strong>
+                      <strong style={{ fontSize: 14 }}>{disp.title}</strong>
                       <span
                         className="mono-label"
                         style={{
@@ -358,22 +377,22 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <ShieldCheck size={22} color="#1F5E34" />
           <div>
-            <strong style={{ fontSize: 15 }}>Voortgang veilig bewaren</strong>
+            <strong style={{ fontSize: 15 }}>{ui.progress.backupTitle}</strong>
             <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
-              Je voortgang blijft automatisch bewaard bij updates. Maak hier ook een backup voor een ander apparaat.
+              {ui.progress.backupDesc}
             </p>
           </div>
         </div>
 
         <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
           <button className="btn-dark" onClick={handleDownloadBackup}>
-            <Download size={15} /> Backup opslaan
+            <Download size={15} /> {ui.progress.saveBackup}
           </button>
           <button
             className="btn-soft"
             onClick={() => fileInputRef.current?.click()}
           >
-            <Upload size={15} /> Backup herstellen
+            <Upload size={15} /> {ui.progress.restoreBackup}
           </button>
           <input
             ref={fileInputRef}

@@ -8,13 +8,30 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import { CATEGORIES, DAILY_QUESTS, VOCAB_ITEMS } from '../data/curriculum';
-import { CategoryId, CefrLevel, LearnMode, UserProgress } from '../types';
+import {
+  CATEGORIES,
+  getDailyQuestsForDirection,
+  getVocabForDirection,
+} from '../data/curriculum';
+import {
+  CategoryId,
+  CefrLevel,
+  LearningDirection,
+  LearnMode,
+  UserProgress,
+} from '../types';
 import { LaleMascot } from './LaleMascot';
 import { WordIllustration } from './WordIllustration';
-import { speakTurkish } from '../utils/speech';
+import { speakText } from '../utils/speech';
+import {
+  getCategoryDisplay,
+  getTargetLangCode,
+  getUiText,
+  resolveVocabItem,
+} from '../utils/i18n';
 
 interface HomeViewProps {
+  direction: LearningDirection;
   progress: UserProgress;
   onJumpToLearn: (categoryId: CategoryId, mode: LearnMode) => void;
   onOpenConversations: () => void;
@@ -23,6 +40,7 @@ interface HomeViewProps {
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
+  direction,
   progress,
   onJumpToLearn,
   onOpenConversations,
@@ -30,14 +48,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onListenAudio,
 }) => {
   const [levelFilter, setLevelFilter] = useState<'ALL' | CefrLevel>('ALL');
+  const ui = getUiText(direction);
+  const targetLang = getTargetLangCode(direction);
+  const vocabList = getVocabForDirection(direction);
+  const quests = getDailyQuestsForDirection(direction);
 
   const hour = new Date().getHours();
   const greeting =
-    hour < 12 ? 'Goedemorgen' : hour < 18 ? 'Goedemiddag' : 'Goedenavond';
-  const displayName = progress.userName || 'vriend';
+    hour < 12
+      ? ui.greetings.morning
+      : hour < 18
+      ? ui.greetings.afternoon
+      : ui.greetings.evening;
+  const displayName = progress.userName || ui.greetings.friend;
 
-  const dayIndex = new Date().getDate() % VOCAB_ITEMS.length;
-  const wordOfTheDay = VOCAB_ITEMS[dayIndex];
+  const dayIndex = new Date().getDate() % vocabList.length;
+  const wordOfTheDayRaw = vocabList[dayIndex];
+  const wordOfTheDay = resolveVocabItem(wordOfTheDayRaw, direction);
   const wotdCategory = CATEGORIES.find((c) => c.id === wordOfTheDay.categoryId);
 
   const getQuestCount = (type: string) => {
@@ -53,16 +80,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
     }
   };
 
-  const completedQuestsCount = DAILY_QUESTS.filter(
+  const completedQuestsCount = quests.filter(
     (q) => getQuestCount(q.type) >= q.target
   ).length;
 
   const companionLine =
-    completedQuestsCount === DAILY_QUESTS.length
-      ? `Wauw ${displayName}, je hebt alle dagopdrachten al gehaald! Harika! 🎉`
+    completedQuestsCount === quests.length
+      ? ui.home.allQuestsDone(displayName)
       : progress.learnedWordIds.length === 0
-      ? `Wat gaan we vandaag leren? We hebben ${VOCAB_ITEMS.length} woorden en zinnen klaarstaan van A1 tot B1!`
-      : `Je kent al ${progress.learnedWordIds.length} van de ${VOCAB_ITEMS.length} woorden! Wat gaan we vandaag samen oefenen?`;
+      ? ui.home.zeroWords(vocabList.length)
+      : ui.home.someWords(progress.learnedWordIds.length, vocabList.length);
 
   const visibleCategories =
     levelFilter === 'ALL'
@@ -71,17 +98,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div>
-      {/* Top Hero Row: 2 columns on desktop, stacked on mobile */}
+      {/* Top Hero Row */}
       <div className="home-top-grid">
-        {/* Conversational Companion Card */}
         <section className="companion-card">
           <div className="companion-row">
             <LaleMascot
-              mood={completedQuestsCount === DAILY_QUESTS.length ? 'celebrating' : 'happy'}
+              mood={completedQuestsCount === quests.length ? 'celebrating' : 'happy'}
               size={84}
             />
             <div className="speech-bubble">
-              <span className="mono-label">DODO • JOUW TAALMAATJE</span>
+              <span className="mono-label">{ui.home.mascotBadge}</span>
               <h1>
                 {greeting}, {displayName}!
               </h1>
@@ -94,25 +120,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
               className="quick-chip primary"
               onClick={() => onJumpToLearn('meest-gebruikt', 'les')}
             >
-              <BookOpen size={14} /> Start met plaatjes
+              <BookOpen size={14} /> {ui.home.quickPictures}
             </button>
             <button
               className="quick-chip"
               onClick={() => onJumpToLearn('meest-gebruikt', 'quiz')}
             >
-              <Sparkles size={14} /> Quiz & typen
+              <Sparkles size={14} /> {ui.home.quickQuiz}
             </button>
-            <button
-              className="quick-chip"
-              onClick={onOpenConversations}
-            >
-              <Layers size={14} /> Gesprek (Bakkerij)
+            <button className="quick-chip" onClick={onOpenConversations}>
+              <Layers size={14} /> {ui.home.quickChat}
             </button>
             <button
               className="quick-chip"
               onClick={() => onJumpToLearn('gesprekken', 'spreken')}
             >
-              <Mic size={14} /> Spreek in
+              <Mic size={14} /> {ui.home.quickSpeak}
             </button>
           </div>
         </section>
@@ -126,17 +149,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
             size={88}
           />
           <div style={{ flex: 1 }}>
-            <span className="mono-label">WOORD VAN VANDAAG</span>
+            <span className="mono-label">{ui.home.wotdLabel}</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
               <span className="serif-title" style={{ fontSize: 28 }}>
-                {wordOfTheDay.turkish}
+                {wordOfTheDay.target}
               </span>
               <button
                 onClick={() => {
-                  speakTurkish(wordOfTheDay.turkish);
+                  speakText(wordOfTheDay.target, targetLang);
                   onListenAudio();
                 }}
-                aria-label="Luister uitspraak"
+                aria-label={ui.learn.listenPronunciation}
                 style={{
                   width: 34,
                   height: 34,
@@ -153,10 +176,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </button>
             </div>
             <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
-              {wordOfTheDay.dutch}
+              {wordOfTheDay.native}
             </div>
             <div className="mono-label" style={{ marginTop: 4 }}>
-              uitspraak: {wordOfTheDay.phonetic}
+              {ui.home.pronunciation}: {wordOfTheDay.phonetic}
             </div>
           </div>
         </div>
@@ -164,13 +187,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Daily Mini-Assignments */}
       <div className="section-head">
-        <h2>Dagelijkse opdrachten</h2>
+        <h2>{ui.home.dailyQuests}</h2>
         <span className="mono-label">
-          {completedQuestsCount}/{DAILY_QUESTS.length} KLAAR
+          {ui.home.doneCount(completedQuestsCount, quests.length)}
         </span>
       </div>
       <div className="quest-list">
-        {DAILY_QUESTS.map((quest) => {
+        {quests.map((quest) => {
           const current = Math.min(quest.target, getQuestCount(quest.type));
           const isDone = current >= quest.target;
           const isClaimed = progress.dailyCounts.claimedQuestIds.includes(quest.id);
@@ -213,10 +236,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {quest.description} ({current}/{quest.target})
                 </p>
                 <div className="quest-bar-wrap">
-                  <div
-                    className="quest-bar-fill"
-                    style={{ width: `${pct}%` }}
-                  />
+                  <div className="quest-bar-fill" style={{ width: `${pct}%` }} />
                 </div>
               </div>
 
@@ -226,7 +246,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   style={{ padding: '8px 13px', fontSize: 12.5 }}
                   onClick={() => onClaimQuest(quest.id, quest.xpReward)}
                 >
-                  <Sparkles size={14} /> Claim
+                  <Sparkles size={14} /> {ui.home.claim}
                 </button>
               ) : isClaimed ? (
                 <CheckCircle2 size={24} color="#2E8B57" />
@@ -241,7 +261,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     )
                   }
                 >
-                  Start <ArrowRight size={13} />
+                  {ui.home.start} <ArrowRight size={13} />
                 </button>
               )}
             </div>
@@ -249,12 +269,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
         })}
       </div>
 
-      {/* Categories Grid with A1 / A2 / B1 Fluency Path */}
+      {/* Categories Grid */}
       <div className="section-head">
         <div>
-          <h2>Kies een categorie</h2>
+          <h2>{ui.home.chooseCategory}</h2>
           <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 2 }}>
-            {CATEGORIES.length} thema&apos;s • {VOCAB_ITEMS.length} woorden & zinnen van 0 naar vloeiend
+            {ui.home.categoryMeta(CATEGORIES.length, vocabList.length)}
           </p>
         </div>
 
@@ -267,12 +287,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onClick={() => setLevelFilter(lvl)}
             >
               {lvl === 'ALL'
-                ? `Alles (${CATEGORIES.length})`
+                ? ui.home.filterAll(CATEGORIES.length)
                 : lvl === 'A1'
-                ? 'A1 Basis'
+                ? ui.home.filterA1
                 : lvl === 'A2'
-                ? 'A2 Dagelijks'
-                : 'B1 Vloeiend'}
+                ? ui.home.filterA2
+                : ui.home.filterB1}
             </button>
           ))}
         </div>
@@ -280,7 +300,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       <div className="category-grid">
         {visibleCategories.map((cat) => {
-          const catWords = VOCAB_ITEMS.filter((w) => w.categoryId === cat.id);
+          const catDisp = getCategoryDisplay(cat, direction);
+          const catWords = vocabList.filter((w) => w.categoryId === cat.id);
           const learnedInCat = catWords.filter((w) =>
             progress.learnedWordIds.includes(w.id)
           ).length;
@@ -321,7 +342,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     {learnedInCat}/{catWords.length}
                   </span>
                 </div>
-                <h3>{cat.name}</h3>
+                <h3>{catDisp.title}</h3>
                 <p
                   style={{
                     fontSize: 12.5,
@@ -330,7 +351,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     lineHeight: 1.35,
                   }}
                 >
-                  {cat.shortDesc}
+                  {catDisp.shortDesc}
                 </p>
               </div>
               {sampleWord && (
