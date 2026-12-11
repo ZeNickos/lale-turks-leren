@@ -1,5 +1,5 @@
 // Dodo Turks PWA Service Worker — offline support + automatic cache refresh on updates
-const CACHE_NAME = 'dodo-turks-v32';
+const CACHE_NAME = 'dodo-turks-v33';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -43,9 +43,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/api/')) return;
   if (url.origin !== self.location.origin) return;
 
-  // Network-first with automatic cache update; falls back to cache offline
+  // Network-first (bypass HTTP cache for HTML navigation so iOS PWA always gets latest build!)
+  const fetchPromise = req.mode === 'navigate'
+    ? fetch(new Request(req, { cache: 'no-cache' }))
+    : fetch(req);
+
   event.respondWith(
-    fetch(req)
+    fetchPromise
       .then((networkRes) => {
         if (networkRes && networkRes.status === 200) {
           const copy = networkRes.clone();
