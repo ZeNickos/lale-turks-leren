@@ -29,11 +29,11 @@ import {
 import { ConversationProgressEntry, LearningDirection } from '../types';
 import { LaleMascot } from './LaleMascot';
 import {
+  createFreshRecognition,
+  destroyActiveRecognition,
   evaluateTurkishResponse,
-  getSharedRecognition,
   isSpeechRecognitionSupported,
   speakText,
-  stopSharedRecognition,
   stopSpeaking,
 } from '../utils/speech';
 import {
@@ -329,7 +329,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       window.clearTimeout(watchdogRef.current);
       watchdogRef.current = null;
     }
-    stopSharedRecognition();
+    destroyActiveRecognition();
     setIsListening(false);
   };
 
@@ -340,6 +340,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
 
     stopSpeaking();
+    stopVoiceReply();
     setWrongFeedback(null);
 
     if (!isSpeechRecognitionSupported()) {
@@ -351,7 +352,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       return;
     }
 
-    const recognition = getSharedRecognition(recLang);
+    const recognition = createFreshRecognition(recLang);
     if (!recognition) return;
 
     let latestSpoken = '';
@@ -410,14 +411,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     try {
       recognition.start();
     } catch {
-      stopSharedRecognition();
-      window.setTimeout(() => {
-        try {
-          recognition.start();
-        } catch {
-          stopVoiceReply();
-        }
-      }, 250);
+      stopVoiceReply();
     }
   };
 

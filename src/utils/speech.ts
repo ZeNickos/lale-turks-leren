@@ -33,36 +33,83 @@ export function isIosDevice(): boolean {
   );
 }
 
-// Single reusable SpeechRecognition instance!
-// On iOS Safari / WebKit, creating a 2nd `new webkitSpeechRecognition()` silently fails to capture audio.
-// Reusing ONE instance across words fixes 2nd/3rd/4th attempts on iPhone!
+// Isolated per-tap SpeechRecognition manager!
+// On iOS Safari, calling .stop() leaves the page's WebKit SpeechRecognition state stuck.
+// Spawning a clean hidden same-origin iframe per tap gives iOS a fresh Window/Document context
+// so you can start, stop, and start again cleanly without keeping the mic permanently open!
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-let sharedRecognition: any = null;
+let activeRecognition: any = null;
+let activeIframe: HTMLIFrameElement | null = null;
+
+export function destroyActiveRecognition(): void {
+  if (activeRecognition) {
+    try {
+      activeRecognition.onstart = null;
+      activeRecognition.onresult = null;
+      activeRecognition.onerror = null;
+      activeRecognition.onend = null;
+      activeRecognition.stop();
+    } catch {
+      // ignore
+    }
+    activeRecognition = null;
+  }
+  if (activeIframe) {
+    try {
+      activeIframe.remove();
+    } catch {
+      // ignore
+    }
+    activeIframe = null;
+  }
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function getSharedRecognition(lang: string, continuous = false): any | null {
+export function createFreshRecognition(lang: string): any | null {
   if (typeof window === 'undefined') return null;
+  destroyActiveRecognition();
+
+  // On iOS, spin up a clean hidden same-origin iframe so WebKit gets a brand-new SpeechRecognition context
+  if (isIosDevice() && typeof document !== 'undefined' && document.body) {
+    try {
+      const iframe = document.createElement('iframe');
+      iframe.style.cssText = 'position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none;';
+      iframe.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(iframe);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const win = iframe.contentWindow as any;
+      const Ctor = win?.SpeechRecognition || win?.webkitSpeechRecognition;
+      if (Ctor) {
+        activeIframe = iframe;
+        const rec = new Ctor();
+        rec.lang = lang;
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.maxAlternatives = 3;
+        activeRecognition = rec;
+        return rec;
+      }
+      iframe.remove();
+    } catch {
+      // fallback to main window
+    }
+  }
+
   const Ctor =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   if (!Ctor) return null;
-  if (!sharedRecognition) {
-    sharedRecognition = new Ctor();
-  }
-  sharedRecognition.lang = lang;
-  sharedRecognition.interimResults = true;
-  sharedRecognition.continuous = continuous;
-  sharedRecognition.maxAlternatives = 3;
-  return sharedRecognition;
+  const rec = new Ctor();
+  rec.lang = lang;
+  rec.interimResults = true;
+  rec.continuous = false;
+  rec.maxAlternatives = 3;
+  activeRecognition = rec;
+  return rec;
 }
 
 export function stopSharedRecognition(): void {
-  if (!sharedRecognition) return;
-  try {
-    sharedRecognition.stop();
-  } catch {
-    // ignore
-  }
+  destroyActiveRecognition();
 }
 
 export function stopSpeaking(): void {
