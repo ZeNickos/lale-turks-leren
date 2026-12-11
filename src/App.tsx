@@ -115,6 +115,8 @@ export function App() {
     loadMySyncCode(loadGlobalUserName() || progress.userName)
   );
   const [mySyncStatus, setMySyncStatus] = useState<'idle' | 'connecting' | 'synced' | 'error'>('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [syncingNow, setSyncingNow] = useState(false);
   const [partnerLink, setPartnerLink] = useState<PartnerLink | null>(() =>
     loadPartnerLink(loadDirection())
   );
@@ -136,10 +138,76 @@ export function App() {
     saveProgress(progress, direction);
     if (mySyncCode && !applyingCloudRef.current) {
       pushMyProgressToCloud(mySyncCode, direction, progress)
-        .then(() => setMySyncStatus('synced'))
+        .then(() => {
+          setMySyncStatus('synced');
+          setLastSyncedAt(Date.now());
+        })
         .catch(() => setMySyncStatus('error'));
     }
   }, [progress, direction, mySyncCode]);
+
+  // Automatic retry sync when device comes back online or app returns to foreground!
+  const handleForceSyncNow = async (silent = false): Promise<void> => {
+    if (!mySyncCode) return;
+    if (!silent) setSyncingNow(true);
+    setMySyncStatus('connecting');
+    try {
+      const otherDir: LearningDirection = direction === 'nl-tr' ? 'tr-nl' : 'nl-tr';
+      const [activeRes, otherRes] = await Promise.all([
+        connectMyAccountCloud(mySyncCode, direction, loadProgress(direction)),
+        connectMyAccountCloud(mySyncCode, otherDir, loadProgress(otherDir)),
+      ]);
+      saveProgress(otherRes.mergedMine, otherDir);
+      if (activeRes.cloudPartnerLink) {
+        savePartnerLink(direction, activeRes.cloudPartnerLink);
+        setPartnerLink(activeRes.cloudPartnerLink);
+      }
+      applyingCloudRef.current = true;
+      setProgress(activeRes.mergedMine);
+      setMySyncStatus('synced');
+      setLastSyncedAt(Date.now());
+      setTimeout(() => {
+        applyingCloudRef.current = false;
+      }, 150);
+      if (!silent) {
+        showToast(
+          direction === 'tr-nl'
+            ? '☁️ Tüm ilerlemen bulutla senkronize edildi!'
+            : '☁️ Je voortgang is volledig gesynchroniseerd!'
+        );
+      }
+    } catch {
+      setMySyncStatus('error');
+      if (!silent) {
+        showToast(
+          direction === 'tr-nl'
+            ? '⚠️ Buluta ulaşılamadı. İnternetini kontrol et.'
+            : '⚠️ Kan de cloud niet bereiken. Controleer je internet.'
+        );
+      }
+    } finally {
+      if (!silent) setSyncingNow(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!mySyncCode) return;
+    const onOnline = () => {
+      handleForceSyncNow(true).catch(() => {});
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        handleForceSyncNow(true).catch(() => {});
+      }
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mySyncCode, direction]);
 
   // 1. Real-time personal account sync across all your own devices (for the active language)
   useEffect(() => {
@@ -169,6 +237,7 @@ export function App() {
         applyingCloudRef.current = true;
         setProgress(mergedMine);
         setMySyncStatus('synced');
+        setLastSyncedAt(Date.now());
         setTimeout(() => {
           applyingCloudRef.current = false;
         }, 120);
@@ -1302,6 +1371,9 @@ export function App() {
             progress={progress}
             mySyncCode={mySyncCode}
             mySyncStatus={mySyncStatus}
+            lastSyncedAt={lastSyncedAt}
+            syncingNow={syncingNow}
+            onForceSyncNow={() => handleForceSyncNow(false)}
             partnerLink={partnerLink}
             partnerSyncStatus={partnerSyncStatus}
             partnerProgress={partnerProgress}

@@ -33,6 +33,9 @@ interface ProgressViewProps {
   progress: UserProgress;
   mySyncCode: string;
   mySyncStatus: 'idle' | 'connecting' | 'synced' | 'error';
+  lastSyncedAt?: number | null;
+  syncingNow?: boolean;
+  onForceSyncNow?: () => void;
   partnerLink: PartnerLink | null;
   partnerSyncStatus: 'idle' | 'connecting' | 'synced' | 'error';
   partnerProgress: UserProgress | null;
@@ -53,6 +56,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   progress,
   mySyncCode,
   mySyncStatus,
+  lastSyncedAt,
+  syncingNow,
+  onForceSyncNow,
   partnerLink,
   partnerSyncStatus,
   partnerProgress,
@@ -308,28 +314,63 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                 : 'Mijn Eigen Sync-Code (voor al jouw apparaten)'}
             </strong>
           </div>
-          <span
-            className="mono-label"
-            style={{
-              background: mySyncStatus === 'synced' ? 'var(--mint-soft)' : '#FFFFFF',
-              color: mySyncStatus === 'synced' ? '#1F5E34' : 'var(--ink)',
-              padding: '3px 9px',
-              borderRadius: 999,
-              fontWeight: 700,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-          >
-            <Cloud size={12} />{' '}
-            {mySyncStatus === 'synced'
-              ? isTr
-                ? 'BULUTTA KAYITLI'
-                : 'GESYNCT IN CLOUD'
-              : mySyncStatus === 'error'
-              ? 'OFFLINE'
-              : 'SYNC...'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span
+              className="mono-label"
+              style={{
+                background:
+                  mySyncStatus === 'synced'
+                    ? 'var(--mint-soft)'
+                    : mySyncStatus === 'error'
+                    ? 'var(--coral-soft)'
+                    : '#FFFFFF',
+                color:
+                  mySyncStatus === 'synced'
+                    ? '#1F5E34'
+                    : mySyncStatus === 'error'
+                    ? '#B03520'
+                    : 'var(--ink)',
+                padding: '3px 9px',
+                borderRadius: 999,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <Cloud size={12} />{' '}
+              {mySyncStatus === 'synced'
+                ? lastSyncedAt
+                  ? `${isTr ? 'KAYITLI' : 'GESYNCT'} • ${new Date(lastSyncedAt).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}`
+                  : isTr
+                  ? 'BULUTTA KAYITLI'
+                  : 'GESYNCT IN CLOUD'
+                : mySyncStatus === 'error'
+                ? 'OFFLINE'
+                : 'SYNC...'}
+            </span>
+            {onForceSyncNow && (
+              <button
+                type="button"
+                className="btn-soft"
+                style={{ padding: '4px 10px', fontSize: 11.5 }}
+                disabled={syncingNow}
+                onClick={onForceSyncNow}
+              >
+                <RefreshCw size={12} />{' '}
+                {syncingNow
+                  ? isTr
+                    ? 'Senkronize...'
+                    : 'Bezig...'
+                  : isTr
+                  ? 'Şimdi senkronize et'
+                  : 'Nu synchroniseren'}
+              </button>
+            )}
+          </div>
         </div>
 
         <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 6, lineHeight: 1.45 }}>
