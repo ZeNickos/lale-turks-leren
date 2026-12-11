@@ -48,10 +48,47 @@ html,
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-cream);
+  /* Subtle warm cotton-paper grain pattern (pure background, zero blur on crisp foreground UI!) */
+  background-image: radial-gradient(rgba(31, 30, 28, 0.035) 1px, transparent 0),
+    radial-gradient(rgba(255, 120, 98, 0.025) 1px, transparent 0);
+  background-size: 22px 22px, 34px 34px;
+  background-position: 0 0, 11px 11px;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+/* Hand-cut paper card tactile shadow */
+.companion-card,
+.lesson-card {
+  box-shadow: 0 3px 0 rgba(27, 26, 24, 0.07);
+}
+
+.category-tile {
+  box-shadow: 0 3px 0 rgba(27, 26, 24, 0.09);
+}
+
+.btn-coral,
+.btn-dark {
+  box-shadow: 0 2.5px 0 rgba(27, 26, 24, 0.16);
+}
+
+.btn-coral:active,
+.btn-dark:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 rgba(27, 26, 24, 0.16);
+}
+
+/* Gentle floating feather accent animation */
+@keyframes dodo-feather-float {
+  0%, 100% { transform: rotate(-12deg) translateY(0); }
+  50% { transform: rotate(-6deg) translateY(-3px); }
+}
+
+.dodo-feather-accent {
+  animation: dodo-feather-float 4.2s ease-in-out infinite;
+  pointer-events: none;
 }
 
 button {

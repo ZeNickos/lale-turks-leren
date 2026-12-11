@@ -37,21 +37,40 @@ export const WordIllustration: React.FC<WordIllustrationProps> = ({
           viewBox="0 0 120 120"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
+          shapeRendering="geometricPrecision"
           style={{ position: 'absolute', inset: 0 }}
         >
-          <circle cx="60" cy="60" r="44" fill={circleFill} stroke="#1F1E1C" strokeWidth="2.8" />
+          {/* Hand-cut organic paper stamp circle (matches Dodo logo aesthetic) */}
+          <path
+            d="M 61 15
+               C 86 14.5, 105.5 34.5, 104.5 60.5
+               C 103.5 86, 84.5 105.5, 59 104.5
+               C 33.5 103.5, 14.5 84.5, 15.5 59
+               C 16.5 33.5, 36 15.5, 61 15 Z"
+            fill={circleFill}
+            stroke="#1B1A18"
+            strokeWidth="3"
+          />
           <circle
             cx="60"
             cy="60"
-            r="37"
+            r="38"
             fill="none"
-            stroke="#1F1E1C"
+            stroke="#1B1A18"
             strokeWidth="1.4"
             strokeDasharray="4 6"
-            opacity="0.32"
+            opacity="0.28"
           />
-          <circle cx="24" cy="28" r="4.5" fill="#FFD466" stroke="#1F1E1C" strokeWidth="2" />
-          <circle cx="96" cy="88" r="3.5" fill="#FF94C2" stroke="#1F1E1C" strokeWidth="1.8" />
+          {/* Tiny hand-cut ink & coral Dodo feather accent on top-right edge */}
+          <path
+            d="M 88 26 C 92 20, 99 16, 106 16 C 105 23, 100 29, 93 31 Z"
+            fill="#1B1A18"
+          />
+          <path
+            d="M 99 19 C 101.5 17, 104 16, 106 16 C 105.8 18.8, 104.8 21.2, 103.2 23 Z"
+            fill="#FF7862"
+          />
+          <circle cx="23" cy="89" r="3.6" fill="#FF7862" />
         </svg>
         <span
           role="img"

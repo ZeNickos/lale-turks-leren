@@ -24,6 +24,7 @@ import {
   UserProgress,
 } from '../types';
 import { LaleMascot } from './LaleMascot';
+import { DodoFeather, DodoFootprint } from './DodoStampIcons';
 import { WordIllustration } from './WordIllustration';
 import { PartnerSyncCard } from './PartnerSyncCard';
 import { speakText } from '../utils/speech';
@@ -188,7 +189,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
 
         {/* Word of the Day */}
-        <div className="wotd-card">
+        <div className="wotd-card" style={{ position: 'relative', overflow: 'hidden' }}>
+          <DodoFeather
+            size={36}
+            className="dodo-feather-accent"
+            style={{ position: 'absolute', top: 10, right: 12, opacity: 0.85 }}
+          />
           <WordIllustration
             name={wordOfTheDay.illustration}
             emoji={wordOfTheDay.emoji}
@@ -531,13 +537,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
           cursor: 'pointer',
         }}
       >
-        <div>
-          <strong style={{ fontSize: 16 }}>
-            📚 {ui.home.chooseCategory} ({CATEGORIES.length})
-          </strong>
-          <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
-            {ui.home.categoryMeta(CATEGORIES.length, vocabList.length)}
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <DodoFootprint size={26} color="#1B1A18" style={{ flexShrink: 0 }} />
+          <div>
+            <strong style={{ fontSize: 16 }}>
+              {ui.home.chooseCategory} ({CATEGORIES.length})
+            </strong>
+            <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+              {ui.home.categoryMeta(CATEGORIES.length, vocabList.length)}
+            </p>
+          </div>
         </div>
         <span className="btn-dark" style={{ padding: '8px 14px', fontSize: 12.5, flexShrink: 0 }}>
           {isTr ? 'Öğren’e git' : 'Naar Leren'} <ArrowRight size={14} />

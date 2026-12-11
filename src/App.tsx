@@ -55,6 +55,7 @@ import {
   subscribePartnerReadOnly,
 } from './utils/firebaseSync';
 import { LaleMascot } from './components/LaleMascot';
+import { DodoMiniHat } from './components/DodoStampIcons';
 import { HomeView } from './components/HomeView';
 import { LearnView } from './components/LearnView';
 import { GrammarAcademyView } from './components/GrammarAcademyView';
@@ -1088,8 +1089,8 @@ export function App() {
           </div>
           <div style={{ marginTop: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: levelInfo.accentColor }}>
-              <strong>
-                {levelInfo.badgeEmoji} Level {levelInfo.level}
+              <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <DodoMiniHat size={16} /> Level {levelInfo.level}
               </strong>
               <span className="mono-label" style={{ color: levelInfo.accentColor }}>
                 {levelInfo.currentLevelXp}/{levelInfo.nextLevelXp} XP
@@ -1131,7 +1132,7 @@ export function App() {
             }}
             title={`Level ${levelInfo.level} • ${progress.xp} XP`}
           >
-            {levelInfo.badgeEmoji} Lvl {levelInfo.level}
+            <DodoMiniHat size={15} /> Lvl {levelInfo.level}
           </button>
           <div className="stat-pill streak" style={{ padding: '5px 9px', fontSize: 12, whiteSpace: 'nowrap' }}>
             <Flame size={13} fill="#FF7862" />
