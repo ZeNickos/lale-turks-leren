@@ -1,6 +1,39 @@
 import { LearningDirection, UserProgress } from '../types';
 
 const DIRECTION_KEY = 'dodo_learning_direction_v1';
+const GLOBAL_NAME_KEY = 'dodo_global_username_v1';
+
+export function loadGlobalUserName(): string {
+  try {
+    const direct = localStorage.getItem(GLOBAL_NAME_KEY);
+    if (direct && direct.trim()) return direct.trim();
+    // Migrate seamlessly from either existing progress key if present
+    for (const key of ['lale_turks_progress_v1', 'dodo_dutch_progress_v1']) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as Partial<UserProgress>;
+      if (parsed?.userName && parsed.userName.trim()) {
+        const found = parsed.userName.trim();
+        localStorage.setItem(GLOBAL_NAME_KEY, found);
+        return found;
+      }
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveGlobalUserName(name: string): void {
+  try {
+    const clean = name.trim();
+    if (clean) {
+      localStorage.setItem(GLOBAL_NAME_KEY, clean);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 function getStorageKeys(dir: LearningDirection) {
   if (dir === 'tr-nl') {
@@ -136,11 +169,19 @@ export function getDefaultProgress(): UserProgress {
 }
 
 export function loadProgress(dir: LearningDirection = 'nl-tr'): UserProgress {
+  const globalName = loadGlobalUserName();
   try {
     const keys = getStorageKeys(dir);
     const raw = localStorage.getItem(keys.main) || localStorage.getItem(keys.backup);
-    if (!raw) return getDefaultProgress();
+    if (!raw) {
+      const base = getDefaultProgress();
+      return globalName
+        ? { ...base, userName: globalName, onboarded: true }
+        : base;
+    }
     const parsed = JSON.parse(raw) as UserProgress;
+    const resolvedName = globalName || parsed.userName || '';
+    const resolvedOnboarded = Boolean(parsed.onboarded || globalName);
     const today = getTodayKey();
 
     if (parsed.dailyCounts?.date !== today) {
@@ -160,6 +201,8 @@ export function loadProgress(dir: LearningDirection = 'nl-tr'): UserProgress {
       return {
         ...getDefaultProgress(),
         ...parsed,
+        userName: resolvedName,
+        onboarded: resolvedOnboarded,
         streak: nextStreak,
         lastActiveDate: today,
         dailyCounts: {
@@ -176,9 +219,14 @@ export function loadProgress(dir: LearningDirection = 'nl-tr'): UserProgress {
     return {
       ...getDefaultProgress(),
       ...parsed,
+      userName: resolvedName,
+      onboarded: resolvedOnboarded,
     };
   } catch {
-    return getDefaultProgress();
+    const base = getDefaultProgress();
+    return globalName
+      ? { ...base, userName: globalName, onboarded: true }
+      : base;
   }
 }
 

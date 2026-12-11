@@ -1,18 +1,24 @@
 import React, { useRef, useState } from 'react';
 import {
   Award,
+  Check,
+  Cloud,
+  Copy,
   Download,
   Flame,
+  KeyRound,
   Mic,
   ShieldCheck,
   Sparkles,
   Star,
   Trophy,
   Upload,
+  User,
 } from 'lucide-react';
 import { CATEGORIES, getVocabForDirection } from '../data/curriculum';
 import { LearningDirection, PartnerNote, UserProgress } from '../types';
 import { getLevelInfo } from '../utils/storage';
+import { normalizeSyncCode, PartnerLink } from '../utils/firebaseSync';
 import { getCategoryDisplay, getUiText } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
 import { PartnerSyncCard } from './PartnerSyncCard';
@@ -20,12 +26,16 @@ import { PartnerSyncCard } from './PartnerSyncCard';
 interface ProgressViewProps {
   direction: LearningDirection;
   progress: UserProgress;
-  coupleCode: string;
-  syncStatus: 'idle' | 'connecting' | 'synced' | 'error';
+  mySyncCode: string;
+  mySyncStatus: 'idle' | 'connecting' | 'synced' | 'error';
+  partnerLink: PartnerLink | null;
+  partnerSyncStatus: 'idle' | 'connecting' | 'synced' | 'error';
   partnerProgress: UserProgress | null;
   latestNote: PartnerNote | null;
-  onConnectCode: (code: string) => void;
-  onDisconnectCode: () => void;
+  onChangeMySyncCode: (code: string) => void;
+  onChangeGlobalName: (name: string) => void;
+  onConnectPartner: (link: PartnerLink) => void;
+  onDisconnectPartner: () => void;
   onSendPartnerNote: (targetText: string, nativeText: string) => void;
   onRestoreProgress?: (restored: UserProgress) => void;
 }
@@ -33,12 +43,16 @@ interface ProgressViewProps {
 export const ProgressView: React.FC<ProgressViewProps> = ({
   direction,
   progress,
-  coupleCode,
-  syncStatus,
+  mySyncCode,
+  mySyncStatus,
+  partnerLink,
+  partnerSyncStatus,
   partnerProgress,
   latestNote,
-  onConnectCode,
-  onDisconnectCode,
+  onChangeMySyncCode,
+  onChangeGlobalName,
+  onConnectPartner,
+  onDisconnectPartner,
   onSendPartnerNote,
   onRestoreProgress,
 }) => {
@@ -46,6 +60,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   const vocabList = getVocabForDirection(direction);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [syncInput, setSyncInput] = useState(mySyncCode);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [nameEdit, setNameEdit] = useState(progress.userName || '');
 
   const handleDownloadBackup = () => {
     const blob = new Blob([JSON.stringify(progress, null, 2)], {
@@ -145,16 +162,182 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
         </h1>
       </div>
 
+      {/* Personal Account & Cross-Device Sync Settings (separate from Partner Code!) */}
+      <div
+        className="companion-card"
+        style={{ marginBottom: 16, padding: '18px 20px', background: 'var(--blue-soft)' }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <KeyRound size={20} color="#1A4B7A" />
+            <strong style={{ fontSize: 15.5 }}>
+              {isTr
+                ? 'Kişisel Hesap & Cihazlar Arası Senkronizasyon Kodun'
+                : 'Mijn Eigen Sync-Code (voor al jouw apparaten)'}
+            </strong>
+          </div>
+          <span
+            className="mono-label"
+            style={{
+              background: mySyncStatus === 'synced' ? 'var(--mint-soft)' : '#FFFFFF',
+              color: mySyncStatus === 'synced' ? '#1F5E34' : 'var(--ink)',
+              padding: '3px 9px',
+              borderRadius: 999,
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <Cloud size={12} />{' '}
+            {mySyncStatus === 'synced'
+              ? isTr
+                ? 'BULUTTA KAYITLI'
+                : 'GESYNCT IN CLOUD'
+              : mySyncStatus === 'error'
+              ? 'OFFLINE'
+              : 'SYNC...'}
+          </span>
+        </div>
+
+        <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 6, lineHeight: 1.45 }}>
+          {isTr
+            ? 'Bu kod sadece SENİN tüm dillerdeki ilerlemeni telefon, tablet ve bilgisayar arasında senkronize eder. Partner kodundan tamamen ayrıdır — sadece sen değiştirebilirsin!'
+            : 'Deze code synchroniseert alleen JOUW eigen voortgang voor álle talen tussen je telefoon, laptop en tablet. Volledig los van de partnercode — niemand anders kan jouw voortgang aanpassen!'}
+        </p>
+
+        {/* Display & Copy current personal code */}
+        <div
+          style={{
+            marginTop: 10,
+            padding: '10px 14px',
+            borderRadius: 14,
+            background: '#FFFFFF',
+            border: '1.5px solid var(--border-ink)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: 13 }}>
+            {isTr ? 'Aktif kişisel kodun:' : 'Jouw actieve Sync-Code:'}{' '}
+            <strong style={{ fontFamily: 'monospace', fontSize: 15, color: '#1A4B7A' }}>
+              {mySyncCode}
+            </strong>
+          </span>
+          <button
+            type="button"
+            className="btn-soft"
+            style={{ padding: '6px 12px', fontSize: 12 }}
+            onClick={() => {
+              if (navigator.clipboard) {
+                navigator.clipboard.writeText(mySyncCode).catch(() => {});
+              }
+              setCopiedCode(true);
+              setTimeout(() => setCopiedCode(false), 1800);
+            }}
+          >
+            {copiedCode ? <Check size={13} color="#1F5E34" /> : <Copy size={13} />}{' '}
+            {copiedCode
+              ? isTr
+                ? 'Kopyalandı!'
+                : 'Gekopieerd!'
+              : isTr
+              ? 'Kodu kopyala'
+              : 'Kopieer code'}
+          </button>
+        </div>
+
+        {/* Enter existing personal code on another device */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const clean = normalizeSyncCode(syncInput);
+            if (clean.length < 4) return;
+            onChangeMySyncCode(clean);
+          }}
+          style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}
+        >
+          <input
+            type="text"
+            className="search-input"
+            style={{ flex: 1, minWidth: 180, paddingLeft: 14, fontSize: 13.5 }}
+            placeholder={
+              isTr
+                ? 'Başka cihazdaki kendi kodunu gir...'
+                : 'Eigen code van ander apparaat invoeren...'
+            }
+            value={syncInput}
+            onChange={(e) => setSyncInput(e.target.value)}
+          />
+          <button
+            type="submit"
+            className="btn-dark"
+            style={{ padding: '9px 15px', fontSize: 12.5 }}
+            disabled={normalizeSyncCode(syncInput).length < 4 || normalizeSyncCode(syncInput) === mySyncCode}
+          >
+            {isTr ? 'Kendi kodumu bağla' : 'Eigen code koppelen'}
+          </button>
+        </form>
+
+        {/* Global Name setting (shared across all languages!) */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!nameEdit.trim()) return;
+            onChangeGlobalName(nameEdit.trim());
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginTop: 12,
+            paddingTop: 12,
+            borderTop: '1px solid rgba(31,30,28,0.1)',
+            flexWrap: 'wrap',
+          }}
+        >
+          <User size={16} color="#1A4B7A" />
+          <input
+            type="text"
+            className="search-input"
+            style={{ flex: 1, minWidth: 160, padding: '8px 12px', fontSize: 13.5 }}
+            placeholder={isTr ? 'Adın (tüm diller için)' : 'Jouw naam (voor alle talen)'}
+            value={nameEdit}
+            onChange={(e) => setNameEdit(e.target.value)}
+          />
+          <button
+            type="submit"
+            className="btn-soft"
+            style={{ padding: '8px 13px', fontSize: 12.5, background: '#FFFFFF' }}
+            disabled={!nameEdit.trim() || nameEdit.trim() === (progress.userName || '')}
+          >
+            {isTr ? 'Adımı kaydet' : 'Naam opslaan'}
+          </button>
+        </form>
+      </div>
+
       <div style={{ marginBottom: 18 }}>
         <PartnerSyncCard
           direction={direction}
-          coupleCode={coupleCode}
-          syncStatus={syncStatus}
+          mySyncCode={mySyncCode}
+          partnerLink={partnerLink}
+          partnerSyncStatus={partnerSyncStatus}
           myProgress={progress}
           partnerProgress={partnerProgress}
           latestNote={latestNote}
-          onConnectCode={onConnectCode}
-          onDisconnect={onDisconnectCode}
+          onConnectPartner={onConnectPartner}
+          onDisconnectPartner={onDisconnectPartner}
           onSendNote={onSendPartnerNote}
         />
       </div>

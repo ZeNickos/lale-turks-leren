@@ -34,15 +34,18 @@ import {
   resolveVocabItem,
 } from '../utils/i18n';
 
+import { PartnerLink } from '../utils/firebaseSync';
+
 interface HomeViewProps {
   direction: LearningDirection;
   progress: UserProgress;
-  coupleCode: string;
-  syncStatus: 'idle' | 'connecting' | 'synced' | 'error';
+  mySyncCode: string;
+  partnerLink: PartnerLink | null;
+  partnerSyncStatus: 'idle' | 'connecting' | 'synced' | 'error';
   partnerProgress: UserProgress | null;
   latestNote: PartnerNote | null;
-  onConnectCode: (code: string) => void;
-  onDisconnectCode: () => void;
+  onConnectPartner: (link: PartnerLink) => void;
+  onDisconnectPartner: () => void;
   onSendPartnerNote: (targetText: string, nativeText: string) => void;
   onSrsReview: (wordId: string, remembered: boolean) => void;
   onJumpToLearn: (categoryId: CategoryId, mode: LearnMode) => void;
@@ -56,12 +59,13 @@ interface HomeViewProps {
 export const HomeView: React.FC<HomeViewProps> = ({
   direction,
   progress,
-  coupleCode,
-  syncStatus,
+  mySyncCode,
+  partnerLink,
+  partnerSyncStatus,
   partnerProgress,
   latestNote,
-  onConnectCode,
-  onDisconnectCode,
+  onConnectPartner,
+  onDisconnectPartner,
   onSendPartnerNote,
   onSrsReview,
   onJumpToLearn,
@@ -228,16 +232,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {/* Live Partner Progress & Cloud Sync Card */}
+      {/* Live Partner Progress & Cloud Sync Card (100% read-only per language!) */}
       <PartnerSyncCard
         direction={direction}
-        coupleCode={coupleCode}
-        syncStatus={syncStatus}
+        mySyncCode={mySyncCode}
+        partnerLink={partnerLink}
+        partnerSyncStatus={partnerSyncStatus}
         myProgress={progress}
         partnerProgress={partnerProgress}
         latestNote={latestNote}
-        onConnectCode={onConnectCode}
-        onDisconnect={onDisconnectCode}
+        onConnectPartner={onConnectPartner}
+        onDisconnectPartner={onDisconnectPartner}
         onSendNote={onSendPartnerNote}
       />
 

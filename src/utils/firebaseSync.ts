@@ -21,9 +21,15 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-const COUPLE_CODE_KEY = 'dodo_couple_code_v1';
+const MY_SYNC_CODE_KEY = 'dodo_my_sync_code_v1';
+const PARTNER_LINK_KEY_PREFIX = 'dodo_partner_link_v2_';
 
-export function normalizeCoupleCode(raw: string): string {
+export interface PartnerLink {
+  code: string;
+  partnerLang: LearningDirection; // Which language track of the partner you follow (can be same or different!)
+}
+
+export function normalizeSyncCode(raw: string): string {
   return raw
     .toLowerCase()
     .trim()
@@ -31,21 +37,73 @@ export function normalizeCoupleCode(raw: string): string {
     .slice(0, 32);
 }
 
-export function loadCoupleCode(): string {
+// Keep alias for compatibility
+export const normalizeCoupleCode = normalizeSyncCode;
+
+export function generatePersonalSyncCode(userName?: string): string {
+  const base = normalizeSyncCode(userName || 'dodo').slice(0, 10) || 'dodo';
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  return `${base}-${rand}`;
+}
+
+export function loadMySyncCode(userName?: string): string {
   try {
-    return localStorage.getItem(COUPLE_CODE_KEY) || '';
+    const existing = localStorage.getItem(MY_SYNC_CODE_KEY);
+    if (existing && existing.length >= 4) return existing;
+    const generated = generatePersonalSyncCode(userName);
+    localStorage.setItem(MY_SYNC_CODE_KEY, generated);
+    return generated;
   } catch {
-    return '';
+    return generatePersonalSyncCode(userName);
   }
 }
 
-export function saveCoupleCode(code: string): void {
+export function saveMySyncCode(code: string): string {
+  const clean = normalizeSyncCode(code);
   try {
-    const clean = normalizeCoupleCode(code);
-    if (clean) {
-      localStorage.setItem(COUPLE_CODE_KEY, clean);
+    if (clean && clean.length >= 4) {
+      localStorage.setItem(MY_SYNC_CODE_KEY, clean);
+    }
+  } catch {
+    // ignore
+  }
+  return clean;
+}
+
+/**
+ * Each learning direction ('nl-tr' and 'tr-nl') has its OWN independent read-only partner link!
+ * Switching languages NEVER disconnects or overwrites your partner!
+ */
+export function loadPartnerLink(myDir: LearningDirection): PartnerLink | null {
+  try {
+    const raw = localStorage.getItem(`${PARTNER_LINK_KEY_PREFIX}${myDir}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PartnerLink;
+    if (parsed?.code && parsed.code.length >= 4) {
+      return {
+        code: normalizeSyncCode(parsed.code),
+        partnerLang: parsed.partnerLang === 'tr-nl' ? 'tr-nl' : 'nl-tr',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePartnerLink(myDir: LearningDirection, link: PartnerLink | null): void {
+  try {
+    const key = `${PARTNER_LINK_KEY_PREFIX}${myDir}`;
+    if (!link || !normalizeSyncCode(link.code)) {
+      localStorage.removeItem(key);
     } else {
-      localStorage.removeItem(COUPLE_CODE_KEY);
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          code: normalizeSyncCode(link.code),
+          partnerLang: link.partnerLang,
+        })
+      );
     }
   } catch {
     // ignore
@@ -56,8 +114,13 @@ function fieldForDirection(dir: LearningDirection): 'nl_tr' | 'tr_nl' {
   return dir === 'tr-nl' ? 'tr_nl' : 'nl_tr';
 }
 
-function partnerFieldForDirection(dir: LearningDirection): 'nl_tr' | 'tr_nl' {
-  return dir === 'tr-nl' ? 'nl_tr' : 'tr_nl';
+function userDocId(syncCode: string): string {
+  return `user_${normalizeSyncCode(syncCode)}`;
+}
+
+function notesDocId(codeA: string, codeB: string): string {
+  const sorted = [normalizeSyncCode(codeA), normalizeSyncCode(codeB)].sort();
+  return `notes_${sorted[0]}_${sorted[1]}`;
 }
 
 /**
@@ -153,97 +216,134 @@ export function mergeProgress(
   };
 }
 
-export interface CoupleCloudSnapshot {
-  myCloudProgress: UserProgress | null;
-  partnerProgress: UserProgress | null;
-  latestNote: PartnerNote | null;
-}
-
-export async function sendPartnerNoteToCloud(
-  coupleCode: string,
-  note: PartnerNote
-): Promise<void> {
-  const clean = normalizeCoupleCode(coupleCode);
-  if (!clean) return;
-  const ref = doc(db, 'couples', clean);
-  await setDoc(ref, { latestNote: note }, { merge: true });
-}
-
-/**
- * Push current direction's progress to Firestore under couples/{coupleCode}
- */
-export async function pushProgressToCloud(
-  coupleCode: string,
+// ============================================
+// 1. PERSONAL ACCOUNT SYNC (Own devices, ALL languages — ONLY YOU WRITE HERE!)
+// ============================================
+export async function pushMyProgressToCloud(
+  mySyncCode: string,
   dir: LearningDirection,
   progress: UserProgress
 ): Promise<void> {
-  const clean = normalizeCoupleCode(coupleCode);
-  if (!clean) return;
-  const ref = doc(db, 'couples', clean);
+  const clean = normalizeSyncCode(mySyncCode);
+  if (!clean || clean.length < 4) return;
+  const ref = doc(db, 'couples', userDocId(clean));
   const field = fieldForDirection(dir);
   await setDoc(
     ref,
     {
+      userName: progress.userName || '',
       [field]: {
         ...progress,
         updatedAt: Date.now(),
       },
+      updatedAt: Date.now(),
     },
     { merge: true }
   );
 }
 
-/**
- * Fetch once and merge on initial couple connection
- */
-export async function connectAndMergeCloud(
-  coupleCode: string,
+export async function connectMyAccountCloud(
+  mySyncCode: string,
   dir: LearningDirection,
   localProgress: UserProgress
-): Promise<{ mergedMine: UserProgress; partner: UserProgress | null }> {
-  const clean = normalizeCoupleCode(coupleCode);
-  const ref = doc(db, 'couples', clean);
+): Promise<{ mergedMine: UserProgress; cloudUserName?: string }> {
+  const clean = normalizeSyncCode(mySyncCode);
+  if (!clean || clean.length < 4) return { mergedMine: localProgress };
+  const ref = doc(db, 'couples', userDocId(clean));
   const snap = await getDoc(ref);
   const data = snap.exists() ? snap.data() : {};
 
   const myField = fieldForDirection(dir);
-  const partnerField = partnerFieldForDirection(dir);
-
   const cloudMine = (data?.[myField] as UserProgress | undefined) || null;
-  const partner = (data?.[partnerField] as UserProgress | undefined) || null;
+  const cloudUserName = (data?.userName as string | undefined) || cloudMine?.userName || '';
 
-  const mergedMine = mergeProgress(localProgress, cloudMine);
-  await pushProgressToCloud(clean, dir, mergedMine);
-
-  return { mergedMine, partner };
+  const mergedMine = mergeProgress(
+    { ...localProgress, userName: localProgress.userName || cloudUserName },
+    cloudMine
+  );
+  await pushMyProgressToCloud(clean, dir, mergedMine);
+  return { mergedMine, cloudUserName };
 }
 
-/**
- * Subscribe to real-time updates for both your own cross-device progress and your partner's progress!
- */
-export function subscribeCoupleProgress(
-  coupleCode: string,
+export function subscribeMyAccountProgress(
+  mySyncCode: string,
   dir: LearningDirection,
-  onUpdate: (snapshot: CoupleCloudSnapshot) => void,
+  onUpdate: (myCloudProgress: UserProgress | null, cloudUserName?: string) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const clean = normalizeCoupleCode(coupleCode);
-  const ref = doc(db, 'couples', clean);
+  const clean = normalizeSyncCode(mySyncCode);
+  if (!clean || clean.length < 4) return () => {};
+  const ref = doc(db, 'couples', userDocId(clean));
   const myField = fieldForDirection(dir);
-  const partnerField = partnerFieldForDirection(dir);
 
   return onSnapshot(
     ref,
     (snap) => {
       const data = snap.exists() ? snap.data() : {};
-      onUpdate({
-        myCloudProgress: (data?.[myField] as UserProgress | undefined) || null,
-        partnerProgress: (data?.[partnerField] as UserProgress | undefined) || null,
-        latestNote: (data?.latestNote as PartnerNote | undefined) || null,
-      });
+      const cloudMine = (data?.[myField] as UserProgress | undefined) || null;
+      const cloudUserName = (data?.userName as string | undefined) || cloudMine?.userName;
+      onUpdate(cloudMine, cloudUserName);
     },
-    (err) => {
-      onError?.(err);
-    }
+    (err) => onError?.(err)
   );
+}
+
+// ============================================
+// 2. READ-ONLY PARTNER FOLLOWING (Per language — NEVER writes to partner's document!)
+// ============================================
+export function subscribePartnerReadOnly(
+  partnerLink: PartnerLink,
+  onUpdate: (partnerProgress: UserProgress | null, partnerName?: string) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const clean = normalizeSyncCode(partnerLink.code);
+  if (!clean || clean.length < 4) return () => {};
+  const ref = doc(db, 'couples', userDocId(clean));
+  const targetField = fieldForDirection(partnerLink.partnerLang);
+
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onUpdate(null);
+        return;
+      }
+      const data = snap.data();
+      const prog = (data?.[targetField] as UserProgress | undefined) || null;
+      const name = (data?.userName as string | undefined) || prog?.userName;
+      onUpdate(prog ? { ...prog, userName: prog.userName || name || '' } : null, name);
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export function subscribePartnerNotes(
+  mySyncCode: string,
+  partnerCode: string,
+  onNote: (note: PartnerNote | null) => void
+): Unsubscribe {
+  const cleanA = normalizeSyncCode(mySyncCode);
+  const cleanB = normalizeSyncCode(partnerCode);
+  if (!cleanA || !cleanB || cleanA.length < 4 || cleanB.length < 4) return () => {};
+  const ref = doc(db, 'couples', notesDocId(cleanA, cleanB));
+  return onSnapshot(
+    ref,
+    (snap) => {
+      const data = snap.exists() ? snap.data() : {};
+      onNote((data?.latestNote as PartnerNote | undefined) || null);
+    },
+    () => {}
+  );
+}
+
+export async function sendPartnerNoteToCloud(
+  mySyncCode: string,
+  partnerCode: string,
+  note: PartnerNote
+): Promise<void> {
+  const cleanA = normalizeSyncCode(mySyncCode);
+  const cleanB = normalizeSyncCode(partnerCode);
+  if (!cleanA || !cleanB || cleanA.length < 4 || cleanB.length < 4) return;
+  const ref = doc(db, 'couples', notesDocId(cleanA, cleanB));
+  await setDoc(ref, { latestNote: note, updatedAt: Date.now() }, { merge: true });
 }

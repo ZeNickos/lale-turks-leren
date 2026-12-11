@@ -21,9 +21,11 @@ import {
 import {
   getLevelInfo,
   loadDirection,
+  loadGlobalUserName,
   loadProgress,
   requestPersistentStorage,
   saveDirection,
+  saveGlobalUserName,
   saveProgress,
   updateGrammarSynthesisSrs,
   updateSrsMap,
@@ -32,13 +34,18 @@ import { getVocabForDirection } from './data/curriculum';
 import { getUiText } from './utils/i18n';
 import { stopSpeaking } from './utils/speech';
 import {
-  connectAndMergeCloud,
-  loadCoupleCode,
+  connectMyAccountCloud,
+  loadMySyncCode,
+  loadPartnerLink,
   mergeProgress,
-  pushProgressToCloud,
-  saveCoupleCode,
+  PartnerLink,
+  pushMyProgressToCloud,
+  saveMySyncCode,
+  savePartnerLink,
   sendPartnerNoteToCloud,
-  subscribeCoupleProgress,
+  subscribeMyAccountProgress,
+  subscribePartnerNotes,
+  subscribePartnerReadOnly,
 } from './utils/firebaseSync';
 import { LaleMascot } from './components/LaleMascot';
 import { HomeView } from './components/HomeView';
@@ -80,10 +87,18 @@ export function App() {
     }
   });
   const [toast, setToast] = useState<string | null>(null);
-  const [nameInput, setNameInput] = useState(progress.userName || '');
-  const [onboardingStep, setOnboardingStep] = useState<'language' | 'name'>('language');
-  const [coupleCode, setCoupleCode] = useState<string>(() => loadCoupleCode());
-  const [syncStatus, setSyncStatus] = useState<'idle' | 'connecting' | 'synced' | 'error'>('idle');
+  const [nameInput, setNameInput] = useState(() => loadGlobalUserName() || progress.userName || '');
+  const [onboardingStep, setOnboardingStep] = useState<'name' | 'language'>(() =>
+    loadGlobalUserName() ? 'language' : 'name'
+  );
+  const [mySyncCode, setMySyncCode] = useState<string>(() =>
+    loadMySyncCode(loadGlobalUserName() || progress.userName)
+  );
+  const [mySyncStatus, setMySyncStatus] = useState<'idle' | 'connecting' | 'synced' | 'error'>('idle');
+  const [partnerLink, setPartnerLink] = useState<PartnerLink | null>(() =>
+    loadPartnerLink(loadDirection())
+  );
+  const [partnerSyncStatus, setPartnerSyncStatus] = useState<'idle' | 'connecting' | 'synced' | 'error'>('idle');
   const [partnerProgress, setPartnerProgress] = useState<UserProgress | null>(null);
   const [latestNote, setLatestNote] = useState<PartnerNote | null>(null);
   const [chatSubTab, setChatSubTab] = useState<'dialogues' | 'stories'>('dialogues');
@@ -96,48 +111,50 @@ export function App() {
     requestPersistentStorage();
   }, []);
 
-  // Save locally + push to Firebase Cloud whenever progress changes
+  // Save locally + push ONLY your own progress to YOUR personal cloud account (never touches partner!)
   useEffect(() => {
     saveProgress(progress, direction);
-    if (coupleCode && !applyingCloudRef.current) {
-      pushProgressToCloud(coupleCode, direction, progress).catch(() => {});
+    if (mySyncCode && !applyingCloudRef.current) {
+      pushMyProgressToCloud(mySyncCode, direction, progress).catch(() => {});
     }
-  }, [progress, direction, coupleCode]);
+  }, [progress, direction, mySyncCode]);
 
-  // Real-time Firestore listener for both your cross-device progress and your partner's progress
+  // 1. Real-time personal account sync across all your own devices (for the active language)
   useEffect(() => {
-    if (!coupleCode) {
-      setSyncStatus('idle');
-      setPartnerProgress(null);
+    if (!mySyncCode) {
+      setMySyncStatus('idle');
       return;
     }
 
-    setSyncStatus('connecting');
+    setMySyncStatus('connecting');
     let cancelled = false;
 
-    connectAndMergeCloud(coupleCode, direction, loadProgress(direction))
-      .then(({ mergedMine, partner }) => {
+    connectMyAccountCloud(mySyncCode, direction, loadProgress(direction))
+      .then(({ mergedMine, cloudUserName }) => {
         if (cancelled) return;
+        if (cloudUserName && !loadGlobalUserName()) {
+          saveGlobalUserName(cloudUserName);
+        }
         applyingCloudRef.current = true;
         setProgress(mergedMine);
-        setPartnerProgress(partner);
-        setSyncStatus('synced');
+        setMySyncStatus('synced');
         setTimeout(() => {
           applyingCloudRef.current = false;
         }, 120);
       })
       .catch(() => {
-        if (!cancelled) setSyncStatus('error');
+        if (!cancelled) setMySyncStatus('error');
       });
 
-    const unsub = subscribeCoupleProgress(
-      coupleCode,
+    const unsub = subscribeMyAccountProgress(
+      mySyncCode,
       direction,
-      ({ myCloudProgress, partnerProgress: pProg, latestNote: note }) => {
+      (myCloudProgress, cloudUserName) => {
         if (cancelled) return;
-        setPartnerProgress(pProg);
-        setLatestNote(note);
-        setSyncStatus('synced');
+        setMySyncStatus('synced');
+        if (cloudUserName && !loadGlobalUserName()) {
+          saveGlobalUserName(cloudUserName);
+        }
         if (myCloudProgress) {
           setProgress((prev) => {
             const merged = mergeProgress(prev, myCloudProgress);
@@ -145,7 +162,8 @@ export function App() {
               merged.xp !== prev.xp ||
               merged.streak !== prev.streak ||
               merged.learnedWordIds.length !== prev.learnedWordIds.length ||
-              merged.spokenWordIds.length !== prev.spokenWordIds.length;
+              merged.spokenWordIds.length !== prev.spokenWordIds.length ||
+              (merged.completedGrammarIds?.length || 0) !== (prev.completedGrammarIds?.length || 0);
             if (!changed) return prev;
             applyingCloudRef.current = true;
             setTimeout(() => {
@@ -156,7 +174,7 @@ export function App() {
         }
       },
       () => {
-        if (!cancelled) setSyncStatus('error');
+        if (!cancelled) setMySyncStatus('error');
       }
     );
 
@@ -164,23 +182,87 @@ export function App() {
       cancelled = true;
       unsub();
     };
-  }, [coupleCode, direction]);
+  }, [mySyncCode, direction]);
 
-  const handleConnectCode = (code: string) => {
-    saveCoupleCode(code);
-    setCoupleCode(code);
+  // 2. Real-time READ-ONLY partner subscription (independent per language — NEVER writes to partner!)
+  useEffect(() => {
+    if (!partnerLink) {
+      setPartnerSyncStatus('idle');
+      setPartnerProgress(null);
+      setLatestNote(null);
+      return;
+    }
+
+    setPartnerSyncStatus('connecting');
+    let cancelled = false;
+
+    const unsubPartner = subscribePartnerReadOnly(
+      partnerLink,
+      (pProg) => {
+        if (cancelled) return;
+        setPartnerProgress(pProg);
+        setPartnerSyncStatus('synced');
+      },
+      () => {
+        if (!cancelled) setPartnerSyncStatus('error');
+      }
+    );
+
+    const unsubNotes = subscribePartnerNotes(mySyncCode, partnerLink.code, (note) => {
+      if (!cancelled) setLatestNote(note);
+    });
+
+    return () => {
+      cancelled = true;
+      unsubPartner();
+      unsubNotes();
+    };
+  }, [partnerLink, mySyncCode]);
+
+  const handleChangeMySyncCode = (code: string) => {
+    const clean = saveMySyncCode(code);
+    if (!clean) return;
+    setMySyncCode(clean);
     showToast(
       direction === 'tr-nl'
-        ? `☁️ "${code}" koduyla bağlandı!`
-        : `☁️ Gekoppeld met code "${code}"!`
+        ? `🔑 Kişisel kodun "${clean}" bağlandı!`
+        : `🔑 Jouw eigen Sync-Code "${clean}" is gekoppeld!`
     );
   };
 
-  const handleDisconnectCode = () => {
-    saveCoupleCode('');
-    setCoupleCode('');
+  const handleChangeGlobalName = (newName: string) => {
+    const clean = newName.trim();
+    if (!clean) return;
+    saveGlobalUserName(clean);
+    setNameInput(clean);
+    // Update both languages locally so name is consistent everywhere!
+    const otherDir: LearningDirection = direction === 'nl-tr' ? 'tr-nl' : 'nl-tr';
+    const otherProg = loadProgress(otherDir);
+    saveProgress({ ...otherProg, userName: clean, onboarded: true }, otherDir);
+    setProgress((prev) => ({ ...prev, userName: clean, onboarded: true }));
+    showToast(
+      direction === 'tr-nl'
+        ? `✅ Adın tüm diller için "${clean}" olarak güncellendi!`
+        : `✅ Je naam is voor alle talen gewijzigd naar "${clean}"!`
+    );
+  };
+
+  const handleConnectPartner = (link: PartnerLink) => {
+    savePartnerLink(direction, link);
+    setPartnerLink(link);
+    showToast(
+      direction === 'tr-nl'
+        ? `💛 "${link.code}" takip ediliyor (salt okunur)!`
+        : `💛 Je volgt nu "${link.code}" (alleen-lezen)!`
+    );
+  };
+
+  const handleDisconnectPartner = () => {
+    savePartnerLink(direction, null);
+    setPartnerLink(null);
     setPartnerProgress(null);
-    setSyncStatus('idle');
+    setLatestNote(null);
+    setPartnerSyncStatus('idle');
   };
 
   const showToast = (msg: string) => {
@@ -190,14 +272,28 @@ export function App() {
     }, 2400);
   };
 
+  const handleFinishNameStep = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = nameInput.trim() || 'Friend';
+    saveGlobalUserName(clean);
+    setNameInput(clean);
+    setOnboardingStep('language');
+  };
+
   const handlePickOnboardingLanguage = (chosen: LearningDirection) => {
     stopSpeaking();
+    const globalName = loadGlobalUserName() || nameInput.trim() || 'Friend';
+    saveGlobalUserName(globalName);
     saveDirection(chosen);
-    const nextProgress = loadProgress(chosen);
+    const nextProgress = {
+      ...loadProgress(chosen),
+      userName: globalName,
+      onboarded: true,
+    };
+    saveProgress(nextProgress, chosen);
     setDirection(chosen);
     setProgress(nextProgress);
-    setNameInput(nextProgress.userName || '');
-    setOnboardingStep('name');
+    setPartnerLink(loadPartnerLink(chosen));
   };
 
   const handleToggleDirection = () => {
@@ -207,10 +303,7 @@ export function App() {
     const nextProgress = loadProgress(nextDir);
     setDirection(nextDir);
     setProgress(nextProgress);
-    setNameInput(nextProgress.userName || '');
-    if (!nextProgress.onboarded) {
-      setOnboardingStep('name');
-    }
+    setPartnerLink(loadPartnerLink(nextDir));
     setActiveTab('vandaag');
     showToast(
       nextDir === 'tr-nl'
@@ -242,7 +335,7 @@ export function App() {
   };
 
   const handleSendPartnerNote = (targetText: string, nativeText: string) => {
-    if (!coupleCode) return;
+    if (!partnerLink || !mySyncCode) return;
     const note: PartnerNote = {
       id: `${Date.now()}`,
       fromDir: direction,
@@ -252,7 +345,7 @@ export function App() {
       createdAt: Date.now(),
     };
     setLatestNote(note);
-    sendPartnerNoteToCloud(coupleCode, note).catch(() => {});
+    sendPartnerNoteToCloud(mySyncCode, partnerLink.code, note).catch(() => {});
     showToast(
       direction === 'tr-nl'
         ? '💌 Partnerine gönderildi!'
@@ -467,17 +560,64 @@ export function App() {
         </div>
       )}
 
-      {/* Friendly 2-Step Onboarding Modal (Step 1: Choose Language, Step 2: Name in chosen language) */}
+      {/* Friendly 2-Step Onboarding Modal (Step 1: Global Name in English, Step 2: Choose Language) */}
       {!progress.onboarded && (
         <div className="onboarding-overlay">
-          {onboardingStep === 'language' ? (
+          {onboardingStep === 'name' ? (
+            <form className="onboarding-card" onSubmit={handleFinishNameStep}>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+                <LaleMascot mood="happy" size={110} />
+              </div>
+              <span className="mono-label">WELCOME • WELKOM • HOŞ GELDİN</span>
+              <h1 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
+                Hi! I’m Dodo
+              </h1>
+              <p
+                style={{
+                  fontSize: 14.5,
+                  color: 'var(--ink-muted)',
+                  marginTop: 8,
+                  lineHeight: 1.45,
+                }}
+              >
+                What’s your name? Your name will be saved for all languages!
+              </p>
+              <input
+                type="text"
+                className="search-input"
+                style={{ paddingLeft: 18, marginTop: 18, textAlign: 'center' }}
+                placeholder="Your name..."
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                autoFocus
+              />
+              <button
+                type="submit"
+                className="btn-coral"
+                style={{ width: '100%', marginTop: 14, padding: '14px' }}
+                disabled={!nameInput.trim()}
+              >
+                Continue →
+              </button>
+            </form>
+          ) : (
             <div className="onboarding-card">
+              <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: 4 }}>
+                <button
+                  type="button"
+                  className="btn-soft"
+                  style={{ padding: '5px 11px', fontSize: 12 }}
+                  onClick={() => setOnboardingStep('name')}
+                >
+                  ← Back
+                </button>
+              </div>
               <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
                 <LaleMascot mood="happy" size={104} />
               </div>
-              <span className="mono-label">WELKOM • HOŞ GELDİN</span>
-              <h1 className="serif-title" style={{ fontSize: 28, marginTop: 4 }}>
-                Dodo
+              <span className="mono-label">NICE TO MEET YOU, {(nameInput || 'FRIEND').toUpperCase()}!</span>
+              <h1 className="serif-title" style={{ fontSize: 27, marginTop: 4 }}>
+                Which language?
               </h1>
               <p
                 style={{
@@ -542,59 +682,6 @@ export function App() {
                 </button>
               </div>
             </div>
-          ) : (
-            <form className="onboarding-card" onSubmit={handleFinishOnboarding}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <button
-                  type="button"
-                  className="btn-soft"
-                  style={{ padding: '5px 11px', fontSize: 12 }}
-                  onClick={() => setOnboardingStep('language')}
-                >
-                  ← {direction === 'tr-nl' ? 'Geri' : 'Terug'}
-                </button>
-                <button
-                  type="button"
-                  className="flag-switch-btn"
-                  onClick={handleToggleDirection}
-                >
-                  {ui.switchLabel}
-                </button>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-                <LaleMascot mood="happy" size={110} />
-              </div>
-              <span className="mono-label">{ui.onboarding.eyebrow}</span>
-              <h1 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
-                {ui.onboarding.title}
-              </h1>
-              <p
-                style={{
-                  fontSize: 14.5,
-                  color: 'var(--ink-muted)',
-                  marginTop: 8,
-                  lineHeight: 1.45,
-                }}
-              >
-                {ui.onboarding.body}
-              </p>
-              <input
-                type="text"
-                className="search-input"
-                style={{ paddingLeft: 18, marginTop: 18, textAlign: 'center' }}
-                placeholder={ui.onboarding.placeholder}
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
-                autoFocus
-              />
-              <button
-                type="submit"
-                className="btn-coral"
-                style={{ width: '100%', marginTop: 14, padding: '14px' }}
-              >
-                {ui.onboarding.cta}
-              </button>
-            </form>
           )}
         </div>
       )}
@@ -699,12 +786,13 @@ export function App() {
           <HomeView
             direction={direction}
             progress={progress}
-            coupleCode={coupleCode}
-            syncStatus={syncStatus}
+            mySyncCode={mySyncCode}
+            partnerLink={partnerLink}
+            partnerSyncStatus={partnerSyncStatus}
             partnerProgress={partnerProgress}
             latestNote={latestNote}
-            onConnectCode={handleConnectCode}
-            onDisconnectCode={handleDisconnectCode}
+            onConnectPartner={handleConnectPartner}
+            onDisconnectPartner={handleDisconnectPartner}
             onSendPartnerNote={handleSendPartnerNote}
             onSrsReview={handleSrsReview}
             onJumpToLearn={handleJumpToLearn}
@@ -805,12 +893,16 @@ export function App() {
           <ProgressView
             direction={direction}
             progress={progress}
-            coupleCode={coupleCode}
-            syncStatus={syncStatus}
+            mySyncCode={mySyncCode}
+            mySyncStatus={mySyncStatus}
+            partnerLink={partnerLink}
+            partnerSyncStatus={partnerSyncStatus}
             partnerProgress={partnerProgress}
             latestNote={latestNote}
-            onConnectCode={handleConnectCode}
-            onDisconnectCode={handleDisconnectCode}
+            onChangeMySyncCode={handleChangeMySyncCode}
+            onChangeGlobalName={handleChangeGlobalName}
+            onConnectPartner={handleConnectPartner}
+            onDisconnectPartner={handleDisconnectPartner}
             onSendPartnerNote={handleSendPartnerNote}
             onRestoreProgress={(restored) => {
               setProgress(restored);
