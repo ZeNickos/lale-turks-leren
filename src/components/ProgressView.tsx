@@ -9,8 +9,10 @@ import {
   KeyRound,
   LogOut,
   Mic,
+  Pencil,
   RefreshCw,
   ShieldCheck,
+  Shuffle,
   Sparkles,
   Star,
   Trophy,
@@ -35,6 +37,8 @@ interface ProgressViewProps {
   partnerProgress: UserProgress | null;
   latestNote: PartnerNote | null;
   onSwitchAccountByCode: (code: string) => Promise<string | null>;
+  onClaimNewMySyncCode: (newCode: string) => Promise<string | null>;
+  onGenerateFreshSyncCode: () => Promise<void>;
   onLogoutDevice: () => void;
   onChangeGlobalName: (name: string) => void;
   onConnectPartner: (link: PartnerLink) => void;
@@ -53,6 +57,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   partnerProgress,
   latestNote,
   onSwitchAccountByCode,
+  onClaimNewMySyncCode,
+  onGenerateFreshSyncCode,
   onLogoutDevice,
   onChangeGlobalName,
   onConnectPartner,
@@ -67,6 +73,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   const [syncInput, setSyncInput] = useState('');
   const [switchingAccount, setSwitchingAccount] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const [editingMyCode, setEditingMyCode] = useState(false);
+  const [newCodeInput, setNewCodeInput] = useState('');
+  const [claimingCode, setClaimingCode] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [nameEdit, setNameEdit] = useState(progress.userName || '');
@@ -221,7 +231,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             : 'Deze code synchroniseert alleen JOUW eigen voortgang voor álle talen tussen je telefoon, laptop en tablet. Volledig los van de partnercode — niemand anders kan jouw voortgang aanpassen!'}
         </p>
 
-        {/* Display & Copy current personal code */}
+        {/* Display, Copy, or Change YOUR OWN personal Sync-Code (strictly unique!) */}
         <div
           style={{
             marginTop: 10,
@@ -242,28 +252,135 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
               {mySyncCode}
             </strong>
           </span>
-          <button
-            type="button"
-            className="btn-soft"
-            style={{ padding: '6px 12px', fontSize: 12 }}
-            onClick={() => {
-              if (navigator.clipboard) {
-                navigator.clipboard.writeText(mySyncCode).catch(() => {});
-              }
-              setCopiedCode(true);
-              setTimeout(() => setCopiedCode(false), 1800);
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-soft"
+              style={{ padding: '6px 11px', fontSize: 12 }}
+              onClick={() => {
+                if (navigator.clipboard) {
+                  navigator.clipboard.writeText(mySyncCode).catch(() => {});
+                }
+                setCopiedCode(true);
+                setTimeout(() => setCopiedCode(false), 1800);
+              }}
+            >
+              {copiedCode ? <Check size={13} color="#1F5E34" /> : <Copy size={13} />}{' '}
+              {copiedCode
+                ? isTr
+                  ? 'Kopyalandı!'
+                  : 'Gekopieerd!'
+                : isTr
+                ? 'Kopyala'
+                : 'Kopieer'}
+            </button>
+            <button
+              type="button"
+              className="btn-soft"
+              style={{ padding: '6px 11px', fontSize: 12 }}
+              onClick={() => {
+                setEditingMyCode((v) => !v);
+                setNewCodeInput('');
+                setClaimError(null);
+              }}
+            >
+              <Pencil size={12} /> {isTr ? 'Kodumu değiştir' : 'Eigen code aanpassen'}
+            </button>
+          </div>
+        </div>
+
+        {/* Change own code to a brand-new unique code (blocked if already taken!) */}
+        {editingMyCode && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: '12px 14px',
+              borderRadius: 16,
+              background: '#FFFFFF',
+              border: '1.5px dashed var(--border-ink)',
             }}
           >
-            {copiedCode ? <Check size={13} color="#1F5E34" /> : <Copy size={13} />}{' '}
-            {copiedCode
-              ? isTr
-                ? 'Kopyalandı!'
-                : 'Gekopieerd!'
-              : isTr
-              ? 'Kodu kopyala'
-              : 'Kopieer code'}
-          </button>
-        </div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+              {isTr
+                ? 'Kendi mevcut ilerlemen için yeni ve benzersiz bir kod belirle:'
+                : 'Kies een nieuwe, unieke Sync-Code voor jouw huidige voortgang:'}
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const clean = normalizeSyncCode(newCodeInput);
+                if (clean.length < 4) return;
+                setClaimingCode(true);
+                setClaimError(null);
+                const err = await onClaimNewMySyncCode(clean);
+                if (err) {
+                  setClaimError(err);
+                } else {
+                  setEditingMyCode(false);
+                  setNewCodeInput('');
+                }
+                setClaimingCode(false);
+              }}
+              style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+            >
+              <input
+                type="text"
+                className="search-input"
+                style={{ flex: 1, minWidth: 160, padding: '8px 12px', fontSize: 13.5, fontFamily: 'monospace' }}
+                placeholder={isTr ? 'Yeni benzersiz kod (örn. selin-92)...' : 'Nieuwe unieke code (bijv. nick-92)...'}
+                value={newCodeInput}
+                onChange={(e) => {
+                  setNewCodeInput(e.target.value);
+                  setClaimError(null);
+                }}
+              />
+              <button
+                type="submit"
+                className="btn-coral"
+                style={{ padding: '8px 13px', fontSize: 12.5 }}
+                disabled={claimingCode || normalizeSyncCode(newCodeInput).length < 4}
+              >
+                {claimingCode
+                  ? isTr
+                    ? 'Kontrol ediliyor...'
+                    : 'Controleren...'
+                  : isTr
+                  ? 'Kaydet'
+                  : 'Opslaan'}
+              </button>
+              <button
+                type="button"
+                className="btn-soft"
+                style={{ padding: '8px 11px', fontSize: 12 }}
+                disabled={claimingCode}
+                onClick={async () => {
+                  setClaimingCode(true);
+                  setClaimError(null);
+                  await onGenerateFreshSyncCode();
+                  setClaimingCode(false);
+                  setEditingMyCode(false);
+                }}
+              >
+                <Shuffle size={12} /> {isTr ? 'Otomatik üret' : 'Genereer uniek'}
+              </button>
+            </form>
+            {claimError && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'var(--coral-soft)',
+                  color: '#8A2B18',
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                ⚠️ {claimError}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Switch entire account on this device using an existing personal Sync-Code (clean replace, no mixing!) */}
         <form

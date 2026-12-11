@@ -35,8 +35,10 @@ import { getVocabForDirection } from './data/curriculum';
 import { getUiText } from './utils/i18n';
 import { stopSpeaking } from './utils/speech';
 import {
+  claimNewUniqueSyncCode,
   connectMyAccountCloud,
   fetchFullAccountFromCloud,
+  generateUniquePersonalSyncCode,
   loadMySyncCode,
   loadPartnerLink,
   mergeProgress,
@@ -225,6 +227,44 @@ export function App() {
       unsubNotes();
     };
   }, [partnerLink, mySyncCode]);
+
+  /**
+   * Claims a brand-new unique Sync-Code for THIS user's current local progress (refuses duplicates!)
+   */
+  const handleClaimNewMySyncCode = async (newCode: string): Promise<string | null> => {
+    const nlTr = direction === 'nl-tr' ? progress : loadProgress('nl-tr');
+    const trNl = direction === 'tr-nl' ? progress : loadProgress('tr-nl');
+    const userName = loadGlobalUserName() || progress.userName || '';
+    const res = await claimNewUniqueSyncCode(newCode, userName, nlTr, trNl);
+    if (!res.ok) {
+      if (res.reason === 'taken') {
+        return direction === 'tr-nl'
+          ? `"${normalizeSyncCode(newCode)}" kodu zaten kullanımda! Lütfen başka benzersiz bir kod seç (veya kendi eski hesabına geçmek için alttaki "Hesaba geç" butonunu kullan).`
+          : `De code "${normalizeSyncCode(newCode)}" is al in gebruik! Kies een andere unieke code (of gebruik "Wissel account" hieronder als dit jouw eigen account is).`;
+      }
+      if (res.reason === 'invalid') {
+        return direction === 'tr-nl'
+          ? 'En az 4 karakter (harf/rakam) gir.'
+          : 'Vul minimaal 4 tekens (letters/cijfers) in.';
+      }
+      return direction === 'tr-nl'
+        ? 'Buluta bağlanılamadı. İnternetini kontrol et.'
+        : 'Kon geen verbinding maken met de cloud. Controleer je internet.';
+    }
+    setMySyncCode(res.code);
+    showToast(
+      direction === 'tr-nl'
+        ? `🔑 Yeni benzersiz kodun "${res.code}" kaydedildi!`
+        : `🔑 Jouw nieuwe unieke code "${res.code}" is opgeslagen!`
+    );
+    return null;
+  };
+
+  const handleGenerateFreshSyncCode = async (): Promise<void> => {
+    const userName = loadGlobalUserName() || progress.userName || 'dodo';
+    const fresh = await generateUniquePersonalSyncCode(userName);
+    await handleClaimNewMySyncCode(fresh);
+  };
 
   /**
    * Cleanly switches this device to an existing personal cloud account (NO merging with old local profile!)
@@ -432,8 +472,10 @@ export function App() {
     };
     saveProgress(nextProgress, chosen);
     if (!mySyncCode) {
-      const freshCode = loadMySyncCode(globalName);
-      setMySyncCode(freshCode);
+      generateUniquePersonalSyncCode(globalName).then((freshCode) => {
+        saveMySyncCode(freshCode);
+        setMySyncCode(freshCode);
+      });
     }
     setDirection(chosen);
     setProgress(nextProgress);
@@ -1139,6 +1181,8 @@ export function App() {
             partnerProgress={partnerProgress}
             latestNote={latestNote}
             onSwitchAccountByCode={handleSwitchAccountByCode}
+            onClaimNewMySyncCode={handleClaimNewMySyncCode}
+            onGenerateFreshSyncCode={handleGenerateFreshSyncCode}
             onLogoutDevice={handleLogoutDevice}
             onChangeGlobalName={handleChangeGlobalName}
             onConnectPartner={handleConnectPartner}

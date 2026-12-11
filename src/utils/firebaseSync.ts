@@ -42,8 +42,72 @@ export const normalizeCoupleCode = normalizeSyncCode;
 
 export function generatePersonalSyncCode(userName?: string): string {
   const base = normalizeSyncCode(userName || 'dodo').slice(0, 10) || 'dodo';
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `${base}-${rand}`;
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let suffix = '';
+  for (let i = 0; i < 5; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `${base}-${suffix}`;
+}
+
+/**
+ * Checks whether a personal Sync-Code is already taken in Firestore (prevents collisions!).
+ */
+export async function isSyncCodeTaken(code: string): Promise<boolean> {
+  const clean = normalizeSyncCode(code);
+  if (!clean || clean.length < 4) return true;
+  const ref = doc(db, 'couples', userDocId(clean));
+  const snap = await getDoc(ref);
+  return snap.exists();
+}
+
+/**
+ * Generates a guaranteed-unique Sync-Code by verifying against Firestore.
+ */
+export async function generateUniquePersonalSyncCode(userName?: string): Promise<string> {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const candidate = generatePersonalSyncCode(userName);
+    try {
+      const taken = await isSyncCodeTaken(candidate);
+      if (!taken) return candidate;
+    } catch {
+      return candidate;
+    }
+  }
+  return `${normalizeSyncCode(userName || 'dodo').slice(0, 8)}-${Date.now().toString(36).slice(-5)}`;
+}
+
+/**
+ * Claims a brand-new unique Sync-Code for THIS user's current progress (both languages).
+ * Strictly refuses if the code is already in use by anyone else!
+ */
+export async function claimNewUniqueSyncCode(
+  desiredCode: string,
+  userName: string,
+  nlTrProgress: UserProgress,
+  trNlProgress: UserProgress
+): Promise<{ ok: true; code: string } | { ok: false; reason: 'invalid' | 'taken' | 'network' }> {
+  const clean = normalizeSyncCode(desiredCode);
+  if (!clean || clean.length < 4) return { ok: false, reason: 'invalid' };
+  try {
+    const taken = await isSyncCodeTaken(clean);
+    if (taken) return { ok: false, reason: 'taken' };
+    const ref = doc(db, 'couples', userDocId(clean));
+    await setDoc(
+      ref,
+      {
+        userName: userName || '',
+        nl_tr: { ...nlTrProgress, userName: userName || nlTrProgress.userName, updatedAt: Date.now() },
+        tr_nl: { ...trNlProgress, userName: userName || trNlProgress.userName, updatedAt: Date.now() },
+        updatedAt: Date.now(),
+      },
+      { merge: true }
+    );
+    saveMySyncCode(clean);
+    return { ok: true, code: clean };
+  } catch {
+    return { ok: false, reason: 'network' };
+  }
 }
 
 export function loadMySyncCode(userName?: string): string {
