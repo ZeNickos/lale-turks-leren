@@ -29,6 +29,22 @@ export interface PartnerLink {
   partnerLang: LearningDirection; // Which language track of the partner you follow (can be same or different!)
 }
 
+export interface PartnerLinksMap {
+  nl_tr?: PartnerLink | null;
+  tr_nl?: PartnerLink | null;
+}
+
+function parsePartnerLink(raw: unknown): PartnerLink | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Partial<PartnerLink>;
+  const clean = normalizeSyncCode(obj.code || '');
+  if (!clean || clean.length < 4) return null;
+  return {
+    code: clean,
+    partnerLang: obj.partnerLang === 'tr-nl' ? 'tr-nl' : 'nl-tr',
+  };
+}
+
 export function normalizeSyncCode(raw: string): string {
   return raw
     .toLowerCase()
@@ -99,6 +115,10 @@ export async function claimNewUniqueSyncCode(
         userName: userName || '',
         nl_tr: { ...nlTrProgress, userName: userName || nlTrProgress.userName, updatedAt: Date.now() },
         tr_nl: { ...trNlProgress, userName: userName || trNlProgress.userName, updatedAt: Date.now() },
+        partnerLinks: {
+          nl_tr: loadPartnerLink('nl-tr'),
+          tr_nl: loadPartnerLink('tr-nl'),
+        },
         updatedAt: Date.now(),
       },
       { merge: true }
@@ -320,32 +340,61 @@ export async function pushMyProgressToCloud(
   );
 }
 
+export async function pushPartnerLinkToCloud(
+  mySyncCode: string,
+  dir: LearningDirection,
+  link: PartnerLink | null
+): Promise<void> {
+  const clean = normalizeSyncCode(mySyncCode);
+  if (!clean || clean.length < 4) return;
+  const ref = doc(db, 'couples', userDocId(clean));
+  const field = fieldForDirection(dir);
+  await setDoc(
+    ref,
+    {
+      partnerLinks: {
+        [field]: link
+          ? { code: normalizeSyncCode(link.code), partnerLang: link.partnerLang }
+          : null,
+      },
+      updatedAt: Date.now(),
+    },
+    { merge: true }
+  );
+}
+
 export interface FullCloudAccount {
   exists: boolean;
   userName: string;
   nl_tr: UserProgress | null;
   tr_nl: UserProgress | null;
+  partnerLinks: PartnerLinksMap;
 }
 
 /**
- * Fetches an entire personal account (all languages + global name) from Firestore
- * during first-time onboarding ("Start with Sync-Code") so progress is restored BEFORE starting!
+ * Fetches an entire personal account (all languages + global name + partner links) from Firestore
+ * during first-time onboarding ("Start with Sync-Code") so progress & partner connections are restored BEFORE starting!
  */
 export async function fetchFullAccountFromCloud(
   syncCode: string
 ): Promise<FullCloudAccount> {
   const clean = normalizeSyncCode(syncCode);
   if (!clean || clean.length < 4) {
-    return { exists: false, userName: '', nl_tr: null, tr_nl: null };
+    return { exists: false, userName: '', nl_tr: null, tr_nl: null, partnerLinks: {} };
   }
   const ref = doc(db, 'couples', userDocId(clean));
   const snap = await getDoc(ref);
   if (!snap.exists()) {
-    return { exists: false, userName: '', nl_tr: null, tr_nl: null };
+    return { exists: false, userName: '', nl_tr: null, tr_nl: null, partnerLinks: {} };
   }
   const data = snap.data();
   const nlTr = (data?.nl_tr as UserProgress | undefined) || null;
   const trNl = (data?.tr_nl as UserProgress | undefined) || null;
+  const rawLinks = (data?.partnerLinks as Record<string, unknown> | undefined) || {};
+  const partnerLinks: PartnerLinksMap = {
+    nl_tr: parsePartnerLink(rawLinks.nl_tr),
+    tr_nl: parsePartnerLink(rawLinks.tr_nl),
+  };
   const userName =
     (data?.userName as string | undefined) ||
     nlTr?.userName ||
@@ -356,6 +405,7 @@ export async function fetchFullAccountFromCloud(
     userName,
     nl_tr: nlTr,
     tr_nl: trNl,
+    partnerLinks,
   };
 }
 
@@ -363,7 +413,11 @@ export async function connectMyAccountCloud(
   mySyncCode: string,
   dir: LearningDirection,
   localProgress: UserProgress
-): Promise<{ mergedMine: UserProgress; cloudUserName?: string }> {
+): Promise<{
+  mergedMine: UserProgress;
+  cloudUserName?: string;
+  cloudPartnerLink?: PartnerLink | null;
+}> {
   const clean = normalizeSyncCode(mySyncCode);
   if (!clean || clean.length < 4) return { mergedMine: localProgress };
   const ref = doc(db, 'couples', userDocId(clean));
@@ -373,19 +427,36 @@ export async function connectMyAccountCloud(
   const myField = fieldForDirection(dir);
   const cloudMine = (data?.[myField] as UserProgress | undefined) || null;
   const cloudUserName = (data?.userName as string | undefined) || cloudMine?.userName || '';
+  const rawLinks = (data?.partnerLinks as Record<string, unknown> | undefined) || {};
+  const cloudPartnerLink = parsePartnerLink(rawLinks[myField]);
+  const localPartnerLink = loadPartnerLink(dir);
+
+  // If this device has a partner link that isn't in the cloud yet, automatically back it up to cloud!
+  if (localPartnerLink && !cloudPartnerLink) {
+    pushPartnerLinkToCloud(clean, dir, localPartnerLink).catch(() => {});
+  }
 
   const mergedMine = mergeProgress(
     { ...localProgress, userName: localProgress.userName || cloudUserName },
     cloudMine
   );
   await pushMyProgressToCloud(clean, dir, mergedMine);
-  return { mergedMine, cloudUserName };
+  return {
+    mergedMine,
+    cloudUserName,
+    cloudPartnerLink: cloudPartnerLink ?? localPartnerLink,
+  };
 }
 
 export function subscribeMyAccountProgress(
   mySyncCode: string,
   dir: LearningDirection,
-  onUpdate: (myCloudProgress: UserProgress | null, cloudUserName?: string) => void,
+  onUpdate: (
+    myCloudProgress: UserProgress | null,
+    cloudUserName?: string,
+    cloudPartnerLink?: PartnerLink | null,
+    hasCloudPartnerLinksField?: boolean
+  ) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
   const clean = normalizeSyncCode(mySyncCode);
@@ -399,7 +470,10 @@ export function subscribeMyAccountProgress(
       const data = snap.exists() ? snap.data() : {};
       const cloudMine = (data?.[myField] as UserProgress | undefined) || null;
       const cloudUserName = (data?.userName as string | undefined) || cloudMine?.userName;
-      onUpdate(cloudMine, cloudUserName);
+      const rawLinks = data?.partnerLinks as Record<string, unknown> | undefined;
+      const hasField = Boolean(rawLinks && Object.prototype.hasOwnProperty.call(rawLinks, myField));
+      const cloudPartnerLink = hasField ? parsePartnerLink(rawLinks?.[myField]) : undefined;
+      onUpdate(cloudMine, cloudUserName, cloudPartnerLink, hasField);
     },
     (err) => onError?.(err)
   );

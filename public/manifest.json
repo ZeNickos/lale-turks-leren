@@ -1,7 +1,7 @@
 {
-  "name": "Dodo — Leer Turks met Plaatjes",
+  "name": "Dodo — Samen Talen Leren",
   "short_name": "Dodo",
-  "description": "Leer vloeiend Turks vanaf 0 met 1.000+ woorden, plaatjes, flashcards, audio, quizjes en echte gesprekken.",
+  "description": "Leer stap voor stap Turks en Nederlands met 3.000+ woorden, SlimStampen, grammatica, audio en echte gesprekken.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

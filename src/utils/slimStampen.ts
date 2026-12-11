@@ -84,7 +84,8 @@ export function recordSlimAnswer(
   }
 
   const nextStreak = correct ? base.correctStreak + 1 : 0;
-  const mastered = nextStreak >= 2 && nextAlpha <= 0.28;
+  // Require 3 consecutive accurate recalls (Choice 1 -> Choice 2 -> Type 3) before marking mastered
+  const mastered = nextStreak >= 3 && nextAlpha <= 0.28;
 
   return {
     wordId,

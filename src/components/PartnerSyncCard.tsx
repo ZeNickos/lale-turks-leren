@@ -295,7 +295,7 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
         </div>
       </div>
 
-      {/* Side-by-side Ready-style pastel cards */}
+      {/* Side-by-side Level-Themed cards (background dynamically evolves with each person's level!) */}
       <div
         style={{
           display: 'grid',
@@ -303,17 +303,18 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
           gap: 12,
         }}
       >
-        {/* MY CARD (Soft Sky Blue) */}
+        {/* MY CARD — themed by myLevel */}
         <div
           style={{
-            background: '#B5DBFF',
+            background: myLevel.cardBg,
             borderRadius: 24,
             padding: '16px 14px',
-            border: '1.5px solid rgba(31, 30, 28, 0.12)',
+            border: `1.5px solid ${myLevel.cardBorder}`,
             textAlign: 'center',
+            position: 'relative',
           }}
         >
-          <span className="mono-label" style={{ color: '#1A4B7A', fontWeight: 700 }}>
+          <span className="mono-label" style={{ color: myLevel.accentColor, fontWeight: 700 }}>
             {isTr ? 'SEN' : 'JIJ'} • {langBadge(direction)}
           </span>
           <div className="serif-title" style={{ fontSize: 22, marginTop: 4 }}>
@@ -321,10 +322,26 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
           </div>
           <div
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              marginTop: 5,
+              padding: '3px 10px',
+              borderRadius: 999,
+              background: 'rgba(255,255,255,0.72)',
+              fontSize: 11.5,
+              fontWeight: 800,
+              color: myLevel.accentColor,
+            }}
+          >
+            {myLevel.badgeEmoji} Lvl {myLevel.level} • {myLevel.tierName}
+          </div>
+          <div
+            style={{
               display: 'flex',
               justifyContent: 'center',
-              gap: 8,
-              marginTop: 10,
+              gap: 6,
+              marginTop: 9,
               flexWrap: 'wrap',
             }}
           >
@@ -335,36 +352,72 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
               <Zap size={13} fill="#FFD466" /> {myProgress.xp} XP
             </span>
           </div>
-          <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 10 }}>
-            {myProgress.learnedWordIds.length}{' '}
-            {isTr ? 'kelime' : 'woorden'} • Lvl {myLevel.level}
+          <div style={{ fontSize: 12, fontWeight: 700, marginTop: 8, color: myLevel.accentColor }}>
+            {myProgress.learnedWordIds.length} {isTr ? 'kelime' : 'woorden'}
+          </div>
+          <div
+            style={{
+              height: 6,
+              borderRadius: 999,
+              background: 'rgba(255,255,255,0.65)',
+              overflow: 'hidden',
+              marginTop: 7,
+            }}
+          >
+            <div
+              style={{
+                width: `${Math.max(myLevel.percent, 6)}%`,
+                height: '100%',
+                background: myLevel.accentColor,
+                borderRadius: 999,
+              }}
+            />
           </div>
         </div>
 
-        {/* PARTNER CARD (Sunny Butter Yellow — strictly read-only!) */}
+        {/* PARTNER CARD — themed by partnerLevel (strictly read-only!) */}
         <div
           style={{
-            background: '#FFD970',
+            background: partnerLevel ? partnerLevel.cardBg : 'linear-gradient(135deg, #FFF2BD 0%, #FFD970 100%)',
             borderRadius: 24,
             padding: '16px 14px',
-            border: '1.5px solid rgba(31, 30, 28, 0.12)',
+            border: `1.5px solid ${partnerLevel ? partnerLevel.cardBorder : '#E5B43C'}`,
             textAlign: 'center',
           }}
         >
-          <span className="mono-label" style={{ color: '#7A5400', fontWeight: 700 }}>
+          <span
+            className="mono-label"
+            style={{ color: partnerLevel ? partnerLevel.accentColor : '#7A5400', fontWeight: 700 }}
+          >
             PARTNER • {langBadge(partnerDir)}
           </span>
-          {partnerProgress ? (
+          {partnerProgress && partnerLevel ? (
             <>
               <div className="serif-title" style={{ fontSize: 22, marginTop: 4 }}>
                 {partnerProgress.userName || 'Partner'}
               </div>
               <div
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  marginTop: 5,
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.72)',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  color: partnerLevel.accentColor,
+                }}
+              >
+                {partnerLevel.badgeEmoji} Lvl {partnerLevel.level} • {partnerLevel.tierName}
+              </div>
+              <div
+                style={{
                   display: 'flex',
                   justifyContent: 'center',
-                  gap: 8,
-                  marginTop: 10,
+                  gap: 6,
+                  marginTop: 9,
                   flexWrap: 'wrap',
                 }}
               >
@@ -375,9 +428,33 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
                   <Zap size={13} fill="#FFD466" /> {partnerProgress.xp} XP
                 </span>
               </div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 10 }}>
-                {partnerProgress.learnedWordIds.length}{' '}
-                {isTr ? 'kelime' : 'woorden'} • Lvl {partnerLevel?.level || 1}
+              <div
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  marginTop: 8,
+                  color: partnerLevel.accentColor,
+                }}
+              >
+                {partnerProgress.learnedWordIds.length} {isTr ? 'kelime' : 'woorden'}
+              </div>
+              <div
+                style={{
+                  height: 6,
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.65)',
+                  overflow: 'hidden',
+                  marginTop: 7,
+                }}
+              >
+                <div
+                  style={{
+                    width: `${Math.max(partnerLevel.percent, 6)}%`,
+                    height: '100%',
+                    background: partnerLevel.accentColor,
+                    borderRadius: 999,
+                  }}
+                />
               </div>
             </>
           ) : (

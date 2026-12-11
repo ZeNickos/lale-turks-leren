@@ -46,6 +46,7 @@ import {
   normalizeSyncCode,
   PartnerLink,
   pushMyProgressToCloud,
+  pushPartnerLinkToCloud,
   saveMySyncCode,
   savePartnerLink,
   sendPartnerNoteToCloud,
@@ -140,10 +141,19 @@ export function App() {
     let cancelled = false;
 
     connectMyAccountCloud(mySyncCode, direction, loadProgress(direction))
-      .then(({ mergedMine, cloudUserName }) => {
+      .then(({ mergedMine, cloudUserName, cloudPartnerLink }) => {
         if (cancelled) return;
         if (cloudUserName && !loadGlobalUserName()) {
           saveGlobalUserName(cloudUserName);
+        }
+        if (cloudPartnerLink) {
+          savePartnerLink(direction, cloudPartnerLink);
+          setPartnerLink((prev) =>
+            prev?.code === cloudPartnerLink.code &&
+            prev?.partnerLang === cloudPartnerLink.partnerLang
+              ? prev
+              : cloudPartnerLink
+          );
         }
         applyingCloudRef.current = true;
         setProgress(mergedMine);
@@ -159,11 +169,24 @@ export function App() {
     const unsub = subscribeMyAccountProgress(
       mySyncCode,
       direction,
-      (myCloudProgress, cloudUserName) => {
+      (myCloudProgress, cloudUserName, cloudPartnerLink, hasCloudPartnerLinksField) => {
         if (cancelled) return;
         setMySyncStatus('synced');
         if (cloudUserName && !loadGlobalUserName()) {
           saveGlobalUserName(cloudUserName);
+        }
+        if (hasCloudPartnerLinksField) {
+          savePartnerLink(direction, cloudPartnerLink ?? null);
+          setPartnerLink((prev) => {
+            if (!cloudPartnerLink) return prev ? null : prev;
+            if (
+              prev?.code === cloudPartnerLink.code &&
+              prev?.partnerLang === cloudPartnerLink.partnerLang
+            ) {
+              return prev;
+            }
+            return cloudPartnerLink;
+          });
         }
         if (myCloudProgress) {
           setProgress((prev) => {
@@ -301,10 +324,14 @@ export function App() {
 
       saveProgress(freshNlTr, 'nl-tr');
       saveProgress(freshTrNl, 'tr-nl');
+      savePartnerLink('nl-tr', account.partnerLinks?.nl_tr ?? null);
+      savePartnerLink('tr-nl', account.partnerLinks?.tr_nl ?? null);
 
       const nextActiveProg = direction === 'tr-nl' ? freshTrNl : freshNlTr;
+      const nextPartner = direction === 'tr-nl' ? account.partnerLinks?.tr_nl ?? null : account.partnerLinks?.nl_tr ?? null;
       applyingCloudRef.current = true;
       setProgress(nextActiveProg);
+      setPartnerLink(nextPartner);
       setTimeout(() => {
         applyingCloudRef.current = false;
       }, 200);
@@ -377,6 +404,9 @@ export function App() {
   const handleConnectPartner = (link: PartnerLink) => {
     savePartnerLink(direction, link);
     setPartnerLink(link);
+    if (mySyncCode) {
+      pushPartnerLinkToCloud(mySyncCode, direction, link).catch(() => {});
+    }
     showToast(
       direction === 'tr-nl'
         ? `💛 "${link.code}" takip ediliyor (salt okunur)!`
@@ -390,6 +420,9 @@ export function App() {
     setPartnerProgress(null);
     setLatestNote(null);
     setPartnerSyncStatus('idle');
+    if (mySyncCode) {
+      pushPartnerLinkToCloud(mySyncCode, direction, null).catch(() => {});
+    }
   };
 
   const showToast = (msg: string) => {
@@ -440,6 +473,8 @@ export function App() {
 
       saveProgress(finalNlTr, 'nl-tr');
       saveProgress(finalTrNl, 'tr-nl');
+      savePartnerLink('nl-tr', account.partnerLinks?.nl_tr ?? null);
+      savePartnerLink('tr-nl', account.partnerLinks?.tr_nl ?? null);
 
       // Pick the language with the highest XP (or default to nl-tr)
       const bestDir: LearningDirection =
@@ -448,7 +483,11 @@ export function App() {
       applyingCloudRef.current = true;
       setDirection(bestDir);
       setProgress(bestDir === 'tr-nl' ? finalTrNl : finalNlTr);
-      setPartnerLink(loadPartnerLink(bestDir));
+      setPartnerLink(
+        bestDir === 'tr-nl'
+          ? account.partnerLinks?.tr_nl ?? null
+          : account.partnerLinks?.nl_tr ?? null
+      );
       setTimeout(() => {
         applyingCloudRef.current = false;
       }, 150);
@@ -1029,8 +1068,16 @@ export function App() {
           </nav>
         </div>
 
-        {/* Sidebar Stats Card */}
-        <div className="sidebar-stats-card">
+        {/* Sidebar Stats Card — themed by your Level! */}
+        <div
+          className="sidebar-stats-card"
+          style={{
+            background: levelInfo.cardBg,
+            borderColor: levelInfo.cardBorder,
+            cursor: 'pointer',
+          }}
+          onClick={() => setActiveTab('score')}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div className="stat-pill streak" style={{ padding: '4px 10px', fontSize: 12 }}>
               <Flame size={13} fill="#FF7862" /> {progress.streak}d
@@ -1040,30 +1087,51 @@ export function App() {
             </div>
           </div>
           <div style={{ marginTop: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-              <strong>Level {levelInfo.level}</strong>
-              <span className="mono-label">{fluencyPct}%</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: levelInfo.accentColor }}>
+              <strong>
+                {levelInfo.badgeEmoji} Level {levelInfo.level}
+              </strong>
+              <span className="mono-label" style={{ color: levelInfo.accentColor }}>
+                {levelInfo.currentLevelXp}/{levelInfo.nextLevelXp} XP
+              </span>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
-              {ui.home.learnedOf(progress.learnedWordIds.length, vocabList.length)}
+            <div style={{ fontSize: 12, color: levelInfo.accentColor, opacity: 0.9, marginTop: 2, fontWeight: 600 }}>
+              {levelInfo.title}
             </div>
-            <div className="quest-bar-wrap" style={{ marginTop: 8 }}>
+            <div className="quest-bar-wrap" style={{ marginTop: 8, background: 'rgba(255,255,255,0.65)' }}>
               <div
                 className="quest-bar-fill"
-                style={{ width: `${Math.max(fluencyPct, 3)}%`, background: 'var(--coral)' }}
+                style={{ width: `${Math.max(levelInfo.percent, 5)}%`, background: levelInfo.accentColor }}
               />
             </div>
           </div>
         </div>
       </aside>
 
-      {/* MOBILE TOP HEADER (< 900px) with Flag Switcher in top-right corner */}
+      {/* MOBILE TOP HEADER (< 900px) with Level Pill + Flag Switcher */}
       <header className="top-bar">
         <div className="brand-mark">
           <LaleMascot mood="happy" size={34} />
           <span className="brand-title">Dodo</span>
         </div>
         <div className="header-pills">
+          <button
+            type="button"
+            className="stat-pill"
+            onClick={() => setActiveTab('score')}
+            style={{
+              background: levelInfo.cardBg,
+              borderColor: levelInfo.cardBorder,
+              color: levelInfo.accentColor,
+              cursor: 'pointer',
+              padding: '4px 9px',
+              fontSize: 12,
+              fontWeight: 800,
+            }}
+            title={`Level ${levelInfo.level} • ${levelInfo.title}`}
+          >
+            {levelInfo.badgeEmoji} Lvl {levelInfo.level}
+          </button>
           <div className="stat-pill streak">
             <Flame size={14} fill="#FF7862" />
             {progress.streak}

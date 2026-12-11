@@ -2,7 +2,8 @@ import { ConversationScenario } from './conversations';
 import { LearningDirection } from '../types';
 
 export interface ScenarioMeta {
-  register: 'informal' | 'formal';
+  register: 'informal' | 'formal'; // Turkish register (Sen vs Siz)
+  dutchRegister: 'informal' | 'formal'; // Realistic Dutch register (Jij vs U — informal in everyday shops/cafés!)
   dutchNpcName: string;
   trTitle: string;
   trSetting: string;
@@ -13,6 +14,7 @@ export interface ScenarioMeta {
 export const SCENARIO_META: Record<string, ScenarioMeta> = {
   'mini-voorstellen': {
     register: 'informal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Sanne',
     trTitle: 'Merhaba! Adın ne?',
     trSetting: 'YENİ KOMŞU',
@@ -21,6 +23,7 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   'mini-hobbys': {
     register: 'informal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Lotte',
     trTitle: 'Hobilerin neler?',
     trSetting: 'KAMPÜSTE SOHBET',
@@ -29,6 +32,7 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   'mini-huisdier': {
     register: 'informal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Bram',
     trTitle: 'Kedi mi, köpek mi?',
     trSetting: 'PARKTA SOHBET',
@@ -37,6 +41,7 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   'mini-weer': {
     register: 'informal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Daan',
     trTitle: 'Hava Nasıl?',
     trSetting: 'SOKAKTA KISA SOHBET',
@@ -45,6 +50,7 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   'mini-eten': {
     register: 'informal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Eva',
     trTitle: 'Ne Seviyorsun?',
     trSetting: 'ÖĞLE MOLASINDA',
@@ -53,6 +59,7 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   'mini-tijd': {
     register: 'informal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Thijs',
     trTitle: 'Saat Kaç?',
     trSetting: 'GÜNLÜK PLAN',
@@ -61,6 +68,7 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   bakkerij: {
     register: 'formal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Pieter',
     trTitle: 'Fırında',
     trSetting: 'HOLLANDA FIRININDA',
@@ -69,6 +77,7 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   supermarkt: {
     register: 'formal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Noor',
     trTitle: 'Süpermarkette',
     trSetting: 'SÜPERMARKETTE',
@@ -77,6 +86,7 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   'familie-praten': {
     register: 'informal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Sophie',
     trTitle: 'Ailem Hakkında',
     trSetting: 'KAHVE SOHBETİ',
@@ -85,22 +95,25 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   'kleding-winkel': {
     register: 'formal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Anouk',
     trTitle: 'Mağazada Alışveriş',
     trSetting: 'GİYİM MAĞAZASINDA',
-    goalNl: 'Maten, passen & betalen',
+    goalNl: 'Maten, passen & wending',
     goalTr: 'Beden sorma & deneme',
   },
   cafe: {
     register: 'formal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Bas',
     trTitle: 'Terasta / Kafede',
     trSetting: 'HOLLANDA TERASINDA',
-    goalNl: 'Drankjes & rekening vragen',
-    goalTr: 'Kafede sipariş & hesap',
+    goalNl: 'Drankjes, wending & rekening',
+    goalTr: 'Terasta sipariş & hesap',
   },
   kennismaken: {
     register: 'informal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Emma',
     trTitle: 'Tanışma',
     trSetting: 'ARKADAŞ ORTAMINDA',
@@ -109,35 +122,39 @@ export const SCENARIO_META: Record<string, ScenarioMeta> = {
   },
   apotheek: {
     register: 'formal',
+    dutchRegister: 'formal',
     dutchNpcName: 'Lucas',
     trTitle: 'Eczanede',
     trSetting: 'HOLLANDA ECZANESİNDE',
-    goalNl: 'Klachten uitleggen (Siz/U)',
-    goalTr: 'Sağlık & ilaç isteme',
+    goalNl: 'Klachten & dosering (Siz/U)',
+    goalTr: 'Sağlık & ilaç isteme (U)',
   },
   'weg-vragen': {
     register: 'formal',
+    dutchRegister: 'formal',
     dutchNpcName: 'Milan',
     trTitle: 'Yol Tarifi',
     trSetting: 'ŞEHİR MERKEZİNDE',
-    goalNl: 'Richting vragen & OV',
-    goalTr: 'Adres & istasyon sorma',
+    goalNl: 'Richting, omleiding & OV',
+    goalTr: 'Adres, aktarma & istasyon',
   },
   'hotel-checkin': {
     register: 'formal',
+    dutchRegister: 'formal',
     dutchNpcName: 'Roos',
     trTitle: 'Otele Giriş',
     trSetting: 'OTEL RESEPSİYONUNDA',
-    goalNl: 'Formeel inchecken (Siz/U)',
-    goalTr: 'Resmi otele giriş',
+    goalNl: 'Inchecken & wending (Siz/U)',
+    goalTr: 'Resmi otele giriş (U)',
   },
   'weekend-plannen': {
     register: 'informal',
+    dutchRegister: 'informal',
     dutchNpcName: 'Jesse',
     trTitle: 'Hafta Sonu Planı',
     trSetting: 'ARKADAŞLA PLAN',
-    goalNl: 'Voorstellen & afspreken',
-    goalTr: 'Hafta sonu planı yapma',
+    goalNl: 'Plan bijstellen & afspreken',
+    goalTr: 'Hafta sonu planı & B planı',
   },
 };
 
@@ -145,6 +162,7 @@ export function getScenarioMeta(scenario: ConversationScenario): ScenarioMeta {
   return (
     SCENARIO_META[scenario.id] || {
       register: scenario.level === 'A0' ? 'informal' : 'formal',
+      dutchRegister: 'informal',
       dutchNpcName: 'Sanne',
       trTitle: scenario.turkishTitle,
       trSetting: scenario.turkishTitle.toLocaleUpperCase('tr-TR'),
@@ -152,6 +170,14 @@ export function getScenarioMeta(scenario: ConversationScenario): ScenarioMeta {
       goalTr: scenario.turkishTitle,
     }
   );
+}
+
+export function getScenarioRegister(
+  scenario: ConversationScenario,
+  direction: LearningDirection
+): 'informal' | 'formal' {
+  const meta = getScenarioMeta(scenario);
+  return direction === 'tr-nl' ? meta.dutchRegister : meta.register;
 }
 
 /**

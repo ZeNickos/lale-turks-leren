@@ -3,7 +3,9 @@ import {
   ArrowRight,
   Brain,
   CheckCircle2,
+  HelpCircle,
   Keyboard,
+  Lightbulb,
   ListChecks,
   Sparkles,
   Volume2,
@@ -61,10 +63,12 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
   const [phase, setPhase] = useState<'study' | 'test' | 'feedback'>('study');
   const [selectedOpt, setSelectedOpt] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
+  const [hintLevel, setHintLevel] = useState(0);
   const [lastResult, setLastResult] = useState<{
     correct: boolean;
     rtMs: number;
     fast: boolean;
+    gaveUp?: boolean;
   } | null>(null);
 
   const sessionStartRef = useRef(Date.now());
@@ -97,6 +101,7 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     setPhase(first?.isNewIntroduction ? 'study' : 'test');
     setSelectedOpt(null);
     setTyped('');
+    setHintLevel(0);
     setLastResult(null);
     questionStartRef.current = Date.now();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -144,17 +149,33 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
   const chunkComplete = chunk.words.length > 0 && masteredInChunk === chunk.words.length;
   const masteryPct = Math.round((masteredInChunk / Math.max(1, chunk.words.length)) * 100);
 
-  // Desirable Difficulties (Robert Bjork):
-  // First exposure/check = Choice (Seçmeli); Reinforcement (Pekiştirme / correctStreak >= 1 / old-chunk) = Type (Yazmalı)!
+  // Desirable Difficulties (Robert Bjork) — graduated scaffolding:
+  // First 2 recalls (correctStreak < 2) = Choice (Seçmeli) so you truly learn the word first;
+  // Only at a later stage (correctStreak >= 2, or an already-known word from an earlier chunk) = Type (Yazmalı)!
   const activeItemState = currentPick ? states[currentPick.word.id] : undefined;
+  const activeStreak = activeItemState?.correctStreak || 0;
   const effectiveAnswerStyle: 'choice' | 'type' =
     answerStyle === 'auto'
-      ? (activeItemState?.correctStreak || 0) >= 1 ||
-        currentPick?.reason === 'reinforce' ||
-        currentPick?.reason === 'old-chunk'
+      ? activeStreak >= 2 || (currentPick?.reason === 'old-chunk' && activeStreak >= 1)
         ? 'type'
         : 'choice'
       : answerStyle;
+
+  const buildHintMask = (targetRaw: string, revealCount: number): string => {
+    const clean = targetRaw.split('/')[0].trim();
+    let lettersShown = 0;
+    return clean
+      .split('')
+      .map((ch) => {
+        if (ch === ' ' || ch === '-' || ch === "'") return ch;
+        if (lettersShown < revealCount) {
+          lettersShown += 1;
+          return ch;
+        }
+        return '_';
+      })
+      .join(' ');
+  };
 
   const advanceToNext = (updatedStates: Record<string, SlimItemState>) => {
     const nextTurn = turn + 1;
@@ -172,6 +193,7 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     setPhase(nextPick?.isNewIntroduction ? 'study' : 'test');
     setSelectedOpt(null);
     setTyped('');
+    setHintLevel(0);
     setLastResult(null);
     questionStartRef.current = Date.now();
   };
@@ -195,7 +217,7 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     advanceToNext(nextStates);
   };
 
-  const submitAnswer = (isCorrect: boolean) => {
+  const submitAnswer = (isCorrect: boolean, gaveUp = false) => {
     if (!currentPick || !resolvedWord || phase !== 'test') return;
     const rtMs = Date.now() - questionStartRef.current;
     const nowSec = getNowSec();
@@ -205,13 +227,15 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     const updatedItem = recordSlimAnswer(states[wordId], wordId, isCorrect, rtMs, nowSec);
     const updatedStates = { ...states, [wordId]: updatedItem };
     setStates(updatedStates);
-    setLastResult({ correct: isCorrect, rtMs, fast: isCorrect && rtMs < 2600 });
+    setLastResult({ correct: isCorrect, rtMs, fast: isCorrect && rtMs < 2600, gaveUp });
     setPhase('feedback');
 
+    // Always play pronunciation audio so the learner hears the word right away (even on mistake / "Geen idee")
+    speakText(resolvedWord.target.split('/')[0].trim(), targetLang);
+    onListenAudio();
+
     if (isCorrect) {
-      speakText(resolvedWord.target.split('/')[0].trim(), targetLang);
-      onListenAudio();
-      if (updatedItem.mastered || updatedItem.correctStreak >= 1) {
+      if (updatedItem.mastered || updatedItem.correctStreak >= 2) {
         onWordMastered(wordId);
       }
     }
@@ -546,6 +570,30 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                   disabled={phase !== 'test'}
                   autoFocus
                 />
+                {hintLevel > 0 && phase === 'test' && (
+                  <div
+                    className="tip-box"
+                    style={{
+                      marginTop: 10,
+                      padding: '8px 14px',
+                      background: 'var(--yellow-soft)',
+                      borderColor: '#E5B84B',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <span style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: 700, letterSpacing: 1 }}>
+                      💡 {buildHintMask(resolvedWord.target, hintLevel)}
+                    </span>
+                    <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                      ({resolvedWord.phonetic})
+                    </span>
+                  </div>
+                )}
+
                 <div className="tr-keyboard">
                   {helperKeys.map((ch) => (
                     <button
@@ -560,14 +608,48 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                   ))}
                 </div>
                 {phase === 'test' && (
-                  <button
-                    type="submit"
-                    className="btn-coral"
-                    style={{ width: '100%', marginTop: 14 }}
-                    disabled={!typed.trim()}
-                  >
-                    {ui.quiz.checkAnswer}
-                  </button>
+                  <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <button
+                      type="submit"
+                      className="btn-coral"
+                      style={{ width: '100%' }}
+                      disabled={!typed.trim()}
+                    >
+                      {ui.quiz.checkAnswer}
+                    </button>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn-soft"
+                        style={{ flex: 1, justifyContent: 'center', fontSize: 13 }}
+                        onClick={() => {
+                          const primaryLen = resolvedWord.target.split('/')[0].trim().replace(/\s+/g, '').length;
+                          const maxHint = Math.max(1, Math.ceil(primaryLen * 0.6));
+                          setHintLevel((h) => Math.min(maxHint, h + 1));
+                          speakText(resolvedWord.target.split('/')[0].trim(), targetLang);
+                          onListenAudio();
+                        }}
+                      >
+                        <Lightbulb size={15} />{' '}
+                        {hintLevel === 0
+                          ? isTr
+                            ? 'İpucu al'
+                            : 'Hint'
+                          : isTr
+                          ? 'Bir harf daha'
+                          : 'Nog een letter'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-soft"
+                        style={{ flex: 1, justifyContent: 'center', fontSize: 13, color: '#8A2B18' }}
+                        onClick={() => submitAnswer(false, true)}
+                      >
+                        <HelpCircle size={15} />{' '}
+                        {isTr ? 'Bilmiyorum' : 'Geen idee'}
+                      </button>
+                    </div>
+                  </div>
                 )}
               </form>
             )}
@@ -602,6 +684,10 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                             : '⚡ Razendsnel & goed! Sterk in je geheugen!'
                           : lastResult.correct
                           ? ui.quiz.correctMsg
+                          : lastResult.gaveUp
+                          ? isTr
+                            ? `Sorun değil! Doğrusu: "${resolvedWord.target}" — bunu birazdan tekrar soracağım.`
+                            : `Geen probleem! Het antwoord is "${resolvedWord.target}" — ik herhaal deze snel weer.`
                           : isTr
                           ? `Doğrusu: "${resolvedWord.target}" — bunu yakında tekrar soracağım!`
                           : `Juiste antwoord: "${resolvedWord.target}" — ik herhaal deze snel weer!`}

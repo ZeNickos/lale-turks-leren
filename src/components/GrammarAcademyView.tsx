@@ -27,6 +27,7 @@ import { EXTRA_DRILLS_NL } from '../data/grammarDrillsNl';
 import { APPLIED_DRILLS_NL, APPLIED_DRILLS_TR } from '../data/grammarAppliedDrills';
 import { PRODUCTION_AND_BALANCE_TR } from '../data/grammarProductionTr';
 import { PRODUCTION_AND_BALANCE_NL } from '../data/grammarProductionNl';
+import { GRAMMAR_DEEP_DIVE } from '../data/grammarDeepDive';
 
 const TR_MODULE_ORDER = [
   'tr-g1', 'tr-g2', 'tr-g11', 'tr-syn-0', // Blok 0: Alfabet, Klinkerharmonie, Klankregels + Meesterproef 0
@@ -751,6 +752,79 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                 </div>
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Deep-Dive Background Explanation ("Waarom werkt dit zo?") */}
+      {GRAMMAR_DEEP_DIVE[activeModule.id] && (
+        <div
+          className="companion-card"
+          style={{
+            marginBottom: 16,
+            background: '#FFFDF7',
+            borderColor: '#E5D5B5',
+          }}
+        >
+          <span className="mono-label" style={{ color: '#7A5400', fontWeight: 700 }}>
+            📖 {isTr ? 'DİLİN MANTIĞI • NEDEN BÖYLE?' : 'ACHTERGROND • WAAROM WERKT DIT ZO?'}
+          </span>
+          <p
+            style={{
+              fontSize: 14,
+              lineHeight: 1.6,
+              color: '#1F2937',
+              marginTop: 10,
+            }}
+          >
+            {GRAMMAR_DEEP_DIVE[activeModule.id].why}
+          </p>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: 10,
+              marginTop: 12,
+            }}
+          >
+            <div
+              style={{
+                background: 'var(--blue-soft)',
+                borderRadius: 16,
+                padding: '12px 14px',
+                border: '1px solid rgba(26, 75, 122, 0.14)',
+              }}
+            >
+              <div
+                className="mono-label"
+                style={{ fontSize: 10.5, color: '#1A4B7A', fontWeight: 700 }}
+              >
+                🇳🇱 ⇄ 🇹🇷 {isTr ? 'TÜRKÇE VE HOLLANDACA FARKI' : 'NEDERLANDS VS. TURKS'}
+              </div>
+              <p style={{ fontSize: 13, lineHeight: 1.5, color: '#1F2937', marginTop: 5 }}>
+                {GRAMMAR_DEEP_DIVE[activeModule.id].nlVsTr}
+              </p>
+            </div>
+
+            <div
+              style={{
+                background: 'var(--coral-soft)',
+                borderRadius: 16,
+                padding: '12px 14px',
+                border: '1px solid rgba(138, 43, 24, 0.14)',
+              }}
+            >
+              <div
+                className="mono-label"
+                style={{ fontSize: 10.5, color: '#8A2B18', fontWeight: 700 }}
+              >
+                ⚠️ {isTr ? 'EN SIK YAPILAN HATA' : 'PAS OP VOOR DEZE VALKUIL'}
+              </div>
+              <p style={{ fontSize: 13, lineHeight: 1.5, color: '#1F2937', marginTop: 5 }}>
+                {GRAMMAR_DEEP_DIVE[activeModule.id].commonTrap}
+              </p>
+            </div>
           </div>
         </div>
       )}

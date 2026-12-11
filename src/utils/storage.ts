@@ -244,52 +244,161 @@ export function saveProgress(
   }
 }
 
-export function getLevelInfo(
-  xp: number,
-  dir: LearningDirection = 'nl-tr'
-): {
+export interface LevelInfo {
   level: number;
   title: string;
+  badgeEmoji: string;
+  tierName: string;
+  cardBg: string;
+  cardBorder: string;
+  accentColor: string;
+  nextTierLevel: number | null;
   currentLevelXp: number;
   nextLevelXp: number;
   percent: number;
-} {
-  const levels =
-    dir === 'tr-nl'
-      ? [
-          { min: 0, title: 'Meraklı Başlangıç' },
-          { min: 80, title: 'İlk Kelimeler' },
-          { min: 180, title: 'Kafe Siparişçisi' },
-          { min: 320, title: 'Cümle Kurucu' },
-          { min: 500, title: 'Amsterdam Kaşifi' },
-          { min: 750, title: 'Akıcı Konuşmacı' },
-        ]
-      : [
-          { min: 0, title: 'Nieuwsgierige Starter' },
-          { min: 80, title: 'Eerste Woordjes' },
-          { min: 180, title: 'Çay-Besteller' },
-          { min: 320, title: 'Taalbouwer' },
-          { min: 500, title: 'Istanbul Ontdekker' },
-          { min: 750, title: 'Turkse Spraakmaker' },
-        ];
+}
 
-  let idx = 0;
-  for (let i = 0; i < levels.length; i++) {
-    if (xp >= levels[i].min) idx = i;
+interface LevelTier {
+  minLevel: number;
+  badgeEmoji: string;
+  tierNl: string;
+  tierTr: string;
+  titleNl: string;
+  titleTr: string;
+  cardBg: string;
+  cardBorder: string;
+  accentColor: string;
+}
+
+const LEVEL_TIERS: LevelTier[] = [
+  {
+    minLevel: 1,
+    badgeEmoji: '🌱',
+    tierNl: 'Starter',
+    tierTr: 'Başlangıç',
+    titleNl: 'Nieuwsgierige Starter',
+    titleTr: 'Meraklı Başlangıç',
+    cardBg: 'linear-gradient(135deg, #E3F2FF 0%, #C6E2FF 100%)',
+    cardBorder: '#7EB8F0',
+    accentColor: '#1A4B7A',
+  },
+  {
+    minLevel: 3,
+    badgeEmoji: '🌿',
+    tierNl: 'Ontdekker',
+    tierTr: 'Kaşif',
+    titleNl: 'Woordenontdekker',
+    titleTr: 'Kelime Kaşifi',
+    cardBg: 'linear-gradient(135deg, #DCF8E6 0%, #B4EBC8 100%)',
+    cardBorder: '#5EC483',
+    accentColor: '#1F5E34',
+  },
+  {
+    minLevel: 5,
+    badgeEmoji: '☀️',
+    tierNl: 'Zonnestraal',
+    tierTr: 'Güneş',
+    titleNl: 'Çay- & Koffieprater',
+    titleTr: 'Kafe Sohbetçisi',
+    cardBg: 'linear-gradient(135deg, #FFF2BD 0%, #FFD970 100%)',
+    cardBorder: '#E5B43C',
+    accentColor: '#7A5400',
+  },
+  {
+    minLevel: 8,
+    badgeEmoji: '🌸',
+    tierNl: 'Koraal',
+    tierTr: 'Mercan',
+    titleNl: 'Zinnenbouwer',
+    titleTr: 'Cümle Ustası',
+    cardBg: 'linear-gradient(135deg, #FFE2DA 0%, #FFB7A5 100%)',
+    cardBorder: '#EC7C63',
+    accentColor: '#8A2B18',
+  },
+  {
+    minLevel: 11,
+    badgeEmoji: '🔮',
+    tierNl: 'Lavendel',
+    tierTr: 'Lavanta',
+    titleNl: 'Taalkenner',
+    titleTr: 'Dil Bilgini',
+    cardBg: 'linear-gradient(135deg, #EEE5FF 0%, #D4C0FF 100%)',
+    cardBorder: '#9A78E8',
+    accentColor: '#49308A',
+  },
+  {
+    minLevel: 15,
+    badgeEmoji: '🌊',
+    tierNl: 'Egeïsch',
+    tierTr: 'Turkuaz',
+    titleNl: 'Vloeiende Spreker',
+    titleTr: 'Akıcı Konuşmacı',
+    cardBg: 'linear-gradient(135deg, #D1F7F2 0%, #8CE3D8 100%)',
+    cardBorder: '#3BB8A8',
+    accentColor: '#0F5959',
+  },
+  {
+    minLevel: 20,
+    badgeEmoji: '🏆',
+    tierNl: 'Gouden Zonsondergang',
+    tierTr: 'Altın Gün Batımı',
+    titleNl: 'Taalmeester',
+    titleTr: 'Dil Üstadı',
+    cardBg: 'linear-gradient(135deg, #FFE29F 0%, #FFB3A7 55%, #FF8FB1 100%)',
+    cardBorder: '#E06B88',
+    accentColor: '#6E1F34',
+  },
+  {
+    minLevel: 30,
+    badgeEmoji: '👑',
+    tierNl: 'Aurora Legende',
+    tierTr: 'Aurora Efsanesi',
+    titleNl: 'Tweetalige Legende',
+    titleTr: 'İki Dilli Efsane',
+    cardBg: 'linear-gradient(135deg, #DCD3FF 0%, #B8EBFF 50%, #FFE2B3 100%)',
+    cardBorder: '#7F68D8',
+    accentColor: '#35206E',
+  },
+];
+
+/**
+ * Progressive, unlimited XP curve:
+ * Lvl 1->2: 100 XP, Lvl 2->3: 150 XP, Lvl 3->4: 200 XP, ..., Lvl N->N+1: 100 + (N-1)*50 XP
+ */
+export function getLevelInfo(
+  xp: number,
+  dir: LearningDirection = 'nl-tr'
+): LevelInfo {
+  const safeXp = Math.max(0, Math.floor(xp || 0));
+  let level = 1;
+  let remaining = safeXp;
+  let neededForNext = 100;
+
+  while (remaining >= neededForNext) {
+    remaining -= neededForNext;
+    level += 1;
+    neededForNext = 100 + (level - 1) * 50;
   }
 
-  const currentMin = levels[idx].min;
-  const nextMin = levels[idx + 1]?.min ?? currentMin + 300;
-  const percent = Math.min(
-    100,
-    Math.round(((xp - currentMin) / (nextMin - currentMin)) * 100)
-  );
+  let tierIdx = 0;
+  for (let i = 0; i < LEVEL_TIERS.length; i++) {
+    if (level >= LEVEL_TIERS[i].minLevel) tierIdx = i;
+  }
+  const tier = LEVEL_TIERS[tierIdx];
+  const nextTier = LEVEL_TIERS[tierIdx + 1] || null;
+  const percent = Math.min(100, Math.round((remaining / neededForNext) * 100));
 
   return {
-    level: idx + 1,
-    title: levels[idx].title,
-    currentLevelXp: xp - currentMin,
-    nextLevelXp: nextMin - currentMin,
+    level,
+    title: dir === 'tr-nl' ? tier.titleTr : tier.titleNl,
+    badgeEmoji: tier.badgeEmoji,
+    tierName: dir === 'tr-nl' ? tier.tierTr : tier.tierNl,
+    cardBg: tier.cardBg,
+    cardBorder: tier.cardBorder,
+    accentColor: tier.accentColor,
+    nextTierLevel: nextTier ? nextTier.minLevel : null,
+    currentLevelXp: remaining,
+    nextLevelXp: neededForNext,
     percent,
   };
 }

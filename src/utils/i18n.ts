@@ -224,7 +224,7 @@ export function getCategoryDisplay(cat: Category, dir: LearningDirection) {
 export function getUiText(dir: LearningDirection) {
   if (dir === 'tr-nl') {
     return {
-      appTagline: 'HOLLANDACA DİL ARKADAŞIN',
+      appTagline: 'SENİN DİL ARKADAŞIN',
       switchLabel: '🇹🇷 Turks leren',
       switchShort: '🇹🇷 TR',
       nav: {
@@ -433,7 +433,7 @@ export function getUiText(dir: LearningDirection) {
 
   // Default: nl-tr (Nederlands -> Turks)
   return {
-    appTagline: 'TURKS TAALMAATJE',
+    appTagline: 'JOUW TAALMAATJE',
     switchLabel: '🇳🇱 Hollandaca öğren',
     switchShort: '🇳🇱 NL',
     nav: {

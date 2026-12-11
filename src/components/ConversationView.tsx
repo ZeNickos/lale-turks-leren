@@ -24,6 +24,7 @@ import {
   getLocalizedNpcName,
   getLocalizedSpeakerLabel,
   getScenarioMeta,
+  getScenarioRegister,
   localizeDutchDialogue,
 } from '../data/conversationLocalization';
 import { ConversationProgressEntry, LearningDirection } from '../types';
@@ -508,17 +509,17 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                         className="mono-label"
                         style={{
                           background:
-                            meta.register === 'formal'
+                            getScenarioRegister(sc, direction) === 'formal'
                               ? 'rgba(31, 41, 55, 0.85)'
                               : 'rgba(255, 255, 255, 0.55)',
-                          color: meta.register === 'formal' ? '#FFFFFF' : '#1F2937',
+                          color: getScenarioRegister(sc, direction) === 'formal' ? '#FFFFFF' : '#1F2937',
                           padding: '2px 7px',
                           borderRadius: 999,
                           fontWeight: 700,
                           fontSize: 10,
                         }}
                       >
-                        {meta.register === 'formal'
+                        {getScenarioRegister(sc, direction) === 'formal'
                           ? isTrToNl
                             ? '🎩 Resmi (U)'
                             : '🎩 Formeel (Siz)'
@@ -712,15 +713,15 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 className="mono-label"
                 style={{
                   background:
-                    activeMeta.register === 'formal' ? '#1F2937' : 'rgba(255,255,255,0.75)',
-                  color: activeMeta.register === 'formal' ? '#FFFFFF' : '#1F2937',
+                    getScenarioRegister(activeScenario, direction) === 'formal' ? '#1F2937' : 'rgba(255,255,255,0.75)',
+                  color: getScenarioRegister(activeScenario, direction) === 'formal' ? '#FFFFFF' : '#1F2937',
                   padding: '2px 7px',
                   borderRadius: 999,
                   fontSize: 10,
                   fontWeight: 700,
                 }}
               >
-                {activeMeta.register === 'formal'
+                {getScenarioRegister(activeScenario, direction) === 'formal'
                   ? isTrToNl
                     ? '🎩 Resmi (U)'
                     : '🎩 Formeel (Siz)'

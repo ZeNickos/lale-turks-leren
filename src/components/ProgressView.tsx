@@ -179,6 +179,113 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
         </h1>
       </div>
 
+      {/* Level & Dynamic Theme Showcase Card */}
+      <div
+        className="companion-card"
+        style={{
+          marginBottom: 16,
+          padding: '18px 20px',
+          background: levelInfo.cardBg,
+          borderColor: levelInfo.cardBorder,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: 18,
+                background: 'rgba(255,255,255,0.82)',
+                border: `1.5px solid ${levelInfo.cardBorder}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 28,
+              }}
+            >
+              {levelInfo.badgeEmoji}
+            </div>
+            <div>
+              <span
+                className="mono-label"
+                style={{ color: levelInfo.accentColor, fontWeight: 700 }}
+              >
+                {isTr ? `SEVİYE ${levelInfo.level} • ${levelInfo.tierName.toUpperCase()}` : `LEVEL ${levelInfo.level} • ${levelInfo.tierName.toUpperCase()}`}
+              </span>
+              <div className="serif-title" style={{ fontSize: 23, lineHeight: 1.15 }}>
+                {levelInfo.title}
+              </div>
+            </div>
+          </div>
+          <div
+            style={{
+              background: 'rgba(255,255,255,0.78)',
+              padding: '6px 12px',
+              borderRadius: 999,
+              fontWeight: 800,
+              fontSize: 13,
+              color: levelInfo.accentColor,
+            }}
+          >
+            {levelInfo.currentLevelXp} / {levelInfo.nextLevelXp} XP
+          </div>
+        </div>
+        <div
+          style={{
+            height: 10,
+            borderRadius: 999,
+            background: 'rgba(255,255,255,0.65)',
+            overflow: 'hidden',
+            marginTop: 12,
+          }}
+        >
+          <div
+            style={{
+              width: `${Math.max(levelInfo.percent, 4)}%`,
+              height: '100%',
+              background: levelInfo.accentColor,
+              borderRadius: 999,
+              transition: 'width 0.35s ease',
+            }}
+          />
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: 12,
+            marginTop: 7,
+            color: levelInfo.accentColor,
+            fontWeight: 600,
+            flexWrap: 'wrap',
+            gap: 6,
+          }}
+        >
+          <span>
+            {isTr
+              ? `Seviye ${levelInfo.level + 1} için ${levelInfo.nextLevelXp - levelInfo.currentLevelXp} XP kaldı`
+              : `Nog ${levelInfo.nextLevelXp - levelInfo.currentLevelXp} XP tot Level ${levelInfo.level + 1}`}
+          </span>
+          {levelInfo.nextTierLevel && (
+            <span>
+              🎨{' '}
+              {isTr
+                ? `Yeni kart teması: Seviye ${levelInfo.nextTierLevel}`
+                : `Nieuw kaart-thema bij Level ${levelInfo.nextTierLevel}`}
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* Personal Account & Cross-Device Sync Settings (separate from Partner Code!) */}
       <div
         className="companion-card"
