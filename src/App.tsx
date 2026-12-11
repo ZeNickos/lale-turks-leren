@@ -135,7 +135,9 @@ export function App() {
   useEffect(() => {
     saveProgress(progress, direction);
     if (mySyncCode && !applyingCloudRef.current) {
-      pushMyProgressToCloud(mySyncCode, direction, progress).catch(() => {});
+      pushMyProgressToCloud(mySyncCode, direction, progress)
+        .then(() => setMySyncStatus('synced'))
+        .catch(() => setMySyncStatus('error'));
     }
   }, [progress, direction, mySyncCode]);
 

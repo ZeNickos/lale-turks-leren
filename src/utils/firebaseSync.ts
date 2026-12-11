@@ -93,6 +93,10 @@ export async function generateUniquePersonalSyncCode(userName?: string): Promise
   return `${normalizeSyncCode(userName || 'dodo').slice(0, 8)}-${Date.now().toString(36).slice(-5)}`;
 }
 
+function sanitizeForFirestore<T>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj)) as T;
+}
+
 /**
  * Claims a brand-new unique Sync-Code for THIS user's current progress (both languages).
  * Strictly refuses if the code is already in use by anyone else!
@@ -111,7 +115,7 @@ export async function claimNewUniqueSyncCode(
     const ref = doc(db, 'couples', userDocId(clean));
     await setDoc(
       ref,
-      {
+      sanitizeForFirestore({
         userName: userName || '',
         nl_tr: { ...nlTrProgress, userName: userName || nlTrProgress.userName, updatedAt: Date.now() },
         tr_nl: { ...trNlProgress, userName: userName || trNlProgress.userName, updatedAt: Date.now() },
@@ -120,7 +124,7 @@ export async function claimNewUniqueSyncCode(
           tr_nl: loadPartnerLink('tr-nl'),
         },
         updatedAt: Date.now(),
-      },
+      }),
       { merge: true }
     );
     saveMySyncCode(clean);
@@ -328,14 +332,14 @@ export async function pushMyProgressToCloud(
   const field = fieldForDirection(dir);
   await setDoc(
     ref,
-    {
+    sanitizeForFirestore({
       userName: progress.userName || '',
       [field]: {
         ...progress,
         updatedAt: Date.now(),
       },
       updatedAt: Date.now(),
-    },
+    }),
     { merge: true }
   );
 }
