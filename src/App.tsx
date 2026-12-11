@@ -1076,7 +1076,7 @@ export function App() {
             borderColor: levelInfo.cardBorder,
             cursor: 'pointer',
           }}
-          onClick={() => setActiveTab('score')}
+          onClick={() => setActiveTab('voortgang')}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div className="stat-pill streak" style={{ padding: '4px 10px', fontSize: 12 }}>
@@ -1118,7 +1118,7 @@ export function App() {
           <button
             type="button"
             className="stat-pill"
-            onClick={() => setActiveTab('score')}
+            onClick={() => setActiveTab('voortgang')}
             style={{
               background: levelInfo.cardBg,
               borderColor: levelInfo.cardBorder,
@@ -1230,7 +1230,7 @@ export function App() {
                 style={{ flexDirection: 'row', justifyContent: 'center', padding: '10px' }}
                 onClick={() => setChatSubTab('stories')}
               >
-                📖 {direction === 'tr-nl' ? 'Mini Hikayeler (6)' : 'Mini-Verhaaltjes (6)'}
+                📖 {direction === 'tr-nl' ? 'Hikayeler (12)' : 'Verhalen (12)'}
               </button>
             </div>
 
@@ -1244,6 +1244,32 @@ export function App() {
             ) : (
               <StoriesView
                 direction={direction}
+                learnedWordIds={progress.learnedWordIds}
+                onSaveWordToSrs={(wordId, label) => {
+                  setProgress((prev) => {
+                    const learned = prev.learnedWordIds.includes(wordId)
+                      ? prev.learnedWordIds
+                      : [...prev.learnedWordIds, wordId];
+                    const nextSrs = {
+                      ...(prev.srsData || {}),
+                      [wordId]: {
+                        level: 0,
+                        nextReviewDate: getTodayKey(),
+                      },
+                    };
+                    return {
+                      ...prev,
+                      xp: prev.xp + 5,
+                      learnedWordIds: learned,
+                      srsData: nextSrs,
+                    };
+                  });
+                  showToast(
+                    direction === 'tr-nl'
+                      ? `🔖 "${label}" SRS tekrarına eklendi! (+5 XP)`
+                      : `🔖 "${label}" toegevoegd aan je SRS-herhaling! (+5 XP)`
+                  );
+                }}
                 onCompleteStory={handleCompleteConversation}
                 onListenAudio={handleListenAudio}
               />

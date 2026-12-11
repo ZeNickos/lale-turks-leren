@@ -1,95 +1,254 @@
 export interface StoryLine {
   tr: string;
   nl: string;
+  paragraphBreak?: boolean; // Starts a new book paragraph visually
+}
+
+export interface StoryGlossaryEntry {
+  surfaceTr: string; // Lowercase word as it appears in Turkish text
+  lemmaTr: string; // Root/dictionary form in Turkish
+  surfaceNl: string; // Lowercase word as it appears in Dutch text
+  lemmaNl: string; // Root/dictionary form in Dutch
+  meaningNl: string; // Dutch meaning of the Turkish word
+  meaningTr: string; // Turkish meaning of the Dutch word
 }
 
 export interface StoryQuestion {
   qNl: string;
   qTr: string;
+  // For A2/B1 immersion: ask in target language! (qTr when learning Turkish, qNl when learning Dutch)
+  useTargetLang?: boolean;
   options: { nl: string; tr: string; isCorrect: boolean }[];
 }
+
+export type StorySceneId =
+  | 'park-cat'
+  | 'garden-tea'
+  | 'neighbor'
+  | 'istanbul-morning'
+  | 'amsterdam-bike'
+  | 'lost-keys'
+  | 'market'
+  | 'rain-cafe'
+  | 'train'
+  | 'sea-weekend'
+  | 'kitchen-recipe'
+  | 'night-ferry';
 
 export interface MiniStory {
   id: string;
   level: 'A0' | 'A1' | 'A2' | 'B1';
+  scene: StorySceneId;
   emoji: string;
   color: string;
   accentText: string;
   titleNl: string;
   titleTr: string;
+  summaryNl: string;
+  summaryTr: string;
   lines: StoryLine[];
+  glossary: StoryGlossaryEntry[];
   questions: StoryQuestion[];
 }
 
-export const MINI_STORIES: MiniStory[] = [
+import { EXTRA_STORIES } from './storiesExtra';
+
+export const BASE_STORIES: MiniStory[] = [
+  // ============================================
+  // A0 — 3 Korte Verhalen (5–6 zinnen)
+  // ============================================
   {
     id: 'st-cat-park',
     level: 'A0',
+    scene: 'park-cat',
     emoji: '🐱',
     color: '#A8DFB5',
     accentText: '#1F5E34',
     titleNl: 'De kleine kat in het park',
     titleTr: 'Parktaki Küçük Kedi',
+    summaryNl: 'Een rustige zonnige middag en een nieuwsgierige gast op een bankje.',
+    summaryTr: 'Güneşli sakin bir öğleden sonra ve banktaki meraklı bir misafir.',
     lines: [
       { tr: 'Bugün hava çok güzel ve sıcak.', nl: 'Vandaag is het weer heel mooi en warm.' },
-      { tr: 'Güneş parlıyor.', nl: 'De zon schijnt.' },
-      { tr: 'Parkta küçük bir kedi var.', nl: 'In het park is een kleine kat.' },
-      { tr: 'Bu kedi çok tatlı ve mutlu.', nl: 'Deze kat is heel lief en blij.' },
-      { tr: 'Kedi biraz su içiyor ve uyuyor.', nl: 'De kat drinkt een beetje water en slaapt.' },
+      { tr: 'Güneş parlıyor ve kuşlar şarkı söylüyor.', nl: 'De zon schijnt en de vogels zingen.' },
+      { tr: 'Ben parkta eski bir bankta oturuyorum.', nl: 'Ik zit op een oud bankje in het park.' },
+      { tr: 'Birden küçük, turuncu bir kedi yanıma geliyor.', nl: 'Plotseling komt er een kleine, oranje kat naast me zitten.', paragraphBreak: true },
+      { tr: 'Ona biraz su veriyorum ve başını okşuyorum.', nl: 'Ik geef hem een beetje water en aai zijn kopje.' },
+      { tr: 'Kedi mutlu oluyor ve hemen güneşin altında uyuyor.', nl: 'De kat wordt blij en valt meteen in slaap in de zon.' },
+    ],
+    glossary: [
+      { surfaceTr: 'parlıyor', lemmaTr: 'parlamak', surfaceNl: 'schijnt', lemmaNl: 'schijnen', meaningNl: 'schijnt', meaningTr: 'parlıyor' },
+      { surfaceTr: 'bankta', lemmaTr: 'bank', surfaceNl: 'bankje', lemmaNl: 'het bankje', meaningNl: 'op een bankje', meaningTr: 'bankta' },
+      { surfaceTr: 'birden', lemmaTr: 'birden', surfaceNl: 'plotseling', lemmaNl: 'plotseling', meaningNl: 'plotseling / ineens', meaningTr: 'birden / aniden' },
+      { surfaceTr: 'yanıma', lemmaTr: 'yan', surfaceNl: 'naast', lemmaNl: 'naast', meaningNl: 'naast mij', meaningTr: 'yanında' },
+      { surfaceTr: 'okşuyorum', lemmaTr: 'okşamak', surfaceNl: 'aai', lemmaNl: 'aaien', meaningNl: 'ik aai', meaningTr: 'okşuyorum' },
     ],
     questions: [
       {
-        qNl: 'Hoe is het weer in het verhaaltje?',
-        qTr: 'Hikayede hava nasıl?',
+        qNl: 'Waarom valt de kat meteen naast de verteller in slaap?',
+        qTr: 'Kedi neden hemen anlatıcının yanında uyuyor?',
         options: [
-          { nl: 'Mooi en warm', tr: 'Güzel ve sıcak', isCorrect: true },
-          { nl: 'Koud met regen', tr: 'Soğuk ve yağmurlu', isCorrect: false },
-          { nl: 'Sneeuw en wind', tr: 'Karlı ve rüzgarlı', isCorrect: false },
+          { nl: 'Omdat hij zich veilig, blij en warm voelt in de zon', tr: 'Çünkü güneşte kendini mutlu, rahat ve güvende hissediyor', isCorrect: true },
+          { nl: 'Omdat het buiten koud is en regent', tr: 'Çünkü dışarıda hava soğuk ve yağmurlu', isCorrect: false },
+          { nl: 'Omdat de verteller heel hard roept', tr: 'Çünkü anlatıcı çok yüksek sesle bağırıyor', isCorrect: false },
         ],
       },
       {
-        qNl: 'Wat doet de kat aan het einde?',
-        qTr: 'Kedi sonunda ne yapıyor?',
+        qNl: 'Wat doet de verteller om de kat op zijn gemak te stellen?',
+        qTr: 'Anlatıcı kediyi rahatlatmak için ne yapıyor?',
         options: [
-          { nl: 'Hij drinkt water en slaapt', tr: 'Su içiyor ve uyuyor', isCorrect: true },
-          { nl: 'Hij rijdt in een auto', tr: 'Araba sürüyor', isCorrect: false },
-          { nl: 'Hij leest een boek', tr: 'Kitap okuyor', isCorrect: false },
+          { nl: 'Hij geeft hem wat water en aait hem zachtjes', tr: 'Ona biraz su veriyor ve başını okşuyor', isCorrect: true },
+          { nl: 'Hij rent snel met hem naar huis', tr: 'Onunla hızla eve koşuyor', isCorrect: false },
+          { nl: 'Hij zingt een luid liedje voor de vogels', tr: 'Kuşlar için yüksek sesle şarkı söylüyor', isCorrect: false },
         ],
       },
     ],
   },
   {
+    id: 'st-garden-tea',
+    level: 'A0',
+    scene: 'garden-tea',
+    emoji: '🫖',
+    color: '#FFD466',
+    accentText: '#7A5400',
+    titleNl: 'Thee in de tuin',
+    titleTr: 'Bahçede Çay',
+    summaryNl: 'Een kort moment van rust in de middag met warme thee en een goed boek.',
+    summaryTr: 'Öğleden sonra sıcak çay ve güzel bir kitapla kısa bir huzur anı.',
+    lines: [
+      { tr: 'Saat dört ve işim bitti.', nl: 'Het is vier uur en mijn werk is klaar.' },
+      { tr: 'Bugün biraz yorgunum ama çok huzurluyum.', nl: 'Vandaag ben ik een beetje moe, maar heel rustig.' },
+      { tr: 'Mutfakta sıcak çay hazırlıyorum.', nl: 'In de keuken zet ik warme thee.' },
+      { tr: 'Bahçeye çıkıyorum ve yeşil ağacın altına oturuyorum.', nl: 'Ik loop de tuin in en ga onder de groene boom zitten.', paragraphBreak: true },
+      { tr: 'Yeni kitabımı açıyorum ve yavaşça okuyorum.', nl: 'Ik sla mijn nieuwe boek open en lees rustig.' },
+      { tr: 'Çay çok güzel kokuyor; akşam yavaşça başlıyor.', nl: 'De thee ruikt heerlijk; de avond begint langzaam.' },
+    ],
+    glossary: [
+      { surfaceTr: 'bitti', lemmaTr: 'bitmek', surfaceNl: 'klaar', lemmaNl: 'klaar zijn', meaningNl: 'is afgelopen / klaar', meaningTr: 'bitti / hazır' },
+      { surfaceTr: 'huzurluyum', lemmaTr: 'huzurlu', surfaceNl: 'rustig', lemmaNl: 'rustig / vredig', meaningNl: 'ik ben vredig / rustig', meaningTr: 'huzurlu / sakin' },
+      { surfaceTr: 'hazırlıyorum', lemmaTr: 'hazırlamak', surfaceNl: 'zet', lemmaNl: 'thee zetten', meaningNl: 'ik maak klaar / zet', meaningTr: 'hazırlıyorum' },
+      { surfaceTr: 'ağacın', lemmaTr: 'ağaç', surfaceNl: 'boom', lemmaNl: 'de boom', meaningNl: 'van de boom', meaningTr: 'ağaç' },
+      { surfaceTr: 'kokuyor', lemmaTr: 'kokmak', surfaceNl: 'ruikt', lemmaNl: 'ruiken', meaningNl: 'ruikt', meaningTr: 'kokuyor' },
+    ],
+    questions: [
+      {
+        qNl: 'Hoe voelt de verteller zich na het werk?',
+        qTr: 'Anlatıcı işten sonra kendini nasıl hissediyor?',
+        options: [
+          { nl: 'Een beetje moe, maar tevreden en rustig', tr: 'Biraz yorgun ama huzurlu ve sakin', isCorrect: true },
+          { nl: 'Boos omdat hij nog moet werken', tr: 'Hâlâ çalışması gerektiği için sinirli', isCorrect: false },
+          { nl: 'Haastig omdat hij de trein moet halen', tr: 'Trene yetişmesi gerektiği için aceleci', isCorrect: false },
+        ],
+      },
+      {
+        qNl: 'Waarom kiest de verteller ervoor om in de tuin te zitten?',
+        qTr: 'Anlatıcı neden bahçede oturmayı seçiyor?',
+        options: [
+          { nl: 'Om ontspannen onder de boom thee te drinken en te lezen', tr: 'Ağacın altında rahatça çay içip kitap okumak için', isCorrect: true },
+          { nl: 'Omdat de keuken gesloten is', tr: 'Çünkü mutfak kapalı', isCorrect: false },
+          { nl: 'Omdat hij op een grote groep vrienden wacht', tr: 'Çünkü büyük bir arkadaş grubunu bekliyor', isCorrect: false },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'st-new-neighbor',
+    level: 'A0',
+    scene: 'neighbor',
+    emoji: '🏡',
+    color: '#FFC2DC',
+    accentText: '#8A2454',
+    titleNl: 'De nieuwe buur',
+    titleTr: 'Yeni Komşu',
+    summaryNl: 'Een onverwacht klopje op de deur met een warm welkomstgebaar.',
+    summaryTr: 'Kapının beklenmedik bir şekilde çalması ve sıcak bir hoş geldin jesti.',
+    lines: [
+      { tr: 'Sabah kapı çalıyor.', nl: '’s Ochtends wordt er op de deur geklopt.' },
+      { tr: 'Kapıyı açıyorum ve gülümseyen bir komşu görüyorum.', nl: 'Ik doe de deur open en zie een glimlachende buur.' },
+      { tr: 'Adı Deniz ve yan dairede yaşıyor.', nl: 'Ze heet Deniz en woont in het appartement naast mij.' },
+      { tr: 'Elinde taze sıcak kurabiyeler var.', nl: 'In haar hand heeft ze verse, warme koekjes.', paragraphBreak: true },
+      { tr: '"Hoş geldin! Bunları senin için yaptım," diyor.', nl: '"Welkom! Ik heb deze voor jou gebakken," zegt ze.' },
+      { tr: 'Çok seviniyorum ve onu yarın kahveye davet ediyorum.', nl: 'Ik ben heel blij en nodig haar morgen uit voor koffie.' },
+    ],
+    glossary: [
+      { surfaceTr: 'çalıyor', lemmaTr: 'çalmak', surfaceNl: 'geklopt', lemmaNl: 'kloppen', meaningNl: 'belt aan / klopt', meaningTr: 'kapı çalmak' },
+      { surfaceTr: 'gülümseyen', lemmaTr: 'gülümsemek', surfaceNl: 'glimlachende', lemmaNl: 'glimlachen', meaningNl: 'glimlachend', meaningTr: 'gülümseyen' },
+      { surfaceTr: 'dairede', lemmaTr: 'daire', surfaceNl: 'appartement', lemmaNl: 'het appartement', meaningNl: 'in het appartement', meaningTr: 'daire' },
+      { surfaceTr: 'seviniyorum', lemmaTr: 'sevinmek', surfaceNl: 'blij', lemmaNl: 'blij zijn', meaningNl: 'ik ben heel blij', meaningTr: 'sevinmek' },
+      { surfaceTr: 'davet', lemmaTr: 'davet etmek', surfaceNl: 'nodig', lemmaNl: 'uitnodigen', meaningNl: 'uitnodiging / uitnodigen', meaningTr: 'davet etmek' },
+    ],
+    questions: [
+      {
+        qNl: 'Wat laat zien dat de verteller pas net is verhuisd?',
+        qTr: 'Anlatıcının yeni taşındığını ne gösteriyor?',
+        options: [
+          { nl: 'De buur zegt "Welkom!" en brengt zelfgebakken koekjes', tr: 'Komşusu "Hoş geldin!" diyor ve ev yapımı kurabiye getiriyor', isCorrect: true },
+          { nl: 'De verteller woont al tien jaar in de straat', tr: 'Anlatıcı on yıldır aynı sokakta yaşıyor', isCorrect: false },
+          { nl: 'De deur is kapot', tr: 'Kapı bozuk', isCorrect: false },
+        ],
+      },
+      {
+        qNl: 'Wat gaat er morgen waarschijnlijk gebeuren?',
+        qTr: 'Yarın muhtemelen ne olacak?',
+        options: [
+          { nl: 'Ze gaan samen koffie drinken en elkaar beter leren kennen', tr: 'Birlikte kahve içip birbirlerini daha iyi tanıyacaklar', isCorrect: true },
+          { nl: 'Deniz verhuist naar een andere stad', tr: 'Deniz başka bir şehre taşınacak', isCorrect: false },
+          { nl: 'Ze praten nooit meer met elkaar', tr: 'Bir daha hiç konuşmayacaklar', isCorrect: false },
+        ],
+      },
+    ],
+  },
+
+  // ============================================
+  // A1 — 3 Verhalen (8 zinnen elk)
+  // ============================================
+  {
     id: 'st-istanbul-morning',
     level: 'A1',
-    emoji: '🫖',
+    scene: 'istanbul-morning',
+    emoji: '🌅',
     color: '#FFD466',
     accentText: '#7A5400',
     titleNl: 'Een ochtend in Istanbul',
     titleTr: 'İstanbul’da Bir Sabah',
+    summaryNl: 'De geur van warme simit, meeuwen boven de Bosporus en een onverwachte ontmoeting op de hoek.',
+    summaryTr: 'Sıcak simit kokusu, Boğaz’da martılar ve köşede beklenmedik bir karşılaşma.',
     lines: [
-      { tr: 'Saat sekiz. Günaydın İstanbul!', nl: 'Het is acht uur. Goedemorgen Istanbul!' },
-      { tr: 'Mutfakta sıcak çay ve taze ekmek var.', nl: 'In de keuken is er warme thee en vers brood.' },
-      { tr: 'Masada peynir, zeytin ve domates duruyor.', nl: 'Op tafel staan kaas, olijven en tomaat.' },
-      { tr: 'Pencereden mavi denizi ve martıları görüyorum.', nl: 'Door het raam zie ik de blauwe zee en de meeuwen.' },
-      { tr: 'Kahvaltı çok lezzetli! Bugün harika bir gün olacak.', nl: 'Het ontbijt is heel lekker! Vandaag wordt een geweldige dag.' },
+      { tr: 'Saat sekiz ve güneş Boğaz’ın üstünde yavaşça yükseliyor.', nl: 'Het is acht uur en de zon komt langzaam op boven de Bosporus.' },
+      { tr: 'Pencereyi açıyorum; dışarıdan martıların sesi ve deniz kokusu geliyor.', nl: 'Ik open het raam; van buiten komen het geluid van meeuwen en de geur van de zee.' },
+      { tr: 'Bugün erken uyandım çünkü köşedeki fırından taze simit almak istiyorum.', nl: 'Vandaag werd ik vroeg wakker, omdat ik verse simit wil halen bij de bakker op de hoek.' },
+      { tr: 'Aşağı iniyorum ve dar sokaktan yavaşça yürüyorum.', nl: 'Ik loop naar beneden en wandel rustig door de smalle straat.', paragraphBreak: true },
+      { tr: 'Fırının önünde uzun bir sıra var ama kimse acele etmiyor.', nl: 'Voor de bakkerij staat een lange rij, maar niemand heeft haast.' },
+      { tr: 'İki sıcak simit alıyorum ve eve dönüp demli bir çay koyuyorum.', nl: 'Ik koop twee warme simits, ga terug naar huis en schenk sterke thee in.' },
+      { tr: 'Masada beyaz peynir, siyah zeytin ve taze domates hazır duruyor.', nl: 'Op tafel staan witte kaas, zwarte olijven en verse tomaat al klaar.', paragraphBreak: true },
+      { tr: 'Balkonda kahvaltı yaparken bu şehri neden bu kadar sevdiğimi bir kez daha anlıyorum.', nl: 'Terwijl ik op het balkon ontbijt, begrijp ik opnieuw waarom ik zo veel van deze stad hou.' },
+    ],
+    glossary: [
+      { surfaceTr: 'yükseliyor', lemmaTr: 'yükselmek', surfaceNl: 'op', lemmaNl: 'opkomen', meaningNl: 'stijgt op / komt op', meaningTr: 'yükselmek' },
+      { surfaceTr: 'martıların', lemmaTr: 'martı', surfaceNl: 'meeuwen', lemmaNl: 'de meeuw', meaningNl: 'van de meeuwen', meaningTr: 'martı' },
+      { surfaceTr: 'erken', lemmaTr: 'erken', surfaceNl: 'vroeg', lemmaNl: 'vroeg', meaningNl: 'vroeg', meaningTr: 'erken' },
+      { surfaceTr: 'dar', lemmaTr: 'dar', surfaceNl: 'smalle', lemmaNl: 'smal', meaningNl: 'smal', meaningTr: 'dar' },
+      { surfaceTr: 'sıra', lemmaTr: 'sıra', surfaceNl: 'rij', lemmaNl: 'de rij', meaningNl: 'rij (wachtrij)', meaningTr: 'sıra' },
+      { surfaceTr: 'acele', lemmaTr: 'acele etmek', surfaceNl: 'haast', lemmaNl: 'haast hebben', meaningNl: 'haast', meaningTr: 'acele' },
+      { surfaceTr: 'demli', lemmaTr: 'demli', surfaceNl: 'sterke', lemmaNl: 'sterk getrokken', meaningNl: 'sterk getrokken (thee)', meaningTr: 'demli' },
     ],
     questions: [
       {
-        qNl: 'Hoe laat is het in het verhaal?',
-        qTr: 'Hikayede saat kaç?',
+        qNl: 'Waarom is de verteller vandaag vroeg opgestaan?',
+        qTr: 'Anlatıcı bugün neden erken uyanmış?',
         options: [
-          { nl: 'Acht uur', tr: 'Saat sekiz', isCorrect: true },
-          { nl: 'Vijf uur', tr: 'Saat beş', isCorrect: false },
-          { nl: 'Twaalf uur', tr: 'Saat on iki', isCorrect: false },
+          { nl: 'Om verse, warme simit te halen bij de bakker op de hoek', tr: 'Köşedeki fırından taze sıcak simit almak için', isCorrect: true },
+          { nl: 'Omdat hij een vroege vlucht moest halen', tr: 'Erken bir uçağa yetişmesi gerektiği için', isCorrect: false },
+          { nl: 'Omdat de buren te veel lawaai maakten', tr: 'Komşular çok gürültü yaptığı için', isCorrect: false },
         ],
       },
       {
-        qNl: 'Wat ziet de verteller door het raam?',
-        qTr: 'Anlatıcı pencereden ne görüyor?',
+        qNl: 'Welke sfeer hangt er volgens het verhaal in de stad?',
+        qTr: 'Hikayeye göre şehirde nasıl bir atmosfer var?',
         options: [
-          { nl: 'De blauwe zee en meeuwen', tr: 'Mavi denizi ve martıları', isCorrect: true },
-          { nl: 'Een grote trein', tr: 'Büyük bir tren', isCorrect: false },
-          { nl: 'Een school', tr: 'Bir okul', isCorrect: false },
+          { nl: 'Ontspannen en warm — zelfs in de rij heeft niemand haast', tr: 'Sakin ve sıcak — sırada bile kimse acele etmiyor', isCorrect: true },
+          { nl: 'Gestrest en luidruchtig door het verkeer', tr: 'Trafik yüzünden stresli ve gürültülü', isCorrect: false },
+          { nl: 'Verlaten en koud in de winter', tr: 'Kışın ıssız ve soğuk', isCorrect: false },
         ],
       },
     ],
@@ -97,145 +256,113 @@ export const MINI_STORIES: MiniStory[] = [
   {
     id: 'st-amsterdam-bike',
     level: 'A1',
+    scene: 'amsterdam-bike',
     emoji: '🚲',
     color: '#A8D5FF',
     accentText: '#1A4B7A',
     titleNl: 'Fietsen in Amsterdam',
     titleTr: 'Amsterdam’da Bisiklet',
+    summaryNl: 'Een zaterdagochtend langs de grachten, verse appeltaart en bijpraten in het Vondelpark.',
+    summaryTr: 'Kanallar boyunca bir cumartesi sabahı, taze elmalı turta ve parkta sohbet.',
     lines: [
-      { tr: 'Cumartesi sabahı bisikletime biniyorum.', nl: 'Op zaterdagochtend stap ik op mijn fiets.' },
-      { tr: 'Sokaklar çok canlı ve renkli.', nl: 'De straten zijn heel levendig en kleurrijk.' },
-      { tr: 'Köprünün yanında küçük bir fırın var.', nl: 'Naast de brug is een kleine bakkerij.' },
-      { tr: 'İki sıcak kahve ve taze elmalı turta alıyorum.', nl: 'Ik koop twee warme koffies en verse appeltaart.' },
-      { tr: 'Arkadaşımla parkta oturup sohbet ediyoruz.', nl: 'Met mijn vriend(in) zitten we in het park en kletsen we.' },
+      { tr: 'Cumartesi sabahı hava serin ama pırıl pırıl güneşli.', nl: 'Op zaterdagochtend is het fris maar stralend zonnig.' },
+      { tr: 'Kalın atkımı takıp bisikletime biniyorum.', nl: 'Ik doe mijn dikke sjaal om en stap op mijn fiets.' },
+      { tr: 'Kanalların kenarındaki sokaklar çok canlı ve renkli görünüyor.', nl: 'De straten langs de grachten zien er heel levendig en kleurrijk uit.' },
+      { tr: 'Eski taş köprünün hemen yanında küçük, şirin bir fırın var.', nl: 'Vlak naast de oude stenen brug zit een klein, knus bakkertje.', paragraphBreak: true },
+      { tr: 'Orada duruyorum ve iki sıcak kahve ile taze elmalı turta alıyorum.', nl: 'Ik stop daar en haal twee warme koffies en verse appeltaart.' },
+      { tr: 'Paketi dikkatlice bisikletin önündeki sepete koyuyorum.', nl: 'Ik zet het pakketje voorzichtig in het mandje voorop mijn fiets.' },
+      { tr: 'Beş dakika sonra parkta beni bekleyen arkadaşımla buluşuyorum.', nl: 'Vijf minuten later ontmoet ik mijn vriendin die al in het park op me wacht.', paragraphBreak: true },
+      { tr: 'Güneşli bir bankta oturup hem kahvemizi içiyoruz hem de bütün hafta hakkında sohbet ediyoruz.', nl: 'Op een zonnig bankje drinken we onze koffie en kletsen we bij over de hele week.' },
+    ],
+    glossary: [
+      { surfaceTr: 'serin', lemmaTr: 'serin', surfaceNl: 'fris', lemmaNl: 'fris', meaningNl: 'fris / koel', meaningTr: 'serin' },
+      { surfaceTr: 'atkımı', lemmaTr: 'atkı', surfaceNl: 'sjaal', lemmaNl: 'de sjaal', meaningNl: 'mijn sjaal', meaningTr: 'atkı' },
+      { surfaceTr: 'kanalların', lemmaTr: 'kanal', surfaceNl: 'grachten', lemmaNl: 'de gracht', meaningNl: 'van de grachten', meaningTr: 'kanal' },
+      { surfaceTr: 'dikkatlice', lemmaTr: 'dikkatli', surfaceNl: 'voorzichtig', lemmaNl: 'voorzichtig', meaningNl: 'voorzichtig', meaningTr: 'dikkatlice' },
+      { surfaceTr: 'sepete', lemmaTr: 'sepet', surfaceNl: 'mandje', lemmaNl: 'het mandje', meaningNl: 'in het mandje', meaningTr: 'sepet' },
+      { surfaceTr: 'sohbet', lemmaTr: 'sohbet etmek', surfaceNl: 'kletsen', lemmaNl: 'bijkletsen', meaningNl: 'gezellig praten', meaningTr: 'sohbet etmek' },
     ],
     questions: [
       {
-        qNl: 'Waar is de kleine bakkerij?',
-        qTr: 'Küçük fırın nerede?',
+        qNl: 'Waarom zet de verteller het pakketje zo voorzichtig in het mandje?',
+        qTr: 'Anlatıcı paketi sepete neden dikkatlice koyuyor?',
         options: [
-          { nl: 'Naast de brug', tr: 'Köprünün yanında', isCorrect: true },
-          { nl: 'Op het vliegveld', tr: 'Havalimanında', isCorrect: false },
-          { nl: 'In het ziekenhuis', tr: 'Hastanede', isCorrect: false },
+          { nl: 'Omdat er warme koffie en verse appeltaart in zit die niet mag omvallen', tr: 'İçinde dökülmemesi gereken sıcak kahve ve elmalı turta olduğu için', isCorrect: true },
+          { nl: 'Omdat het mandje vol met boeken zit', tr: 'Sepet kitaplarla dolu olduğu için', isCorrect: false },
+          { nl: 'Omdat de fiets kapot is', tr: 'Bisiklet bozuk olduğu için', isCorrect: false },
         ],
       },
       {
-        qNl: 'Op welke dag gebeurt dit?',
-        qTr: 'Bu hangi gün oluyor?',
+        qNl: 'Hoe weet je dat het geen hartje zomer is?',
+        qTr: 'Mevsimin sıcak bir yaz günü olmadığını nereden anlıyorsun?',
         options: [
-          { nl: 'Zaterdagochtend', tr: 'Cumartesi sabahı', isCorrect: true },
-          { nl: 'Maandagavond', tr: 'Pazartesi akşamı', isCorrect: false },
-          { nl: 'Woensdagmiddag', tr: 'Çarşamba öğleden sonra', isCorrect: false },
+          { nl: 'Het is fris en de verteller doet een dikke sjaal om', tr: 'Hava serin ve anlatıcı kalın atkısını takıyor', isCorrect: true },
+          { nl: 'Alle winkels zijn gesloten door de sneeuw', tr: 'Kar yüzünden tüm dükkanlar kapalı', isCorrect: false },
+          { nl: 'Ze zitten binnen bij de kachel', tr: 'İçeride sobanın yanında oturuyorlar', isCorrect: false },
         ],
       },
     ],
   },
   {
-    id: 'st-market-day',
-    level: 'A2',
-    emoji: '🧺',
+    id: 'st-lost-keys',
+    level: 'A1',
+    scene: 'lost-keys',
+    emoji: '🔑',
     color: '#FF9E8A',
     accentText: '#8A2B18',
-    titleNl: 'Op de markt',
-    titleTr: 'Pazar Günü Alışveriş',
+    titleNl: 'Waar zijn de sleutels?',
+    titleTr: 'Anahtarlar Nerede?',
+    summaryNl: 'Klaar om naar het werk te gaan, maar één klein ding gooit de hele ochtend in de war.',
+    summaryTr: 'İşe çıkmaya hazır, ama küçük bir şey bütün sabahı karıştırıyor.',
     lines: [
-      { tr: 'Pazar günü büyük pazara gidiyoruz.', nl: 'Op zondag gaan we naar de grote markt.' },
-      { tr: 'Tezgahlarda kırmızı çilekler, sarı muzlar ve yeşil elmalar var.', nl: 'Op de kramen liggen rode aardbeien, gele bananen en groene appels.' },
-      { tr: 'Satıcı gülümsüyor ve "Hoş geldiniz!" diyor.', nl: 'De verkoper glimlacht en zegt "Welkom!".' },
-      { tr: 'İki kilo portakal ve biraz beyaz peynir seçiyoruz.', nl: 'We kiezen twee kilo sinaasappels en een beetje witte kaas.' },
-      { tr: 'Fiyatlar çok ucuz ve her şey taze!', nl: 'De prijzen zijn heel goedkoop en alles is vers!' },
+      { tr: 'Salı sabahı işe gitmek için tam zamanında hazırlanıyorum.', nl: 'Op dinsdagochtend maak ik me precies op tijd klaar om naar mijn werk te gaan.' },
+      { tr: 'Montumu giyiyorum, çantamı alıyorum ve kapıya yöneliyorum.', nl: 'Ik trek mijn jas aan, pak mijn tas en loop naar de deur.' },
+      { tr: 'Ama cebime elimi attığımda anahtarlarım orada değil!', nl: 'Maar als ik in mijn zak voel, zitten mijn sleutels er niet!', paragraphBreak: true },
+      { tr: 'Önce masanın üstüne, sonra koltuğun yastıklarının altına bakıyorum.', nl: 'Eerst kijk ik op tafel, en daarna onder de kussens van de bank.' },
+      { tr: 'Mutfakta da yoklar; saat geç oluyor ve biraz telaşlanıyorum.', nl: 'In de keuken liggen ze ook niet; het wordt laat en ik begin een beetje te stressen.' },
+      { tr: 'Derin bir nefes alıp dün akşam eve girdiğim anı düşünüyorum.', nl: 'Ik haal diep adem en denk terug aan het moment dat ik gisteravond thuiskwam.', paragraphBreak: true },
+      { tr: 'Sonunda gülerek kapıyı açıyorum: anahtarlar bütün gece dışarıda, kilidin üstünde kalmış!', nl: 'Uiteindelijk doe ik lachend de deur open: de sleutels hebben de hele nacht buiten in het slot gezeten!' },
+      { tr: 'Neyse ki güvenli bir apartmanda yaşıyorum ve otobüsü hâlâ yakalayabiliyorum.', nl: 'Gelukkig woon ik in een veilig gebouw en kan ik de bus nog net halen.' },
+    ],
+    glossary: [
+      { surfaceTr: 'montumu', lemmaTr: 'mont', surfaceNl: 'jas', lemmaNl: 'de jas', meaningNl: 'mijn jas', meaningTr: 'mont' },
+      { surfaceTr: 'cebime', lemmaTr: 'cep', surfaceNl: 'zak', lemmaNl: 'de jaszak', meaningNl: 'in mijn zak', meaningTr: 'cep' },
+      { surfaceTr: 'yastıklarının', lemmaTr: 'yastık', surfaceNl: 'kussens', lemmaNl: 'het kussen', meaningNl: 'van de kussens', meaningTr: 'yastık' },
+      { surfaceTr: 'telaşlanıyorum', lemmaTr: 'telaşlanmak', surfaceNl: 'stressen', lemmaNl: 'stressen / in paniek raken', meaningNl: 'ik raak een beetje gestrest', meaningTr: 'telaşlanmak' },
+      { surfaceTr: 'kilidin', lemmaTr: 'kilit', surfaceNl: 'slot', lemmaNl: 'het slot', meaningNl: 'van het slot', meaningTr: 'kilit' },
+      { surfaceTr: 'yakalayabiliyorum', lemmaTr: 'yakalamak', surfaceNl: 'halen', lemmaNl: 'halen (bus)', meaningNl: 'ik kan nog halen', meaningTr: 'yetişmek / yakalamak' },
     ],
     questions: [
       {
-        qNl: 'Welk fruit kopen ze op de markt?',
-        qTr: 'Pazardan hangi meyveyi alıyorlar?',
+        qNl: 'Hoe vindt de verteller uiteindelijk de sleutels terug?',
+        qTr: 'Anlatıcı anahtarları sonunda nasıl buluyor?',
         options: [
-          { nl: 'Twee kilo sinaasappels', tr: 'İki kilo portakal', isCorrect: true },
-          { nl: 'Drie watermeloenen', tr: 'Üç karpuz', isCorrect: false },
-          { nl: 'Vijf peren', tr: 'Beş armut', isCorrect: false },
+          { nl: 'Door even rustig na te denken over hoe hij gisteravond thuiskwam', tr: 'Derin nefes alıp dün akşam eve nasıl girdiğini düşünerek', isCorrect: true },
+          { nl: 'Zijn buurman belt aan met de sleutels', tr: 'Komşusu anahtarlarla kapıyı çalıyor', isCorrect: false },
+          { nl: 'Hij vindt ze in de koelkast', tr: 'Onları buzdolabında buluyor', isCorrect: false },
         ],
       },
       {
-        qNl: 'Hoe zijn de prijzen op de markt?',
-        qTr: 'Pazarda fiyatlar nasıl?',
+        qNl: 'Waarom moet hij aan het einde toch lachen?',
+        qTr: 'Sonunda neden gülüyor?',
         options: [
-          { nl: 'Heel goedkoop', tr: 'Çok ucuz', isCorrect: true },
-          { nl: 'Heel duur', tr: 'Çok pahalı', isCorrect: false },
-          { nl: 'Gesloten', tr: 'Kapalı', isCorrect: false },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'st-coffee-baklava',
-    level: 'A2',
-    emoji: '☕',
-    color: '#FFC2DC',
-    accentText: '#8A2454',
-    titleNl: 'Koffie & Baklava',
-    titleTr: 'Kahve ve Baklava',
-    lines: [
-      { tr: 'Akşamüstü dışarıda hafif yağmur yağıyor.', nl: 'In de namiddag regent het buiten zachtjes.' },
-      { tr: 'Sıcak ve rahat bir kafeye giriyoruz.', nl: 'We gaan een warm en gezellig café binnen.' },
-      { tr: 'Garson bize menüyü getiriyor.', nl: 'De ober brengt ons de menukaart.' },
-      { tr: 'Orta şekerli Türk kahvesi ve fıstıklı baklava sipariş ediyoruz.', nl: 'We bestellen Turkse koffie met een beetje suiker en pistache-baklava.' },
-      { tr: 'Müzik çok sakin, kendimizi çok mutlu hissediyoruz.', nl: 'De muziek is heel rustig, we voelen ons heel gelukkig.' },
-    ],
-    questions: [
-      {
-        qNl: 'Waarom gaan ze het café binnen?',
-        qTr: 'Neden kafeye giriyorlar?',
-        options: [
-          { nl: 'Het regent buiten en het café is warm', tr: 'Dışarıda yağmur yağıyor ve kafe sıcak', isCorrect: true },
-          { nl: 'Ze zoeken hun paspoort', tr: 'Pasaportlarını arıyorlar', isCorrect: false },
-          { nl: 'Ze wachten op een vliegtuig', tr: 'Uçak bekliyorlar', isCorrect: false },
-        ],
-      },
-      {
-        qNl: 'Wat bestellen ze?',
-        qTr: 'Ne sipariş ediyorlar?',
-        options: [
-          { nl: 'Turkse koffie en baklava', tr: 'Türk kahvesi ve baklava', isCorrect: true },
-          { nl: 'Soep en brood', tr: 'Çorba ve ekmek', isCorrect: false },
-          { nl: 'Koud water en salade', tr: 'Soğuk su ve salata', isCorrect: false },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'st-weekend-sea',
-    level: 'B1',
-    emoji: '🌊',
-    color: '#D4C4FF',
-    accentText: '#49308A',
-    titleNl: 'Weekend aan zee',
-    titleTr: 'Deniz Kenarında Hafta Sonu',
-    lines: [
-      { tr: 'Geçen hafta sonu trenle deniz kenarına gittik.', nl: 'Afgelopen weekend zijn we met de trein naar zee gegaan.' },
-      { tr: 'Otelimiz plaja çok yakındı, sadece beş dakika yürüyüş mesafesindeydi.', nl: 'Ons hotel was heel dicht bij het strand, slechts vijf minuten lopen.' },
-      { tr: 'Öğleden sonra kumda yürüyüp yeni kelimeler pratik yaptık.', nl: '’s Middags wandelden we op het zand en oefenden we nieuwe woorden.' },
-      { tr: 'Akşam güzel bir restoranda balık ve salata yedik.', nl: '’s Avonds aten we vis en salade in een mooi restaurant.' },
-      { tr: 'Birlikte dil öğrenmek hem eğlenceli hem de çok kolay!', nl: 'Samen een taal leren is zowel leuk als heel makkelijk!' },
-    ],
-    questions: [
-      {
-        qNl: 'Hoe zijn ze naar zee gereisd?',
-        qTr: 'Deniz kenarına nasıl gittiler?',
-        options: [
-          { nl: 'Met de trein', tr: 'Trenle', isCorrect: true },
-          { nl: 'Met het vliegtuig', tr: 'Uçakla', isCorrect: false },
-          { nl: 'Met de bus', tr: 'Otobüsle', isCorrect: false },
-        ],
-      },
-      {
-        qNl: 'Wat hebben ze ’s avonds gegeten?',
-        qTr: 'Akşam ne yediler?',
-        options: [
-          { nl: 'Vis en salade', tr: 'Balık ve salata', isCorrect: true },
-          { nl: 'Pizza en ijs', tr: 'Pizza ve dondurma', isCorrect: false },
-          { nl: 'Brood en kaas', tr: 'Ekmek ve peynir', isCorrect: false },
+          { nl: 'Omdat hij het hele huis doorzocht terwijl ze gewoon in de voordeur zaten', tr: 'Tüm evi aradığı halde anahtarlar bütün gece kapının kilidinde kaldığı için', isCorrect: true },
+          { nl: 'Omdat het eigenlijk zondag is en hij vrij heeft', tr: 'Aslında pazar günü olduğu ve izinli olduğu için', isCorrect: false },
+          { nl: 'Omdat zijn kat ermee aan het spelen was', tr: 'Kedisi anahtarlarla oynadığı için', isCorrect: false },
         ],
       },
     ],
   },
 ];
+
+const LEVEL_ORDER: Record<MiniStory['level'], number> = {
+  A0: 0,
+  A1: 1,
+  A2: 2,
+  B1: 3,
+};
+
+export const MINI_STORIES: MiniStory[] = [
+  ...BASE_STORIES,
+  ...EXTRA_STORIES,
+].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
