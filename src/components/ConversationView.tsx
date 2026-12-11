@@ -30,7 +30,6 @@ import { ConversationProgressEntry, LearningDirection } from '../types';
 import { LaleMascot } from './LaleMascot';
 import {
   evaluateTurkishResponse,
-  isIosDevice,
   isSpeechRecognitionSupported,
   speakText,
   stopSpeaking,
@@ -103,7 +102,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const watchdogRef = useRef<number | null>(null);
   const advInputRef = useRef<HTMLInputElement | null>(null);
   const turnSeqRef = useRef(0);
-  const isIos = isIosDevice();
 
   useEffect(() => {
     turnSeqRef.current += 1;
@@ -331,11 +329,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
     if (recognitionRef.current) {
       try {
-        recognitionRef.current.onstart = null;
-        recognitionRef.current.onresult = null;
-        recognitionRef.current.onerror = null;
-        recognitionRef.current.onend = null;
-        recognitionRef.current.abort();
+        // Use .stop() instead of .abort() so iOS Safari's speech daemon stays clean for subsequent attempts!
+        recognitionRef.current.stop();
       } catch {
         // ignore
       }
@@ -350,27 +345,29 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       return;
     }
 
-    stopVoiceReply();
     stopSpeaking();
-
-    // Prevent iOS Safari / PWA WebKit freeze by using native iPhone keyboard dictation 🎙️!
-    if (isIos) {
-      advInputRef.current?.focus();
-      setWrongFeedback(
-        isTrToNl
-          ? '📱 iPhone’da klavyenin sağ altındaki mikrofon 🎙️ tuşuna basıp konuş, sonra gönder!'
-          : '📱 Op iPhone werkt de microfoon 🎙️ rechtsonder op je toetsenbord het beste (bevriest nooit!). Spreek in en tik op versturen!'
-      );
-      return;
-    }
+    setWrongFeedback(null);
 
     if (!isSpeechRecognitionSupported()) {
       setWrongFeedback(
         isTrToNl
-          ? 'Konuşma tanıma en iyi Chrome veya Edge’de çalışır. Cevabını yazabilirsin!'
-          : 'Spraakherkenning werkt het beste in Chrome of Edge. Je kunt je antwoord ook gewoon typen!'
+          ? 'Tarayıcın doğrudan mikrofon tanımayı desteklemiyor. Cevabını yazabilirsin!'
+          : 'Je browser ondersteunt directe spraakherkenning niet. Je kunt je antwoord ook gewoon typen!'
       );
       return;
+    }
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onstart = null;
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
     }
 
     const SpeechRecognitionCtor =
@@ -411,8 +408,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       }
       setWrongFeedback(
         isTrToNl
-          ? 'Seni tam duyamadım — tekrar konuş veya klavyendeki 🎙️ ile yaz.'
-          : 'Ik hoorde je niet goed — probeer nog eens of typ je antwoord!'
+          ? 'Seni tam duyamadım — mikrofona tekrar dokunup konuş!'
+          : 'Ik hoorde je niet goed — tik nog eens op de microfoon en spreek duidelijk in!'
       );
     };
     recognition.onend = () => {
@@ -435,7 +432,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         handleAdvancedSubmit(latestSpoken);
       }
       stopVoiceReply();
-    }, 8000);
+    }, 7000);
 
     try {
       recognition.start();
