@@ -22,7 +22,7 @@ import { LearningDirection, VocabItem } from '../types';
 import { speakText, stopSpeaking } from '../utils/speech';
 import { getTargetLangCode, resolveVocabItem } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
-import { DodoFeather } from './DodoStampIcons';
+import { InkStarBurst } from './DodoStampIcons';
 import { StorySceneArt } from './StorySceneArt';
 
 interface StoriesViewProps {
@@ -674,7 +674,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
           ))}
         </div>
 
-        {/* End-of-Page Dodo Feather Vignette + Gate: Reveal Questions ONLY after reading! */}
+        {/* End-of-Page Ink Starburst Vignette + Gate: Reveal Questions ONLY after reading! */}
         <div
           style={{
             display: 'flex',
@@ -682,11 +682,11 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
             justifyContent: 'center',
             gap: 10,
             padding: '4px 24px 16px',
-            opacity: 0.78,
+            opacity: 0.72,
           }}
         >
           <span style={{ height: 1, width: 42, background: 'rgba(27,26,24,0.18)' }} />
-          <DodoFeather size={26} />
+          <InkStarBurst size={20} color="#1B1A18" />
           <span style={{ height: 1, width: 42, background: 'rgba(27,26,24,0.18)' }} />
         </div>
 

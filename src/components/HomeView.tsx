@@ -24,7 +24,7 @@ import {
   UserProgress,
 } from '../types';
 import { LaleMascot } from './LaleMascot';
-import { DodoFeather, DodoFootprint } from './DodoStampIcons';
+import { InkBook, InkSpiral } from './DodoStampIcons';
 import { WordIllustration } from './WordIllustration';
 import { PartnerSyncCard } from './PartnerSyncCard';
 import { speakText } from '../utils/speech';
@@ -189,12 +189,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
 
         {/* Word of the Day */}
-        <div className="wotd-card" style={{ position: 'relative', overflow: 'hidden' }}>
-          <DodoFeather
-            size={36}
-            className="dodo-feather-accent"
-            style={{ position: 'absolute', top: 10, right: 12, opacity: 0.85 }}
-          />
+        <div className="wotd-card">
           <WordIllustration
             name={wordOfTheDay.illustration}
             emoji={wordOfTheDay.emoji}
@@ -272,7 +267,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Brain size={24} color="#49308A" />
+              <InkSpiral size={24} color="#1B1A18" />
               <div>
                 <strong style={{ fontSize: 15.5 }}>
                   {isTr
@@ -538,7 +533,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <DodoFootprint size={26} color="#1B1A18" style={{ flexShrink: 0 }} />
+          <InkBook size={24} color="#1B1A18" style={{ flexShrink: 0 }} />
           <div>
             <strong style={{ fontSize: 16 }}>
               {ui.home.chooseCategory} ({CATEGORIES.length})

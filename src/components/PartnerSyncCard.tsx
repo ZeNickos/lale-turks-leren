@@ -15,7 +15,7 @@ import { LearningDirection, PartnerNote, UserProgress } from '../types';
 import { getLevelInfo } from '../utils/storage';
 import { normalizeSyncCode, PartnerLink } from '../utils/firebaseSync';
 import { speakText } from '../utils/speech';
-import { DodoFeather, DodoMiniHat } from './DodoStampIcons';
+import { DodoMiniHat, InkHeart } from './DodoStampIcons';
 
 interface PartnerSyncCardProps {
   direction: LearningDirection;
@@ -233,7 +233,7 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <Heart size={18} fill="#FF7862" color="#1F1E1C" />
+          <InkHeart size={19} color="#1B1A18" />
           <strong style={{ fontSize: 16 }}>
             {isTr ? 'Birlikte İlerleme' : 'Samen Leren'}
           </strong>
@@ -312,14 +312,8 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
             padding: '16px 14px',
             border: `1.5px solid ${myLevel.cardBorder}`,
             textAlign: 'center',
-            position: 'relative',
-            overflow: 'hidden',
           }}
         >
-          <DodoFeather
-            size={26}
-            style={{ position: 'absolute', top: 8, right: 10, opacity: 0.24, transform: 'rotate(14deg)' }}
-          />
           <span className="mono-label" style={{ color: myLevel.accentColor, fontWeight: 700 }}>
             {isTr ? 'SEN' : 'JIJ'} • {langBadge(direction)}
           </span>
@@ -389,14 +383,8 @@ export const PartnerSyncCard: React.FC<PartnerSyncCardProps> = ({
             padding: '16px 14px',
             border: `1.5px solid ${partnerLevel ? partnerLevel.cardBorder : '#E5B43C'}`,
             textAlign: 'center',
-            position: 'relative',
-            overflow: 'hidden',
           }}
         >
-          <DodoFeather
-            size={26}
-            style={{ position: 'absolute', top: 8, right: 10, opacity: 0.24, transform: 'rotate(14deg)' }}
-          />
           <span
             className="mono-label"
             style={{ color: partnerLevel ? partnerLevel.accentColor : '#7A5400', fontWeight: 700 }}

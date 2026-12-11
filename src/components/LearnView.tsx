@@ -26,7 +26,7 @@ import {
 import { CategoryId, CefrLevel, LearningDirection, LearnMode, UserProgress } from '../types';
 import { WordIllustration } from './WordIllustration';
 import { LaleMascot, MascotMood } from './LaleMascot';
-import { DodoFeather, DodoFootprint } from './DodoStampIcons';
+import { InkBook } from './DodoStampIcons';
 import { QuizMode } from './QuizMode';
 import { SlimStampenView } from './SlimStampenView';
 import { splitIntoChunks } from '../utils/slimStampen';
@@ -417,36 +417,17 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
     return (
       <div>
-        <div
-          className="companion-card"
-          style={{
-            marginBottom: 16,
-            padding: '16px 20px',
-            position: 'relative',
-            overflow: 'hidden',
-          }}
-        >
-          <DodoFeather
-            size={34}
-            className="dodo-feather-accent"
-            style={{ position: 'absolute', top: 10, right: 14, opacity: 0.7 }}
-          />
-          <div className="companion-row">
-            <LaleMascot mood="curious" size={72} />
-            <div className="speech-bubble" style={{ flex: 1 }}>
-              <span className="mono-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <DodoFootprint size={14} /> DODO • {direction === 'tr-nl' ? 'KELİME KATEGORİLERİ' : 'WOORDENCATEGORIEËN'}
-              </span>
-              <h1 className="serif-title" style={{ fontSize: 25, marginTop: 2 }}>
-                {ui.home.chooseCategory}
-              </h1>
-              <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 2 }}>
-                {ui.home.categoryMeta(CATEGORIES.length, allVocab.length)}
-              </p>
-            </div>
+        <div className="section-head" style={{ marginTop: 0 }}>
+          <div>
+            <h1 className="serif-title" style={{ fontSize: 28, display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <InkBook size={26} color="#1B1A18" /> {ui.home.chooseCategory}
+            </h1>
+            <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginTop: 3 }}>
+              {ui.home.categoryMeta(CATEGORIES.length, allVocab.length)}
+            </p>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {(['ALL', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => (
               <button
                 key={lvl}

@@ -25,7 +25,7 @@ import { getLevelInfo } from '../utils/storage';
 import { normalizeSyncCode, PartnerLink } from '../utils/firebaseSync';
 import { getCategoryDisplay, getUiText } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
-import { DodoFeather, DodoMiniHat } from './DodoStampIcons';
+import { DodoMiniHat } from './DodoStampIcons';
 import { PartnerSyncCard } from './PartnerSyncCard';
 
 interface ProgressViewProps {
@@ -188,15 +188,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           padding: '18px 20px',
           background: levelInfo.cardBg,
           borderColor: levelInfo.cardBorder,
-          position: 'relative',
-          overflow: 'hidden',
         }}
       >
-        <DodoFeather
-          size={44}
-          className="dodo-feather-accent"
-          style={{ position: 'absolute', top: 10, right: 14, opacity: 0.25 }}
-        />
         <div
           style={{
             display: 'flex',

@@ -55,7 +55,15 @@ import {
   subscribePartnerReadOnly,
 } from './utils/firebaseSync';
 import { LaleMascot } from './components/LaleMascot';
-import { DodoMiniHat } from './components/DodoStampIcons';
+import {
+  DodoMiniHat,
+  InkBook,
+  InkChat,
+  InkFlower,
+  InkHouse,
+  InkSpiral,
+  InkStarBurst,
+} from './components/DodoStampIcons';
 import { HomeView } from './components/HomeView';
 import { LearnView } from './components/LearnView';
 import { GrammarAcademyView } from './components/GrammarAcademyView';
@@ -775,26 +783,26 @@ export function App() {
     shortLabel: string;
     icon: React.ElementType;
   }[] = [
-    { id: 'vandaag', label: ui.nav.vandaag, shortLabel: ui.nav.vandaag, icon: Home },
-    { id: 'leren', label: ui.nav.leren, shortLabel: ui.nav.leren, icon: BookOpen },
+    { id: 'vandaag', label: ui.nav.vandaag, shortLabel: ui.nav.vandaag, icon: InkHouse },
+    { id: 'leren', label: ui.nav.leren, shortLabel: ui.nav.leren, icon: InkBook },
     {
       id: 'grammatica',
       label: direction === 'tr-nl' ? 'Dil Bilgisi' : 'Grammatica',
       shortLabel: direction === 'tr-nl' ? 'Dil B.' : 'Regels',
-      icon: GraduationCap,
+      icon: InkSpiral,
     },
-    { id: 'gesprek', label: ui.nav.gesprek, shortLabel: ui.nav.gesprek, icon: MessageCircle },
+    { id: 'gesprek', label: ui.nav.gesprek, shortLabel: ui.nav.gesprek, icon: InkChat },
     {
       id: 'woorden',
       label: ui.nav.woorden,
       shortLabel: direction === 'tr-nl' ? 'Kelime' : 'Lijst',
-      icon: ListChecks,
+      icon: InkFlower,
     },
     {
       id: 'voortgang',
       label: ui.nav.voortgang,
       shortLabel: direction === 'tr-nl' ? 'Puan' : 'Score',
-      icon: BarChart3,
+      icon: InkStarBurst,
     },
   ];
 
