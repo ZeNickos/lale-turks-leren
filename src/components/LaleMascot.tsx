@@ -96,7 +96,7 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
 
         {/* Single seamless hand-cut tilted top hat perched right on the crown of the head */}
         <g className="dodo-hat-group">
-          <g transform="translate(9, 2.5)">
+          <g transform="translate(5, -0.5)">
             <path
               d="M 35.5 29.5
                  L 39.4 28.0
