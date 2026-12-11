@@ -31,6 +31,7 @@ import { SlimStampenView } from './SlimStampenView';
 import { splitIntoChunks } from '../utils/slimStampen';
 import {
   evaluatePronunciation,
+  isIosDevice,
   isSpeechRecognitionSupported,
   PronunciationResult,
   speakText,
@@ -125,8 +126,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const [speechError, setSpeechError] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
+  const watchdogRef = useRef<number | null>(null);
+  const dictationInputRef = useRef<HTMLInputElement | null>(null);
   const latestTranscriptRef = useRef('');
   const evaluatedRef = useRef(false);
+  const isIos = isIosDevice();
 
   const words = isShuffled ? shuffledWords : rawWords;
   const learnedInCatCount = rawWords.filter((w) =>
@@ -222,9 +226,17 @@ export const LearnView: React.FC<LearnViewProps> = ({
   };
 
   const stopListening = () => {
+    if (watchdogRef.current) {
+      window.clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
     if (recognitionRef.current) {
       try {
-        recognitionRef.current.stop();
+        recognitionRef.current.onstart = null;
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.abort();
       } catch {
         // ignore
       }
@@ -247,11 +259,25 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   const startSpeakingPractice = () => {
     if (!currentWord) return;
+    stopListening();
+    stopSpeaking();
     setSpeechResult(null);
     setSpeechError(null);
     setLiveTranscript('');
     latestTranscriptRef.current = '';
     evaluatedRef.current = false;
+
+    // On iOS Safari / iOS PWA, Apple's webkitSpeechRecognition freezes WebKit on the 2nd attempt!
+    // Focus the native iPhone keyboard dictation input instead — 100% reliable and never freezes!
+    if (isIos) {
+      dictationInputRef.current?.focus();
+      setSpeechError(
+        direction === 'tr-nl'
+          ? '📱 iPhone’da en sorunsuz yöntem: Klavyenin sağ altındaki mikrofon 🎙️ tuşuna dokunup konuş, ardından "Kontrol et"e bas!'
+          : '📱 Op iPhone werkt de microfoon 🎙️ rechtsonder op je toetsenbord het beste (bevriest nooit!). Tik op 🎙️, spreek in en druk op Check!'
+      );
+      return;
+    }
 
     if (!isSpeechRecognitionSupported()) {
       setSpeechError(
@@ -262,15 +288,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
       return;
     }
 
-    stopSpeaking();
-
     const SpeechRecognitionCtor =
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     const recognition = new SpeechRecognitionCtor();
     recognition.lang = recLang;
-    // interimResults: true is CRITICAL for iOS Safari so live speech is captured before onend!
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 3;
@@ -302,6 +325,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
       if (hasFinal && finals.length > 0 && !evaluatedRef.current) {
         evaluatedRef.current = true;
+        if (watchdogRef.current) {
+          window.clearTimeout(watchdogRef.current);
+          watchdogRef.current = null;
+        }
         const targetPhrase = shadowingMode
           ? currentWord.exampleTarget.split('|')[0].trim()
           : currentWord.target.split('/')[0].trim();
@@ -319,7 +346,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onerror = (event: any) => {
-      setIsListening(false);
+      stopListening();
       if (evaluatedRef.current) return;
       if (latestTranscriptRef.current) {
         evaluatedRef.current = true;
@@ -329,21 +356,25 @@ export const LearnView: React.FC<LearnViewProps> = ({
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setSpeechError(
           direction === 'tr-nl'
-            ? 'iPhone’da mikrofon/dikte izni kapalı olabilir (Ayarlar → Genel → Klavye → Dikteyi Etkinleştir). İstersen aşağıdaki kutuda klavye mikrofonunu 🎙️ kullan!'
-            : 'Op iPhone staat microfoon of Dicteren mogelijk uit (Instellingen → Algemeen → Toetsenbord → Schakel dicteren in). Of gebruik het toetsenbord-vakje hieronder met je iPhone-microfoon 🎙️!'
+            ? 'Mikrofon izni kapalı olabilir. Tarayıcı izinlerini kontrol et veya aşağıdaki kutuda klavye mikrofonunu 🎙️ kullan!'
+            : 'Microfoontoestemming staat mogelijk uit. Controleer je browserinstellingen of gebruik het vakje hieronder!'
         );
       } else {
         setSpeechError(
           direction === 'tr-nl'
-            ? 'Ses duyulmadı. Mikrofona dokunup net konuş, veya aşağıdaki kutuda telefon klavyendeki 🎙️ tuşunu kullan!'
-            : 'Ik hoorde niets. Tik op de microfoon en spreek duidelijk in, of gebruik het vakje hieronder met de 🎙️-knop op je iPhone-toetsenbord!'
+            ? 'Ses duyulmadı. Mikrofona dokunup net konuş, veya aşağıdaki kutuyu kullan!'
+            : 'Ik hoorde niets. Tik op de microfoon en spreek duidelijk in, of gebruik het vakje hieronder!'
         );
       }
     };
 
     recognition.onend = () => {
+      if (watchdogRef.current) {
+        window.clearTimeout(watchdogRef.current);
+        watchdogRef.current = null;
+      }
       setIsListening(false);
-      // On iOS Safari, onend often fires with only an interim result — evaluate it cleanly!
+      recognitionRef.current = null;
       if (!evaluatedRef.current && latestTranscriptRef.current) {
         evaluatedRef.current = true;
         evaluateSpokenText(latestTranscriptRef.current);
@@ -351,10 +382,19 @@ export const LearnView: React.FC<LearnViewProps> = ({
     };
 
     recognitionRef.current = recognition;
+    // 8-second safety watchdog so the mic can NEVER freeze or hang!
+    watchdogRef.current = window.setTimeout(() => {
+      if (!evaluatedRef.current && latestTranscriptRef.current) {
+        evaluatedRef.current = true;
+        evaluateSpokenText(latestTranscriptRef.current);
+      }
+      stopListening();
+    }, 8000);
+
     try {
       recognition.start();
     } catch {
-      setIsListening(false);
+      stopListening();
     }
   };
 
@@ -1260,13 +1300,18 @@ export const LearnView: React.FC<LearnViewProps> = ({
             }}
           >
             <input
+              ref={dictationInputRef}
               type="text"
               className="search-input"
-              style={{ paddingLeft: 14, fontSize: 13.5, padding: '9px 14px' }}
+              style={{ paddingLeft: 14, fontSize: 14, padding: '10px 14px' }}
               placeholder={
-                direction === 'tr-nl'
-                  ? 'iPhone klavye mikrofonu 🎙️ ile söyle veya yaz...'
-                  : 'Of spreek in via iPhone-toetsenbord 🎙️...'
+                isIos
+                  ? direction === 'tr-nl'
+                    ? 'Buraya dokun → klavye 🎙️ ile söyle!'
+                    : 'Tik hier → spreek in via toetsenbord 🎙️!'
+                  : direction === 'tr-nl'
+                  ? 'Klavye mikrofonu 🎙️ ile söyle veya yaz...'
+                  : 'Of spreek in via toetsenbord 🎙️...'
               }
               value={manualSpeakInput}
               onChange={(e) => setManualSpeakInput(e.target.value)}

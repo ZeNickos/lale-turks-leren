@@ -24,16 +24,23 @@ function cleanTextForSpeech(text: string): string {
     .trim();
 }
 
+export function isIosDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return (
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
 export function stopSpeaking(): void {
   speechRequestId += 1;
   if (sharedAudio) {
     sharedAudio.onended = null;
     sharedAudio.onerror = null;
-    sharedAudio.pause();
     try {
+      sharedAudio.pause();
       sharedAudio.currentTime = 0;
-      sharedAudio.removeAttribute('src');
-      sharedAudio.load();
     } catch {
       // ignore
     }

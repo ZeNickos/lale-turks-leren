@@ -30,6 +30,7 @@ import { ConversationProgressEntry, LearningDirection } from '../types';
 import { LaleMascot } from './LaleMascot';
 import {
   evaluateTurkishResponse,
+  isIosDevice,
   isSpeechRecognitionSupported,
   speakText,
   stopSpeaking,
@@ -99,7 +100,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const [isListening, setIsListening] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
+  const watchdogRef = useRef<number | null>(null);
+  const advInputRef = useRef<HTMLInputElement | null>(null);
   const turnSeqRef = useRef(0);
+  const isIos = isIosDevice();
 
   useEffect(() => {
     turnSeqRef.current += 1;
@@ -320,14 +324,43 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
   };
 
-  const toggleVoiceReply = () => {
-    if (isListening) {
+  const stopVoiceReply = () => {
+    if (watchdogRef.current) {
+      window.clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+    if (recognitionRef.current) {
       try {
-        recognitionRef.current?.stop();
+        recognitionRef.current.onstart = null;
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.abort();
       } catch {
         // ignore
       }
-      setIsListening(false);
+      recognitionRef.current = null;
+    }
+    setIsListening(false);
+  };
+
+  const toggleVoiceReply = () => {
+    if (isListening) {
+      stopVoiceReply();
+      return;
+    }
+
+    stopVoiceReply();
+    stopSpeaking();
+
+    // Prevent iOS Safari / PWA WebKit freeze by using native iPhone keyboard dictation 🎙️!
+    if (isIos) {
+      advInputRef.current?.focus();
+      setWrongFeedback(
+        isTrToNl
+          ? '📱 iPhone’da klavyenin sağ altındaki mikrofon 🎙️ tuşuna basıp konuş, sonra gönder!'
+          : '📱 Op iPhone werkt de microfoon 🎙️ rechtsonder op je toetsenbord het beste (bevriest nooit!). Spreek in en tik op versturen!'
+      );
       return;
     }
 
@@ -340,7 +373,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       return;
     }
 
-    stopSpeaking();
     const SpeechRecognitionCtor =
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -366,12 +398,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       setTypedReply(latestSpoken);
       if (isFinal && latestSpoken && !submitted) {
         submitted = true;
-        setIsListening(false);
+        stopVoiceReply();
         handleAdvancedSubmit(latestSpoken);
       }
     };
     recognition.onerror = () => {
-      setIsListening(false);
+      stopVoiceReply();
       if (latestSpoken && !submitted) {
         submitted = true;
         handleAdvancedSubmit(latestSpoken);
@@ -380,11 +412,16 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       setWrongFeedback(
         isTrToNl
           ? 'Seni tam duyamadım — tekrar konuş veya klavyendeki 🎙️ ile yaz.'
-          : 'Ik hoorde je niet goed — probeer nog eens of gebruik de 🎙️-knop op je iPhone-toetsenbord.'
+          : 'Ik hoorde je niet goed — probeer nog eens of typ je antwoord!'
       );
     };
     recognition.onend = () => {
+      if (watchdogRef.current) {
+        window.clearTimeout(watchdogRef.current);
+        watchdogRef.current = null;
+      }
       setIsListening(false);
+      recognitionRef.current = null;
       if (latestSpoken && !submitted) {
         submitted = true;
         handleAdvancedSubmit(latestSpoken);
@@ -392,10 +429,18 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     };
 
     recognitionRef.current = recognition;
+    watchdogRef.current = window.setTimeout(() => {
+      if (latestSpoken && !submitted) {
+        submitted = true;
+        handleAdvancedSubmit(latestSpoken);
+      }
+      stopVoiceReply();
+    }, 8000);
+
     try {
       recognition.start();
     } catch {
-      setIsListening(false);
+      stopVoiceReply();
     }
   };
 
@@ -1169,6 +1214,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             style={{ display: 'flex', gap: 8, marginTop: 12 }}
           >
             <input
+              ref={advInputRef}
               type="text"
               className="search-input"
               style={{ paddingLeft: 16, flex: 1 }}
