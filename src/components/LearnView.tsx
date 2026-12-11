@@ -31,9 +31,11 @@ import { SlimStampenView } from './SlimStampenView';
 import { splitIntoChunks } from '../utils/slimStampen';
 import {
   evaluatePronunciation,
+  getSharedRecognition,
   isSpeechRecognitionSupported,
   PronunciationResult,
   speakText,
+  stopSharedRecognition,
   stopSpeaking,
 } from '../utils/speech';
 import {
@@ -122,11 +124,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const [liveTranscript, setLiveTranscript] = useState('');
   const [speechResult, setSpeechResult] = useState<PronunciationResult | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const recognitionRef = useRef<any>(null);
   const watchdogRef = useRef<number | null>(null);
   const latestTranscriptRef = useRef('');
   const evaluatedRef = useRef(false);
+  const currentWordRef = useRef<{ id: string; target: string; exampleTarget: string } | null>(null);
+  const shadowingModeRef = useRef(shadowingMode);
+  shadowingModeRef.current = shadowingMode;
 
   const words = isShuffled ? shuffledWords : rawWords;
   const learnedInCatCount = rawWords.filter((w) =>
@@ -198,21 +201,26 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   const rawCurrent = words[index] || words[0];
   const currentWord = rawCurrent ? resolveVocabItem(rawCurrent, direction) : null;
+  currentWordRef.current = currentWord;
   const isLearned = currentWord
     ? progress.learnedWordIds.includes(currentWord.id)
     : false;
 
   const handleNext = () => {
+    stopListening();
     setFlipped(false);
     setSpeechResult(null);
     setSpeechError(null);
+    setLiveTranscript('');
     setIndex((prev) => (prev + 1) % words.length);
   };
 
   const handlePrev = () => {
+    stopListening();
     setFlipped(false);
     setSpeechResult(null);
     setSpeechError(null);
+    setLiveTranscript('');
     setIndex((prev) => (prev - 1 + words.length) % words.length);
   };
 
@@ -226,34 +234,35 @@ export const LearnView: React.FC<LearnViewProps> = ({
       window.clearTimeout(watchdogRef.current);
       watchdogRef.current = null;
     }
-    if (recognitionRef.current) {
-      try {
-        // Use .stop() instead of .abort() so iOS Safari's speech daemon stays healthy for the 2nd+ attempt!
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-    }
+    stopSharedRecognition();
     setIsListening(false);
   };
 
-  const evaluateSpokenText = (spoken: string) => {
-    if (!currentWord) return;
-    const targetPhrase = shadowingMode
-      ? currentWord.exampleTarget.split('|')[0].trim()
-      : currentWord.target.split('/')[0].trim();
-    const res = evaluatePronunciation(targetPhrase, spoken, uiLang);
-    setSpeechResult(res);
-    if (res.passed) {
-      onSpokenSuccess(currentWord.id);
+  const evaluateSpokenText = (spoken: string, alternatives: string[] = []) => {
+    const activeW = currentWordRef.current;
+    if (!activeW) return;
+    const targetPhrase = shadowingModeRef.current
+      ? activeW.exampleTarget.split('|')[0].trim()
+      : activeW.target.split('/')[0].trim();
+    const candidates = alternatives.length > 0 ? alternatives : [spoken];
+    let best = evaluatePronunciation(targetPhrase, candidates[0] || '', uiLang);
+    for (const alt of candidates.slice(1)) {
+      const c = evaluatePronunciation(targetPhrase, alt, uiLang);
+      if (c.score > best.score) best = c;
+    }
+    setSpeechResult(best);
+    if (best.passed) {
+      onSpokenSuccess(activeW.id);
     }
   };
 
   const startSpeakingPractice = () => {
-    if (!currentWord) return;
-    // Release any active audio playback cleanly (no audio.load() deadlock!)
+    if (!currentWordRef.current) return;
     stopSpeaking();
+    if (watchdogRef.current) {
+      window.clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
     setSpeechResult(null);
     setSpeechError(null);
     setLiveTranscript('');
@@ -269,29 +278,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
       return;
     }
 
-    // If a previous instance is still lingering, stop it gently first
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.onstart = null;
-        recognitionRef.current.onresult = null;
-        recognitionRef.current.onerror = null;
-        recognitionRef.current.onend = null;
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-    }
-
-    const SpeechRecognitionCtor =
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    const recognition = new SpeechRecognitionCtor();
-    recognition.lang = recLang;
-    recognition.interimResults = true;
-    recognition.continuous = false;
-    recognition.maxAlternatives = 3;
+    // Reuse the SINGLE shared SpeechRecognition instance so iOS Safari captures audio on 2nd, 3rd, 4th+ words!
+    const recognition = getSharedRecognition(recLang);
+    if (!recognition) return;
 
     recognition.onstart = () => setIsListening(true);
 
@@ -324,18 +313,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
           window.clearTimeout(watchdogRef.current);
           watchdogRef.current = null;
         }
-        const targetPhrase = shadowingMode
-          ? currentWord.exampleTarget.split('|')[0].trim()
-          : currentWord.target.split('/')[0].trim();
-        let best = evaluatePronunciation(targetPhrase, finals[0] || '', uiLang);
-        for (const alt of finals.slice(1)) {
-          const candidate = evaluatePronunciation(targetPhrase, alt, uiLang);
-          if (candidate.score > best.score) best = candidate;
-        }
-        setSpeechResult(best);
-        if (best.passed) {
-          onSpokenSuccess(currentWord.id);
-        }
+        evaluateSpokenText(finals[0] || cleanLive, finals);
         try {
           recognition.stop();
         } catch {
@@ -351,7 +329,6 @@ export const LearnView: React.FC<LearnViewProps> = ({
         watchdogRef.current = null;
       }
       setIsListening(false);
-      recognitionRef.current = null;
       if (evaluatedRef.current) return;
       if (latestTranscriptRef.current) {
         evaluatedRef.current = true;
@@ -379,14 +356,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
         watchdogRef.current = null;
       }
       setIsListening(false);
-      recognitionRef.current = null;
       if (!evaluatedRef.current && latestTranscriptRef.current) {
         evaluatedRef.current = true;
         evaluateSpokenText(latestTranscriptRef.current);
       }
     };
 
-    recognitionRef.current = recognition;
     // 7-second gentle safety stop so the mic never hangs
     watchdogRef.current = window.setTimeout(() => {
       if (!evaluatedRef.current && latestTranscriptRef.current) {
@@ -399,7 +374,19 @@ export const LearnView: React.FC<LearnViewProps> = ({
     try {
       recognition.start();
     } catch {
-      stopListening();
+      // If iOS was still finishing the previous stop(), gently stop and retry once after 250ms
+      try {
+        recognition.stop();
+      } catch {
+        // ignore
+      }
+      window.setTimeout(() => {
+        try {
+          recognition.start();
+        } catch {
+          stopListening();
+        }
+      }, 250);
     }
   };
 

@@ -33,6 +33,38 @@ export function isIosDevice(): boolean {
   );
 }
 
+// Single reusable SpeechRecognition instance!
+// On iOS Safari / WebKit, creating a 2nd `new webkitSpeechRecognition()` silently fails to capture audio.
+// Reusing ONE instance across words fixes 2nd/3rd/4th attempts on iPhone!
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let sharedRecognition: any = null;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function getSharedRecognition(lang: string): any | null {
+  if (typeof window === 'undefined') return null;
+  const Ctor =
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  if (!Ctor) return null;
+  if (!sharedRecognition) {
+    sharedRecognition = new Ctor();
+  }
+  sharedRecognition.lang = lang;
+  sharedRecognition.interimResults = true;
+  sharedRecognition.continuous = false;
+  sharedRecognition.maxAlternatives = 3;
+  return sharedRecognition;
+}
+
+export function stopSharedRecognition(): void {
+  if (!sharedRecognition) return;
+  try {
+    sharedRecognition.stop();
+  } catch {
+    // ignore
+  }
+}
+
 export function stopSpeaking(): void {
   speechRequestId += 1;
   if (sharedAudio) {

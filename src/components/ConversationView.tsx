@@ -30,8 +30,10 @@ import { ConversationProgressEntry, LearningDirection } from '../types';
 import { LaleMascot } from './LaleMascot';
 import {
   evaluateTurkishResponse,
+  getSharedRecognition,
   isSpeechRecognitionSupported,
   speakText,
+  stopSharedRecognition,
   stopSpeaking,
 } from '../utils/speech';
 import {
@@ -327,15 +329,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       window.clearTimeout(watchdogRef.current);
       watchdogRef.current = null;
     }
-    if (recognitionRef.current) {
-      try {
-        // Use .stop() instead of .abort() so iOS Safari's speech daemon stays clean for subsequent attempts!
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-    }
+    stopSharedRecognition();
     setIsListening(false);
   };
 
@@ -357,27 +351,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       return;
     }
 
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.onstart = null;
-        recognitionRef.current.onresult = null;
-        recognitionRef.current.onerror = null;
-        recognitionRef.current.onend = null;
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-    }
-
-    const SpeechRecognitionCtor =
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    const recognition = new SpeechRecognitionCtor();
-    recognition.lang = recLang;
-    recognition.interimResults = true;
-    recognition.continuous = false;
+    const recognition = getSharedRecognition(recLang);
+    if (!recognition) return;
 
     let latestSpoken = '';
     let submitted = false;
@@ -418,14 +393,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         watchdogRef.current = null;
       }
       setIsListening(false);
-      recognitionRef.current = null;
       if (latestSpoken && !submitted) {
         submitted = true;
         handleAdvancedSubmit(latestSpoken);
       }
     };
 
-    recognitionRef.current = recognition;
     watchdogRef.current = window.setTimeout(() => {
       if (latestSpoken && !submitted) {
         submitted = true;
@@ -437,7 +410,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     try {
       recognition.start();
     } catch {
-      stopVoiceReply();
+      stopSharedRecognition();
+      window.setTimeout(() => {
+        try {
+          recognition.start();
+        } catch {
+          stopVoiceReply();
+        }
+      }, 250);
     }
   };
 
