@@ -435,7 +435,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             <LaleMascot mood="curious" size={72} />
             <div className="speech-bubble" style={{ flex: 1 }}>
               <span className="mono-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <DodoFootprint size={14} /> DODO • {isTr ? 'KELİME KATEGORİLERİ' : 'WOORDENCATEGORIEËN'}
+                <DodoFootprint size={14} /> DODO • {direction === 'tr-nl' ? 'KELİME KATEGORİLERİ' : 'WOORDENCATEGORIEËN'}
               </span>
               <h1 className="serif-title" style={{ fontSize: 25, marginTop: 2 }}>
                 {ui.home.chooseCategory}
