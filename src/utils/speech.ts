@@ -40,7 +40,7 @@ export function isIosDevice(): boolean {
 let sharedRecognition: any = null;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function getSharedRecognition(lang: string): any | null {
+export function getSharedRecognition(lang: string, continuous = false): any | null {
   if (typeof window === 'undefined') return null;
   const Ctor =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -51,7 +51,7 @@ export function getSharedRecognition(lang: string): any | null {
   }
   sharedRecognition.lang = lang;
   sharedRecognition.interimResults = true;
-  sharedRecognition.continuous = false;
+  sharedRecognition.continuous = continuous;
   sharedRecognition.maxAlternatives = 3;
   return sharedRecognition;
 }

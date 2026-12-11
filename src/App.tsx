@@ -613,11 +613,17 @@ export function App() {
       const spoken = prev.spokenWordIds.includes(wordId)
         ? prev.spokenWordIds
         : [...prev.spokenWordIds, wordId];
+      const learned = prev.learnedWordIds.includes(wordId)
+        ? prev.learnedWordIds
+        : [...prev.learnedWordIds, wordId];
+      const nextSrs = updateSrsMap(prev.srsData, wordId, true);
       showToast(ui.toasts.spoken);
       return {
         ...prev,
         xp: prev.xp + 20,
         spokenWordIds: spoken,
+        learnedWordIds: learned,
+        srsData: nextSrs,
         dailyCounts: {
           ...prev.dailyCounts,
           spokenDone: prev.dailyCounts.spokenDone + 1,

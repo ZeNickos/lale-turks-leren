@@ -127,6 +127,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const watchdogRef = useRef<number | null>(null);
   const latestTranscriptRef = useRef('');
   const evaluatedRef = useRef(false);
+  const resultOffsetRef = useRef(0);
+  const latestResultCountRef = useRef(0);
   const currentWordRef = useRef<{ id: string; target: string; exampleTarget: string } | null>(null);
   const shadowingModeRef = useRef(shadowingMode);
   shadowingModeRef.current = shadowingMode;
@@ -197,6 +199,16 @@ export const LearnView: React.FC<LearnViewProps> = ({
     setSpeechResult(null);
     setSpeechError(null);
     stopListening();
+    // When entering Speaking mode, jump directly to the first word not yet spoken!
+    if (selectedMode === 'spreken') {
+      const firstUnspoken = rawWords.findIndex(
+        (w) => !progress.spokenWordIds.includes(w.id)
+      );
+      if (firstUnspoken >= 0) {
+        setIndex(firstUnspoken);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedMode]);
 
   const rawCurrent = words[index] || words[0];
@@ -207,7 +219,15 @@ export const LearnView: React.FC<LearnViewProps> = ({
     : false;
 
   const handleNext = () => {
-    stopListening();
+    // In Speaking mode, keep the continuous mic session alive across words (critical for iOS Safari!)
+    // Just advance the resultOffset so the next word listens cleanly on the SAME working mic stream!
+    if (selectedMode === 'spreken' && isListening) {
+      resultOffsetRef.current = latestResultCountRef.current;
+      latestTranscriptRef.current = '';
+      evaluatedRef.current = false;
+    } else {
+      stopListening();
+    }
     setFlipped(false);
     setSpeechResult(null);
     setSpeechError(null);
@@ -216,7 +236,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
   };
 
   const handlePrev = () => {
-    stopListening();
+    if (selectedMode === 'spreken' && isListening) {
+      resultOffsetRef.current = latestResultCountRef.current;
+      latestTranscriptRef.current = '';
+      evaluatedRef.current = false;
+    } else {
+      stopListening();
+    }
     setFlipped(false);
     setSpeechResult(null);
     setSpeechError(null);
@@ -268,6 +294,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
     setLiveTranscript('');
     latestTranscriptRef.current = '';
     evaluatedRef.current = false;
+    resultOffsetRef.current = 0;
+    latestResultCountRef.current = 0;
 
     if (!isSpeechRecognitionSupported()) {
       setSpeechError(
@@ -278,19 +306,22 @@ export const LearnView: React.FC<LearnViewProps> = ({
       return;
     }
 
-    // Reuse the SINGLE shared SpeechRecognition instance so iOS Safari captures audio on 2nd, 3rd, 4th+ words!
-    const recognition = getSharedRecognition(recLang);
+    // Use continuous = true so iOS Safari keeps ONE live mic stream open across Word 1 -> Word 2 -> Word 3!
+    // (iOS WebKit silently breaks when starting a 2nd recognition session after .stop())
+    const recognition = getSharedRecognition(recLang, true);
     if (!recognition) return;
 
     recognition.onstart = () => setIsListening(true);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onresult = (event: any) => {
+      latestResultCountRef.current = event.results.length;
+      const startFrom = Math.min(resultOffsetRef.current, event.results.length);
       let combined = '';
       let hasFinal = false;
       const finals: string[] = [];
 
-      for (let i = 0; i < event.results.length; i++) {
+      for (let i = startFrom; i < event.results.length; i++) {
         const res = event.results[i];
         if (res.isFinal) {
           hasFinal = true;
@@ -302,22 +333,29 @@ export const LearnView: React.FC<LearnViewProps> = ({
       }
 
       const cleanLive = combined.trim();
-      if (cleanLive) {
-        latestTranscriptRef.current = cleanLive;
-        setLiveTranscript(cleanLive);
-      }
+      if (!cleanLive) return;
 
-      if (hasFinal && finals.length > 0 && !evaluatedRef.current) {
-        evaluatedRef.current = true;
-        if (watchdogRef.current) {
-          window.clearTimeout(watchdogRef.current);
-          watchdogRef.current = null;
-        }
-        evaluateSpokenText(finals[0] || cleanLive, finals);
-        try {
-          recognition.stop();
-        } catch {
-          // ignore
+      latestTranscriptRef.current = cleanLive;
+      setLiveTranscript(cleanLive);
+
+      // Evaluate immediately on interim match OR final result (fast Duolingo-style feedback!)
+      if (!evaluatedRef.current) {
+        const activeW = currentWordRef.current;
+        if (!activeW) return;
+        const targetPhrase = shadowingModeRef.current
+          ? activeW.exampleTarget.split('|')[0].trim()
+          : activeW.target.split('/')[0].trim();
+        const quickCheck = evaluatePronunciation(targetPhrase, cleanLive, uiLang);
+
+        if (quickCheck.passed) {
+          evaluatedRef.current = true;
+          resultOffsetRef.current = event.results.length;
+          setSpeechResult(quickCheck);
+          onSpokenSuccess(activeW.id);
+        } else if (hasFinal && finals.length > 0) {
+          evaluatedRef.current = true;
+          resultOffsetRef.current = event.results.length;
+          evaluateSpokenText(finals[0] || cleanLive, finals);
         }
       }
     };
@@ -338,10 +376,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setSpeechError(
           direction === 'tr-nl'
-            ? 'Mikrofon izni kapalı görünüyor. Safari / iPhone ayarlarından mikrofon ve Dikte iznini aç.'
-            : 'Microfoontoestemming staat uit. Geef in Safari / iPhone-instellingen toestemming voor de microfoon (en Dicteren).'
+            ? 'Mikrofon izni kapalı görünüyor. Safari / iPhone ayarlarından mikrofon iznini "İzin Ver" yap.'
+            : 'Microfoontoestemming staat uit. Zet op iPhone bij Safari → Website-instellingen → Microfoon op "Sta toe".'
         );
-      } else if (event.error !== 'aborted') {
+      } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
         setSpeechError(
           direction === 'tr-nl'
             ? 'Ses duyulmadı — mikrofona tekrar dokunup net bir şekilde söyle!'
@@ -362,31 +400,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
       }
     };
 
-    // 7-second gentle safety stop so the mic never hangs
-    watchdogRef.current = window.setTimeout(() => {
-      if (!evaluatedRef.current && latestTranscriptRef.current) {
-        evaluatedRef.current = true;
-        evaluateSpokenText(latestTranscriptRef.current);
-      }
-      stopListening();
-    }, 7000);
-
     try {
       recognition.start();
     } catch {
-      // If iOS was still finishing the previous stop(), gently stop and retry once after 250ms
-      try {
-        recognition.stop();
-      } catch {
-        // ignore
-      }
-      window.setTimeout(() => {
-        try {
-          recognition.start();
-        } catch {
-          stopListening();
-        }
-      }, 250);
+      // Already running — just reset offset so it immediately listens for the current word!
+      resultOffsetRef.current = latestResultCountRef.current;
+      setIsListening(true);
     }
   };
 
