@@ -242,6 +242,45 @@ export async function pushMyProgressToCloud(
   );
 }
 
+export interface FullCloudAccount {
+  exists: boolean;
+  userName: string;
+  nl_tr: UserProgress | null;
+  tr_nl: UserProgress | null;
+}
+
+/**
+ * Fetches an entire personal account (all languages + global name) from Firestore
+ * during first-time onboarding ("Start with Sync-Code") so progress is restored BEFORE starting!
+ */
+export async function fetchFullAccountFromCloud(
+  syncCode: string
+): Promise<FullCloudAccount> {
+  const clean = normalizeSyncCode(syncCode);
+  if (!clean || clean.length < 4) {
+    return { exists: false, userName: '', nl_tr: null, tr_nl: null };
+  }
+  const ref = doc(db, 'couples', userDocId(clean));
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    return { exists: false, userName: '', nl_tr: null, tr_nl: null };
+  }
+  const data = snap.data();
+  const nlTr = (data?.nl_tr as UserProgress | undefined) || null;
+  const trNl = (data?.tr_nl as UserProgress | undefined) || null;
+  const userName =
+    (data?.userName as string | undefined) ||
+    nlTr?.userName ||
+    trNl?.userName ||
+    '';
+  return {
+    exists: true,
+    userName,
+    nl_tr: nlTr,
+    tr_nl: trNl,
+  };
+}
+
 export async function connectMyAccountCloud(
   mySyncCode: string,
   dir: LearningDirection,

@@ -35,9 +35,11 @@ import { getUiText } from './utils/i18n';
 import { stopSpeaking } from './utils/speech';
 import {
   connectMyAccountCloud,
+  fetchFullAccountFromCloud,
   loadMySyncCode,
   loadPartnerLink,
   mergeProgress,
+  normalizeSyncCode,
   PartnerLink,
   pushMyProgressToCloud,
   saveMySyncCode,
@@ -91,6 +93,10 @@ export function App() {
   const [onboardingStep, setOnboardingStep] = useState<'name' | 'language'>(() =>
     loadGlobalUserName() ? 'language' : 'name'
   );
+  const [onboardingMode, setOnboardingMode] = useState<'new' | 'code'>('new');
+  const [onboardingCodeInput, setOnboardingCodeInput] = useState('');
+  const [onboardingCodeLoading, setOnboardingCodeLoading] = useState(false);
+  const [onboardingCodeError, setOnboardingCodeError] = useState<string | null>(null);
   const [mySyncCode, setMySyncCode] = useState<string>(() =>
     loadMySyncCode(loadGlobalUserName() || progress.userName)
   );
@@ -278,6 +284,60 @@ export function App() {
     saveGlobalUserName(clean);
     setNameInput(clean);
     setOnboardingStep('language');
+  };
+
+  const handleStartWithExistingCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = normalizeSyncCode(onboardingCodeInput);
+    if (clean.length < 4) {
+      setOnboardingCodeError('Please enter at least 4 characters.');
+      return;
+    }
+    setOnboardingCodeLoading(true);
+    setOnboardingCodeError(null);
+    try {
+      const account = await fetchFullAccountFromCloud(clean);
+      if (!account.exists) {
+        setOnboardingCodeError(
+          `No account found for "${clean}". Check the spelling or start as new!`
+        );
+        setOnboardingCodeLoading(false);
+        return;
+      }
+
+      // Restore global name + BOTH language tracks locally BEFORE starting!
+      const restoredName = account.userName || 'Friend';
+      saveGlobalUserName(restoredName);
+      setNameInput(restoredName);
+      saveMySyncCode(clean);
+      setMySyncCode(clean);
+
+      const mergedNlTr = mergeProgress(loadProgress('nl-tr'), account.nl_tr);
+      const mergedTrNl = mergeProgress(loadProgress('tr-nl'), account.tr_nl);
+      const finalNlTr: UserProgress = { ...mergedNlTr, userName: restoredName, onboarded: true };
+      const finalTrNl: UserProgress = { ...mergedTrNl, userName: restoredName, onboarded: true };
+
+      saveProgress(finalNlTr, 'nl-tr');
+      saveProgress(finalTrNl, 'tr-nl');
+
+      // Pick the language with the highest XP (or default to nl-tr)
+      const bestDir: LearningDirection =
+        (finalTrNl.xp || 0) > (finalNlTr.xp || 0) ? 'tr-nl' : 'nl-tr';
+      saveDirection(bestDir);
+      applyingCloudRef.current = true;
+      setDirection(bestDir);
+      setProgress(bestDir === 'tr-nl' ? finalTrNl : finalNlTr);
+      setPartnerLink(loadPartnerLink(bestDir));
+      setTimeout(() => {
+        applyingCloudRef.current = false;
+      }, 150);
+
+      showToast(`☁️ Welcome back, ${restoredName}! Progress restored!`);
+    } catch {
+      setOnboardingCodeError('Could not connect to cloud. Check your internet connection.');
+    } finally {
+      setOnboardingCodeLoading(false);
+    }
   };
 
   const handlePickOnboardingLanguage = (chosen: LearningDirection) => {
@@ -560,46 +620,141 @@ export function App() {
         </div>
       )}
 
-      {/* Friendly 2-Step Onboarding Modal (Step 1: Global Name in English, Step 2: Choose Language) */}
+      {/* Friendly 2-Step Onboarding Modal (Step 1: Start as New OR Start with Sync-Code, Step 2: Language) */}
       {!progress.onboarded && (
         <div className="onboarding-overlay">
           {onboardingStep === 'name' ? (
-            <form className="onboarding-card" onSubmit={handleFinishNameStep}>
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-                <LaleMascot mood="happy" size={110} />
+            <div className="onboarding-card">
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+                <LaleMascot mood="happy" size={102} />
               </div>
               <span className="mono-label">WELCOME • WELKOM • HOŞ GELDİN</span>
-              <h1 className="serif-title" style={{ fontSize: 30, marginTop: 4 }}>
+              <h1 className="serif-title" style={{ fontSize: 28, marginTop: 4 }}>
                 Hi! I’m Dodo
               </h1>
-              <p
+
+              {/* Choice Switcher: Start as new vs. Start with existing Sync-Code */}
+              <div
                 style={{
-                  fontSize: 14.5,
-                  color: 'var(--ink-muted)',
-                  marginTop: 8,
-                  lineHeight: 1.45,
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 6,
+                  background: 'rgba(31, 30, 28, 0.06)',
+                  padding: 4,
+                  borderRadius: 16,
+                  marginTop: 14,
                 }}
               >
-                What’s your name? Your name will be saved for all languages!
-              </p>
-              <input
-                type="text"
-                className="search-input"
-                style={{ paddingLeft: 18, marginTop: 18, textAlign: 'center' }}
-                placeholder="Your name..."
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
-                autoFocus
-              />
-              <button
-                type="submit"
-                className="btn-coral"
-                style={{ width: '100%', marginTop: 14, padding: '14px' }}
-                disabled={!nameInput.trim()}
-              >
-                Continue →
-              </button>
-            </form>
+                <button
+                  type="button"
+                  className={`mode-tab ${onboardingMode === 'new' ? 'active' : ''}`}
+                  style={{ flexDirection: 'row', justifyContent: 'center', padding: '9px 8px', fontSize: 12.5 }}
+                  onClick={() => {
+                    setOnboardingMode('new');
+                    setOnboardingCodeError(null);
+                  }}
+                >
+                  ✨ Start as new
+                </button>
+                <button
+                  type="button"
+                  className={`mode-tab ${onboardingMode === 'code' ? 'active' : ''}`}
+                  style={{ flexDirection: 'row', justifyContent: 'center', padding: '9px 8px', fontSize: 12.5 }}
+                  onClick={() => {
+                    setOnboardingMode('code');
+                    setOnboardingCodeError(null);
+                  }}
+                >
+                  🔑 Start with code
+                </button>
+              </div>
+
+              {onboardingMode === 'new' ? (
+                <form onSubmit={handleFinishNameStep}>
+                  <p
+                    style={{
+                      fontSize: 14,
+                      color: 'var(--ink-muted)',
+                      marginTop: 12,
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    What’s your name? Your name will be saved for all languages!
+                  </p>
+                  <input
+                    type="text"
+                    className="search-input"
+                    style={{ paddingLeft: 18, marginTop: 14, textAlign: 'center' }}
+                    placeholder="Your name..."
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    autoFocus
+                  />
+                  <button
+                    type="submit"
+                    className="btn-coral"
+                    style={{ width: '100%', marginTop: 14, padding: '14px' }}
+                    disabled={!nameInput.trim()}
+                  >
+                    Continue →
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleStartWithExistingCode}>
+                  <p
+                    style={{
+                      fontSize: 14,
+                      color: 'var(--ink-muted)',
+                      marginTop: 12,
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    Enter your personal Sync-Code to restore all your progress before starting:
+                  </p>
+                  <input
+                    type="text"
+                    className="search-input"
+                    style={{
+                      paddingLeft: 18,
+                      marginTop: 14,
+                      textAlign: 'center',
+                      fontFamily: 'monospace',
+                      fontSize: 16,
+                    }}
+                    placeholder="e.g. nick-4821"
+                    value={onboardingCodeInput}
+                    onChange={(e) => {
+                      setOnboardingCodeInput(e.target.value);
+                      setOnboardingCodeError(null);
+                    }}
+                    autoFocus
+                  />
+                  {onboardingCodeError && (
+                    <div
+                      style={{
+                        marginTop: 10,
+                        padding: '9px 12px',
+                        borderRadius: 12,
+                        background: 'var(--coral-soft)',
+                        color: '#8A2B18',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {onboardingCodeError}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    className="btn-dark"
+                    style={{ width: '100%', marginTop: 14, padding: '14px' }}
+                    disabled={onboardingCodeLoading || normalizeSyncCode(onboardingCodeInput).length < 4}
+                  >
+                    {onboardingCodeLoading ? 'Restoring progress...' : '🔑 Restore & Start →'}
+                  </button>
+                </form>
+              )}
+            </div>
           ) : (
             <div className="onboarding-card">
               <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: 4 }}>
