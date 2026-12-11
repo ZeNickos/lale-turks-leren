@@ -7,7 +7,9 @@ import {
   Download,
   Flame,
   KeyRound,
+  LogOut,
   Mic,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Star,
@@ -32,7 +34,8 @@ interface ProgressViewProps {
   partnerSyncStatus: 'idle' | 'connecting' | 'synced' | 'error';
   partnerProgress: UserProgress | null;
   latestNote: PartnerNote | null;
-  onChangeMySyncCode: (code: string) => void;
+  onSwitchAccountByCode: (code: string) => Promise<string | null>;
+  onLogoutDevice: () => void;
   onChangeGlobalName: (name: string) => void;
   onConnectPartner: (link: PartnerLink) => void;
   onDisconnectPartner: () => void;
@@ -49,7 +52,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   partnerSyncStatus,
   partnerProgress,
   latestNote,
-  onChangeMySyncCode,
+  onSwitchAccountByCode,
+  onLogoutDevice,
   onChangeGlobalName,
   onConnectPartner,
   onDisconnectPartner,
@@ -60,7 +64,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   const vocabList = getVocabForDirection(direction);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
-  const [syncInput, setSyncInput] = useState(mySyncCode);
+  const [syncInput, setSyncInput] = useState('');
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [nameEdit, setNameEdit] = useState(progress.userName || '');
 
@@ -258,37 +265,74 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           </button>
         </div>
 
-        {/* Enter existing personal code on another device */}
+        {/* Switch entire account on this device using an existing personal Sync-Code (clean replace, no mixing!) */}
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             const clean = normalizeSyncCode(syncInput);
             if (clean.length < 4) return;
-            onChangeMySyncCode(clean);
+            setSwitchingAccount(true);
+            setSwitchError(null);
+            const err = await onSwitchAccountByCode(clean);
+            if (err) {
+              setSwitchError(err);
+            } else {
+              setSyncInput('');
+            }
+            setSwitchingAccount(false);
           }}
           style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}
         >
           <input
             type="text"
             className="search-input"
-            style={{ flex: 1, minWidth: 180, paddingLeft: 14, fontSize: 13.5 }}
+            style={{ flex: 1, minWidth: 180, paddingLeft: 14, fontSize: 13.5, fontFamily: 'monospace' }}
             placeholder={
               isTr
-                ? 'Başka cihazdaki kendi kodunu gir...'
-                : 'Eigen code van ander apparaat invoeren...'
+                ? 'Başka hesaba geç (kodunu gir)...'
+                : 'Wissel account met je eigen code...'
             }
             value={syncInput}
-            onChange={(e) => setSyncInput(e.target.value)}
+            onChange={(e) => {
+              setSyncInput(e.target.value);
+              setSwitchError(null);
+            }}
           />
           <button
             type="submit"
             className="btn-dark"
             style={{ padding: '9px 15px', fontSize: 12.5 }}
-            disabled={normalizeSyncCode(syncInput).length < 4 || normalizeSyncCode(syncInput) === mySyncCode}
+            disabled={
+              switchingAccount ||
+              normalizeSyncCode(syncInput).length < 4 ||
+              normalizeSyncCode(syncInput) === mySyncCode
+            }
           >
-            {isTr ? 'Kendi kodumu bağla' : 'Eigen code koppelen'}
+            <RefreshCw size={13} />{' '}
+            {switchingAccount
+              ? isTr
+                ? 'Yükleniyor...'
+                : 'Ophalen...'
+              : isTr
+              ? 'Hesaba geç'
+              : 'Wissel account'}
           </button>
         </form>
+        {switchError && (
+          <div
+            style={{
+              marginTop: 8,
+              padding: '8px 12px',
+              borderRadius: 12,
+              background: 'var(--coral-soft)',
+              color: '#8A2B18',
+              fontSize: 12.5,
+              fontWeight: 600,
+            }}
+          >
+            {switchError}
+          </div>
+        )}
 
         {/* Global Name setting (shared across all languages!) */}
         <form
@@ -325,6 +369,58 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             {isTr ? 'Adımı kaydet' : 'Naam opslaan'}
           </button>
         </form>
+
+        {/* Log out on this device (returns cleanly to Start as new / Start with code) */}
+        <div
+          style={{
+            marginTop: 12,
+            paddingTop: 10,
+            borderTop: '1px solid rgba(31,30,28,0.08)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+            {isTr
+              ? 'Bu cihazdan çıkış yap (bulut ilerlemen güvende kalır)'
+              : 'Uitloggen op dit apparaat (je cloud-voortgang blijft veilig)'}
+          </span>
+          {!confirmLogout ? (
+            <button
+              type="button"
+              className="btn-soft"
+              style={{ padding: '6px 11px', fontSize: 12, background: '#FFFFFF', color: '#8A2B18' }}
+              onClick={() => setConfirmLogout(true)}
+            >
+              <LogOut size={13} /> {isTr ? 'Çıkış yap' : 'Uitloggen'}
+            </button>
+          ) : (
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                className="btn-soft"
+                style={{ padding: '6px 10px', fontSize: 12, background: '#FFFFFF' }}
+                onClick={() => setConfirmLogout(false)}
+              >
+                {isTr ? 'İptal' : 'Annuleer'}
+              </button>
+              <button
+                type="button"
+                className="btn-coral"
+                style={{ padding: '6px 11px', fontSize: 12 }}
+                onClick={() => {
+                  setConfirmLogout(false);
+                  onLogoutDevice();
+                }}
+              >
+                {isTr ? 'Evet, çıkış yap' : 'Ja, log uit'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <div style={{ marginBottom: 18 }}>

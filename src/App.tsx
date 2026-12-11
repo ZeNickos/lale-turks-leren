@@ -19,6 +19,7 @@ import {
   UserProgress,
 } from './types';
 import {
+  getDefaultProgress,
   getLevelInfo,
   loadDirection,
   loadGlobalUserName,
@@ -225,15 +226,94 @@ export function App() {
     };
   }, [partnerLink, mySyncCode]);
 
-  const handleChangeMySyncCode = (code: string) => {
-    const clean = saveMySyncCode(code);
-    if (!clean) return;
-    setMySyncCode(clean);
-    showToast(
-      direction === 'tr-nl'
-        ? `🔑 Kişisel kodun "${clean}" bağlandı!`
-        : `🔑 Jouw eigen Sync-Code "${clean}" is gekoppeld!`
-    );
+  /**
+   * Cleanly switches this device to an existing personal cloud account (NO merging with old local profile!)
+   */
+  const handleSwitchAccountByCode = async (code: string): Promise<string | null> => {
+    const clean = normalizeSyncCode(code);
+    if (clean.length < 4) {
+      return direction === 'tr-nl'
+        ? 'Lütfen en az 4 karakter gir.'
+        : 'Vul minimaal 4 tekens in.';
+    }
+    try {
+      const account = await fetchFullAccountFromCloud(clean);
+      if (!account.exists) {
+        return direction === 'tr-nl'
+          ? `"${clean}" koduna ait hesap bulunamadı. Yazımı kontrol et!`
+          : `Geen account gevonden voor "${clean}". Controleer de spelling!`;
+      }
+
+      const restoredName = account.userName || 'Friend';
+      saveGlobalUserName(restoredName);
+      setNameInput(restoredName);
+      saveMySyncCode(clean);
+      setMySyncCode(clean);
+
+      // Cleanly replace local profiles with the cloud account (no mixing with old local data!)
+      const freshNlTr: UserProgress = account.nl_tr
+        ? { ...getDefaultProgress(), ...account.nl_tr, userName: restoredName, onboarded: true }
+        : { ...getDefaultProgress(), userName: restoredName, onboarded: true };
+      const freshTrNl: UserProgress = account.tr_nl
+        ? { ...getDefaultProgress(), ...account.tr_nl, userName: restoredName, onboarded: true }
+        : { ...getDefaultProgress(), userName: restoredName, onboarded: true };
+
+      saveProgress(freshNlTr, 'nl-tr');
+      saveProgress(freshTrNl, 'tr-nl');
+
+      const nextActiveProg = direction === 'tr-nl' ? freshTrNl : freshNlTr;
+      applyingCloudRef.current = true;
+      setProgress(nextActiveProg);
+      setTimeout(() => {
+        applyingCloudRef.current = false;
+      }, 200);
+
+      showToast(
+        direction === 'tr-nl'
+          ? `🔄 "${restoredName}" (${clean}) hesabına geçildi!`
+          : `🔄 Gewisseld naar account "${restoredName}" (${clean})!`
+      );
+      return null;
+    } catch {
+      return direction === 'tr-nl'
+        ? 'Buluta bağlanılamadı. İnternetini kontrol et.'
+        : 'Kon geen verbinding maken met de cloud. Controleer je internet.';
+    }
+  };
+
+  /**
+   * Logs out cleanly on this device (cloud data stays 100% safe!) and returns to Start as new / Start with code
+   */
+  const handleLogoutDevice = () => {
+    stopSpeaking();
+    try {
+      localStorage.removeItem('lale_turks_progress_v1');
+      localStorage.removeItem('lale_turks_progress_backup_v1');
+      localStorage.removeItem('dodo_dutch_progress_v1');
+      localStorage.removeItem('dodo_dutch_progress_backup_v1');
+      localStorage.removeItem('dodo_global_username_v1');
+      localStorage.removeItem('dodo_my_sync_code_v1');
+      localStorage.removeItem('dodo_partner_link_v2_nl-tr');
+      localStorage.removeItem('dodo_partner_link_v2_tr-nl');
+    } catch {
+      // ignore
+    }
+    applyingCloudRef.current = true;
+    const fresh = getDefaultProgress();
+    setProgress(fresh);
+    setNameInput('');
+    setOnboardingStep('name');
+    setOnboardingMode('code');
+    setOnboardingCodeInput('');
+    setOnboardingCodeError(null);
+    setMySyncCode('');
+    setPartnerLink(null);
+    setPartnerProgress(null);
+    setLatestNote(null);
+    setActiveTab('vandaag');
+    setTimeout(() => {
+      applyingCloudRef.current = false;
+    }, 200);
   };
 
   const handleChangeGlobalName = (newName: string) => {
@@ -351,6 +431,10 @@ export function App() {
       onboarded: true,
     };
     saveProgress(nextProgress, chosen);
+    if (!mySyncCode) {
+      const freshCode = loadMySyncCode(globalName);
+      setMySyncCode(freshCode);
+    }
     setDirection(chosen);
     setProgress(nextProgress);
     setPartnerLink(loadPartnerLink(chosen));
@@ -1054,7 +1138,8 @@ export function App() {
             partnerSyncStatus={partnerSyncStatus}
             partnerProgress={partnerProgress}
             latestNote={latestNote}
-            onChangeMySyncCode={handleChangeMySyncCode}
+            onSwitchAccountByCode={handleSwitchAccountByCode}
+            onLogoutDevice={handleLogoutDevice}
             onChangeGlobalName={handleChangeGlobalName}
             onConnectPartner={handleConnectPartner}
             onDisconnectPartner={handleDisconnectPartner}
