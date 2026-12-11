@@ -94,23 +94,26 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
           <circle cx="63" cy="79" r="1.0" />
         </g>
 
-        {/* Slightly quirky tilted hand-cut top hat with warm yellow band */}
+        {/* Single seamless hand-cut tilted top hat (one solid path = zero hairline gaps!) + warm coral band */}
         <g className="dodo-hat-group">
           <path
-            d="M 35.5 29.5 L 62.5 19.2 L 64.2 23.4 L 37.2 33.4 Z"
+            d="M 35.5 29.5
+               L 39.4 28.0
+               L 34.8 11.4
+               L 53.2 5.4
+               L 58.2 20.8
+               L 62.5 19.2
+               L 64.2 23.4
+               L 37.2 33.4 Z"
             fill="#1B1A18"
           />
           <path
-            d="M 39.2 26.8 L 34.8 11.4 L 53.2 5.4 L 58.6 20.6 Z"
-            fill="#1B1A18"
-          />
-          <path
-            d="M 38.4 23.4 L 57.2 16.9 L 58.2 20.1 L 39.4 26.6 Z"
-            fill="#FFD466"
+            d="M 38.4 23.8 L 57.0 17.4 L 58.0 20.6 L 39.4 27.0 Z"
+            fill="#FF7862"
           />
         </g>
 
-        {/* Signature oversized quirky paper-cut eye (warm yellow outer ring + cream white + crisp ink pupil) */}
+        {/* Signature oversized quirky paper-cut eye (warm coral outer ring + cream white + crisp ink pupil) */}
         <g className="dodo-eye-group">
           <path
             d="M 65.5 31.8
@@ -118,7 +121,7 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
                C 78.2 52.8, 72.1 58.4, 64.6 58.2
                C 57.1 58, 51.6 52.1, 51.9 44.6
                C 52.2 37.1, 58 32, 65.5 31.8 Z"
-            fill="#FFD466"
+            fill="#FF7862"
           />
           <path
             d="M 65.4 35.4
