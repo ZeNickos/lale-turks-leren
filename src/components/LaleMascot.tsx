@@ -39,7 +39,7 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 120 120"
+      viewBox="12 2 100 112"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       shapeRendering="geometricPrecision"

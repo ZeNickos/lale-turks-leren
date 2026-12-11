@@ -1032,7 +1032,7 @@ export function App() {
       <aside className="desktop-sidebar" aria-label="Hoofdmenu">
         <div>
           <div className="brand-mark">
-            <LaleMascot mood="happy" size={42} animate={false} />
+            <LaleMascot mood="happy" size={50} animate={false} />
             <div>
               <div className="brand-title">Dodo</div>
               <div className="mono-label" style={{ fontSize: 10 }}>
@@ -1111,7 +1111,7 @@ export function App() {
       {/* MOBILE TOP HEADER (< 900px) — clean, uncluttered single-row pills */}
       <header className="top-bar">
         <div className="brand-mark" style={{ flexShrink: 0 }}>
-          <LaleMascot mood="happy" size={34} animate={false} />
+          <LaleMascot mood="happy" size={42} animate={false} />
           <span className="brand-title">Dodo</span>
         </div>
         <div className="header-pills" style={{ gap: 6, flexShrink: 0 }}>

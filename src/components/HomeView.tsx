@@ -141,7 +141,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="companion-row">
             <LaleMascot
               mood={completedQuestsCount === quests.length ? 'celebrating' : 'happy'}
-              size={84}
+              size={98}
             />
             <div className="speech-bubble">
               <span className="mono-label">{ui.home.mascotBadge}</span>
@@ -342,7 +342,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   name={activeSrsWord.illustration}
                   emoji={activeSrsWord.emoji}
                   bg={activeSrsCat?.softBg}
-                  size={84}
+                  size={98}
                 />
               </div>
               <div className="serif-title" style={{ fontSize: 28 }}>
