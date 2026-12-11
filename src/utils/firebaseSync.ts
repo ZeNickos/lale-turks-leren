@@ -260,6 +260,19 @@ export function mergeProgress(
     }
   }
 
+  const mergedConvs = { ...(cloud.completedConversations || {}), ...(local.completedConversations || {}) };
+  for (const [k, cVal] of Object.entries(cloud.completedConversations || {})) {
+    const lVal = local.completedConversations?.[k];
+    if (!lVal) {
+      mergedConvs[k] = cVal;
+    } else {
+      mergedConvs[k] = {
+        modes: Array.from(new Set([...(lVal.modes || []), ...(cVal.modes || [])])),
+        lastDate: (lVal.lastDate || '') >= (cVal.lastDate || '') ? lVal.lastDate : cVal.lastDate,
+      };
+    }
+  }
+
   return {
     ...local,
     userName: local.userName || cloud.userName || '',
@@ -274,6 +287,7 @@ export function mergeProgress(
     spokenWordIds: mergedSpoken,
     reviewWordIds: mergedReview,
     completedGrammarIds: mergedGrammar,
+    completedConversations: mergedConvs,
     grammarSrs: mergedGrammarSrs,
     srsData: mergedSrs,
     dailyCounts: mergedDaily,

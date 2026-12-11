@@ -22,40 +22,40 @@ export const EXTRA_CONVERSATIONS: ConversationScenario[] = [
       {
         id: 'mv-1',
         npcTr: 'Merhaba!',
-        npcNl: 'Hallo!',
+        npcNl: 'Hoi!',
         dutchInstruction: 'Zeg gewoon "Hallo!" terug in het Turks.',
         hintTr: 'Merhaba!',
         acceptedAnswers: ['Merhaba', 'Selam'],
         choices: [
           { turkish: 'Merhaba!', dutch: 'Hallo!', isCorrect: true },
-          { turkish: 'Teşekkürler!', dutch: 'Dank je wel!', isCorrect: false, wrongHint: 'Zeg eerst gewoon hallo terug: Merhaba!' },
-          { turkish: 'Hayır!', dutch: 'Nee!', isCorrect: false, wrongHint: 'Begroet Deniz vriendelijk met Merhaba!' },
+          { turkish: 'Hoşça kal!', dutch: 'Tot ziens!', isCorrect: false, wrongHint: '"Hoşça kal" zeg je bij afscheid, niet bij begroeten!' },
+          { turkish: 'İyi geceler!', dutch: 'Welterusten!', isCorrect: false, wrongHint: 'Je begroet iemand overdag met "Merhaba!"' },
         ],
       },
       {
         id: 'mv-2',
         npcTr: 'Benim adım Deniz. Senin adın ne?',
-        npcNl: 'Mijn naam is Deniz. Wat is jouw naam?',
+        npcNl: 'Ik heet Deniz. Hoe heet jij?',
         dutchInstruction: 'Zeg: "Mijn naam is ..." (bijv. Benim adım Nick).',
         hintTr: 'Benim adım Nick.',
         acceptedAnswers: ['Benim adım', 'Adım'],
         choices: [
-          { turkish: 'Benim adım Nick.', dutch: 'Mijn naam is Nick.', isCorrect: true },
-          { turkish: 'Bir çay lütfen.', dutch: 'Eén thee alsjeblieft.', isCorrect: false, wrongHint: 'Deniz vraagt hoe je heet — gebruik "Benim adım ..."' },
-          { turkish: 'Kedi tatlı.', dutch: 'De kat is lief.', isCorrect: false, wrongHint: 'Vertel je naam met "Benim adım ..."' },
+          { turkish: 'Benim adım Nick.', dutch: 'Ik heet Nick.', isCorrect: true },
+          { turkish: 'Senin adın Nick.', dutch: 'Jij heet Nick.', isCorrect: false, wrongHint: 'Let op de bezitsuitgang! "-ın" = jouw (Senin adın), "-ım" = mijn (Benim adım)!' },
+          { turkish: 'Benim adım ne?', dutch: 'Hoe heet ik?', isCorrect: false, wrongHint: 'Met "ne?" stel je een vraag over jezelf — geef antwoord met "Benim adım Nick."' },
         ],
       },
       {
         id: 'mv-3',
         npcTr: 'Nasılsın?',
-        npcNl: 'Hoe gaat het?',
+        npcNl: 'Hoe gaat het met je?',
         dutchInstruction: 'Zeg: "Het gaat goed, dank je wel!"',
         hintTr: 'İyiyim, teşekkürler!',
         acceptedAnswers: ['İyiyim, teşekkürler', 'İyiyim', 'Çok iyiyim'],
         choices: [
-          { turkish: 'İyiyim, teşekkürler!', dutch: 'Het gaat goed, bedankt!', isCorrect: true },
-          { turkish: 'İyi geceler!', dutch: 'Goedenacht!', isCorrect: false, wrongHint: 'Antwoord op "Hoe gaat het?" met "İyiyim"!' },
-          { turkish: 'Su yok.', dutch: 'Er is geen water.', isCorrect: false, wrongHint: 'Zeg dat het goed gaat: İyiyim, teşekkürler!' },
+          { turkish: 'İyiyim, teşekkürler!', dutch: 'Goed hoor, dank je!', isCorrect: true },
+          { turkish: 'İyisin, teşekkürler!', dutch: 'Het gaat goed met jou, bedankt!', isCorrect: false, wrongHint: 'Let op de uitgang: "-im" = ik ben (İyiyim), "-sin" = jij bent (İyisin)!' },
+          { turkish: 'Nasılsınız?', dutch: 'Hoe gaat het met u?', isCorrect: false, wrongHint: 'Beantwoord eerst de vraag ("İyiyim, teşekkürler!") voordat je iets terugvraagt.' },
         ],
       },
     ],
@@ -84,8 +84,8 @@ export const EXTRA_CONVERSATIONS: ConversationScenario[] = [
         acceptedAnswers: ['Evet, müziği çok seviyorum', 'Evet, müzik seviyorum', 'Evet'],
         choices: [
           { turkish: 'Evet, müziği çok seviyorum!', dutch: 'Ja, ik hou heel veel van muziek!', isCorrect: true },
-          { turkish: 'Ekmek ve peynir.', dutch: 'Brood en kaas.', isCorrect: false, wrongHint: 'Ze vraagt of je van muziek houdt — zeg "Evet"!' },
-          { turkish: 'Saat beş.', dutch: 'Het is vijf uur.', isCorrect: false, wrongHint: 'Antwoord over muziek!' },
+          { turkish: 'Evet, müziği hiç sevmiyorum.', dutch: 'Ja, ik hou helemaal niet van muziek.', isCorrect: false, wrongHint: 'Let op: "sevmiyorum" = ik hou NIET van, dat botst met "Evet" (ja)!' },
+          { turkish: 'Müzik seviyor musun?', dutch: 'Hou je van muziek?', isCorrect: false, wrongHint: 'Dat herhaalt haar vraag — antwoord zelf met "Evet, müziği çok seviyorum!"' },
         ],
       },
       {
@@ -97,8 +97,8 @@ export const EXTRA_CONVERSATIONS: ConversationScenario[] = [
         acceptedAnswers: ['Evet, spor yapıyorum', 'Spor yapıyorum', 'Evet, futbol seviyorum', 'Hayır'],
         choices: [
           { turkish: 'Evet, spor yapıyorum.', dutch: 'Ja, ik doe aan sport.', isCorrect: true },
-          { turkish: 'Otel nerede?', dutch: 'Waar is het hotel?', isCorrect: false, wrongHint: 'Ze vraagt of je sport (spor)!' },
-          { turkish: 'Hesap lütfen.', dutch: 'De rekening alstublieft.', isCorrect: false, wrongHint: 'Antwoord met "Evet, spor yapıyorum."' },
+          { turkish: 'Evet, spor yapıyorsun.', dutch: 'Ja, jij doet aan sport.', isCorrect: false, wrongHint: 'Let op de persoon: "-yorum" = ik, "-yorsun" = jij!' },
+          { turkish: 'Evet, spor yapmıyorum.', dutch: 'Ja, ik sport niet.', isCorrect: false, wrongHint: '"yapmıyorum" betekent NIET doen — voor ja gebruik je "yapıyorum"!' },
         ],
       },
       {
@@ -110,8 +110,8 @@ export const EXTRA_CONVERSATIONS: ConversationScenario[] = [
         acceptedAnswers: ['Evet, kitap okumayı seviyorum', 'Evet, kitap okuyorum', 'Evet'],
         choices: [
           { turkish: 'Evet, kitap okumayı seviyorum.', dutch: 'Ja, ik lees graag boeken.', isCorrect: true },
-          { turkish: 'Araba kırmızı.', dutch: 'De auto is rood.', isCorrect: false, wrongHint: 'Ze vraagt naar boeken lezen (kitap okumak)!' },
-          { turkish: 'Soğuk su.', dutch: 'Koud water.', isCorrect: false, wrongHint: 'Zeg "Evet, kitap okumayı seviyorum."' },
+          { turkish: 'Hayır, kitap okumayı seviyorum.', dutch: 'Nee, ik lees graag boeken.', isCorrect: false, wrongHint: '"Hayır" (nee) past niet bij "seviyorum" (ik vind het leuk)!' },
+          { turkish: 'Evet, kitap okumuyorsun.', dutch: 'Ja, jij leest geen boeken.', isCorrect: false, wrongHint: 'Let op persoon en ontkenning: "seviyorum" = ik vind leuk!' },
         ],
       },
     ],
@@ -140,8 +140,8 @@ export const EXTRA_CONVERSATIONS: ConversationScenario[] = [
         acceptedAnswers: ['Kedileri seviyorum', 'Kedi seviyorum', 'Köpek seviyorum', 'İkisini de seviyorum'],
         choices: [
           { turkish: 'Kedileri seviyorum!', dutch: 'Ik hou van katten!', isCorrect: true },
-          { turkish: 'Bugün pazartesi.', dutch: 'Vandaag is het maandag.', isCorrect: false, wrongHint: 'Kies tussen kedi (kat) of köpek (hond)!' },
-          { turkish: 'Kahve sıcak.', dutch: 'De koffie is warm.', isCorrect: false, wrongHint: 'Het gaat over dieren: kedi of köpek!' },
+          { turkish: 'Kedileri sevmiyorsun.', dutch: 'Jij houdt niet van katten.', isCorrect: false, wrongHint: 'Let op: "-yorsun" = jij, "-yorum" = ik!' },
+          { turkish: 'Kedi nerede?', dutch: 'Waar is de kat?', isCorrect: false, wrongHint: 'Hij vraagt of je van katten of honden houdt — niet waar de kat is!' },
         ],
       },
       {
@@ -153,8 +153,8 @@ export const EXTRA_CONVERSATIONS: ConversationScenario[] = [
         acceptedAnswers: ['Evet, bir kedim var', 'Kedim var', 'Hayır, yok', 'Hayır'],
         choices: [
           { turkish: 'Evet, bir kedim var.', dutch: 'Ja, ik heb een kat.', isCorrect: true },
-          { turkish: 'Bir bilet lütfen.', dutch: 'Eén kaartje alsjeblieft.', isCorrect: false, wrongHint: 'Gebruik "var" (er is / ik heb) of "yok" (niet)!' },
-          { turkish: 'Yarın görüşürüz.', dutch: 'Tot morgen.', isCorrect: false, wrongHint: 'Antwoord of je een kat hebt!' },
+          { turkish: 'Evet, bir kedin var.', dutch: 'Ja, jij hebt een kat.', isCorrect: false, wrongHint: 'Bezitsuitgang! "kedin" = jouw kat, "kedim" = mijn kat!' },
+          { turkish: 'Evet, bir kedim yok.', dutch: 'Ja, ik heb geen kat.', isCorrect: false, wrongHint: '"yok" betekent "er is geen" — dat past bij "Hayır" (nee), niet bij "Evet"!' },
         ],
       },
       {

@@ -21,6 +21,7 @@ import {
 import {
   getDefaultProgress,
   getLevelInfo,
+  getTodayKey,
   loadDirection,
   loadGlobalUserName,
   loadProgress,
@@ -650,12 +651,27 @@ export function App() {
     });
   };
 
-  const handleCompleteConversation = (_scenarioId: string, xpReward: number) => {
+  const handleCompleteConversation = (
+    scenarioId: string,
+    xpReward: number,
+    mode?: 'beginner' | 'build' | 'advanced'
+  ) => {
     setProgress((prev) => {
       showToast(ui.toasts.chat(xpReward));
+      const existing = prev.completedConversations?.[scenarioId];
+      const nextModes = mode
+        ? Array.from(new Set([...(existing?.modes || []), mode]))
+        : existing?.modes || ['beginner'];
       return {
         ...prev,
         xp: prev.xp + xpReward,
+        completedConversations: {
+          ...(prev.completedConversations || {}),
+          [scenarioId]: {
+            modes: nextModes,
+            lastDate: getTodayKey(),
+          },
+        },
       };
     });
   };
@@ -1147,6 +1163,7 @@ export function App() {
             {chatSubTab === 'dialogues' ? (
               <ConversationView
                 direction={direction}
+                completedConversations={progress.completedConversations}
                 onCompleteConversation={handleCompleteConversation}
                 onListenAudio={handleListenAudio}
               />

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -8,8 +8,10 @@ import {
   HelpCircle,
   Mic,
   MicOff,
+  Puzzle,
   RotateCcw,
   Send,
+  Snail,
   Sparkles,
   Volume2,
 } from 'lucide-react';
@@ -18,7 +20,13 @@ import {
   ConversationChoice,
   ConversationScenario,
 } from '../data/conversations';
-import { LearningDirection } from '../types';
+import {
+  getLocalizedNpcName,
+  getLocalizedSpeakerLabel,
+  getScenarioMeta,
+  localizeDutchDialogue,
+} from '../data/conversationLocalization';
+import { ConversationProgressEntry, LearningDirection } from '../types';
 import { LaleMascot } from './LaleMascot';
 import {
   evaluateTurkishResponse,
@@ -32,23 +40,40 @@ import {
   getUiText,
 } from '../utils/i18n';
 
+export type ConversationDifficulty = 'beginner' | 'build' | 'advanced';
+
 interface ConversationViewProps {
   direction: LearningDirection;
-  onCompleteConversation: (scenarioId: string, xp: number) => void;
+  completedConversations?: Record<string, ConversationProgressEntry>;
+  onCompleteConversation: (
+    scenarioId: string,
+    xp: number,
+    mode?: ConversationDifficulty
+  ) => void;
   onListenAudio: () => void;
 }
 
 interface ChatMessage {
   sender: 'npc' | 'user';
-  target: string; // Spoken in target language (Turkish in nl-tr, Dutch in tr-nl)
-  native?: string; // Translation in learner's language
+  target: string;
+  native?: string;
 }
 
 const TURKISH_CHARS = ['ç', 'ğ', 'ı', 'İ', 'ö', 'ş', 'ü'];
 const DUTCH_CHARS = ['ij', 'ui', 'eu', 'oe', 'ë', 'é', 'ï'];
 
+function fisherYates<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export const ConversationView: React.FC<ConversationViewProps> = ({
   direction,
+  completedConversations = {},
   onCompleteConversation,
   onListenAudio,
 }) => {
@@ -60,13 +85,15 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
   const [activeScenario, setActiveScenario] = useState<ConversationScenario | null>(null);
   const [levelFilter, setLevelFilter] = useState<'ALL' | 'A0' | 'A1' | 'A2' | 'B1'>('ALL');
-  const [difficulty, setDifficulty] = useState<'beginner' | 'advanced'>('beginner');
+  const [difficulty, setDifficulty] = useState<ConversationDifficulty>('beginner');
   const [stepIdx, setStepIdx] = useState(0);
   const [shuffledChoices, setShuffledChoices] = useState<ConversationChoice[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [showTranslations, setShowTranslations] = useState(true);
+  // Default FALSE ("Desirable Difficulty"): prevent lazy reading of native translation!
+  const [showTranslations, setShowTranslations] = useState(false);
   const [wrongFeedback, setWrongFeedback] = useState<string | null>(null);
   const [typedReply, setTypedReply] = useState('');
+  const [pickedWordIndices, setPickedWordIndices] = useState<number[]>([]);
   const [showHint, setShowHint] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -74,42 +101,46 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const recognitionRef = useRef<any>(null);
   const turnSeqRef = useRef(0);
 
-  // Reset open scenario if direction changes
   useEffect(() => {
     turnSeqRef.current += 1;
     stopSpeaking();
     setActiveScenario(null);
   }, [direction]);
 
-  const shuffleChoices = (choices: ConversationChoice[]) => {
-    const copy = [...choices];
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-    return copy;
+  const localizeForDir = (sc: ConversationScenario, text: string) => {
+    if (!isTrToNl) return text;
+    const meta = getScenarioMeta(sc);
+    return localizeDutchDialogue(text, sc.npcName, meta.dutchNpcName);
   };
 
-  const getNpcPair = (npcTr: string, npcNl: string) =>
-    isTrToNl ? { target: npcNl, native: npcTr } : { target: npcTr, native: npcNl };
+  const getNpcPair = (sc: ConversationScenario, npcTr: string, npcNl: string) => {
+    const cleanNl = localizeForDir(sc, npcNl);
+    return isTrToNl
+      ? { target: cleanNl, native: npcTr }
+      : { target: npcTr, native: cleanNl };
+  };
 
-  const getChoicePair = (ch: ConversationChoice) =>
-    isTrToNl
-      ? { target: ch.dutch, native: ch.turkish }
-      : { target: ch.turkish, native: ch.dutch };
+  const getChoicePair = (sc: ConversationScenario, ch: ConversationChoice) => {
+    const cleanNl = localizeForDir(sc, ch.dutch);
+    return isTrToNl
+      ? { target: cleanNl, native: ch.turkish }
+      : { target: ch.turkish, native: cleanNl };
+  };
 
-  const startScenario = (scenario: ConversationScenario) => {
+  const startScenario = (scenario: ConversationScenario, overrideDiff?: ConversationDifficulty) => {
+    if (overrideDiff) setDifficulty(overrideDiff);
     turnSeqRef.current += 1;
     stopSpeaking();
     setActiveScenario(scenario);
     setStepIdx(0);
     setWrongFeedback(null);
     setTypedReply('');
+    setPickedWordIndices([]);
     setShowHint(false);
     setCompleted(false);
     const firstStep = scenario.steps[0];
-    setShuffledChoices(shuffleChoices(firstStep.choices));
-    const pair = getNpcPair(firstStep.npcTr, firstStep.npcNl);
+    setShuffledChoices(fisherYates(firstStep.choices));
+    const pair = getNpcPair(scenario, firstStep.npcTr, firstStep.npcNl);
     setMessages([{ sender: 'npc', target: pair.target, native: pair.native }]);
     speakText(pair.target, targetLang);
     onListenAudio();
@@ -129,6 +160,45 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     };
   }, []);
 
+  // Build Scaffolding Word Bank (target tokens + 2 smart distractor tokens from wrong options!)
+  const wordBank = useMemo(() => {
+    if (!activeScenario || completed) return { tokens: [] as string[], targetSentence: '' };
+    const step = activeScenario.steps[stepIdx];
+    if (!step) return { tokens: [] as string[], targetSentence: '' };
+    const correctCh = step.choices.find((c) => c.isCorrect);
+    if (!correctCh) return { tokens: [] as string[], targetSentence: '' };
+
+    const targetSentence = getChoicePair(activeScenario, correctCh).target;
+    const cleanWords = targetSentence
+      .replace(/[.,!?]/g, '')
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const lowerSet = new Set(cleanWords.map((w) => w.toLowerCase()));
+    const decoys: string[] = [];
+    for (const ch of step.choices) {
+      if (ch.isCorrect) continue;
+      const wrongSentence = getChoicePair(activeScenario, ch).target;
+      const wTokens = wrongSentence
+        .replace(/[.,!?]/g, '')
+        .split(/\s+/)
+        .filter(Boolean);
+      for (const tok of wTokens) {
+        if (decoys.length >= 2) break;
+        if (!lowerSet.has(tok.toLowerCase()) && !decoys.some((d) => d.toLowerCase() === tok.toLowerCase())) {
+          decoys.push(tok);
+        }
+      }
+      if (decoys.length >= 2) break;
+    }
+
+    return {
+      tokens: fisherYates([...cleanWords, ...decoys]),
+      targetSentence,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeScenario, stepIdx, completed, direction]);
+
   const advanceConversation = async (
     userTarget: string,
     userNative?: string,
@@ -139,6 +209,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     stopSpeaking();
     setWrongFeedback(null);
     setTypedReply('');
+    setPickedWordIndices([]);
     setShowHint(false);
 
     const nextIdx = stepIdx + 1;
@@ -150,7 +221,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     let npcLineToSpeak = '';
     if (nextIdx < activeScenario.steps.length) {
       const nextStep = activeScenario.steps[nextIdx];
-      const pair = getNpcPair(nextStep.npcTr, nextStep.npcNl);
+      const pair = getNpcPair(activeScenario, nextStep.npcTr, nextStep.npcNl);
       newMessages.push({
         sender: 'npc',
         target: pair.target,
@@ -158,10 +229,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       });
       setMessages(newMessages);
       setStepIdx(nextIdx);
-      setShuffledChoices(shuffleChoices(nextStep.choices));
+      setShuffledChoices(fisherYates(nextStep.choices));
       npcLineToSpeak = pair.target;
     } else {
-      const pair = getNpcPair(activeScenario.closingNpcTr, activeScenario.closingNpcNl);
+      const pair = getNpcPair(
+        activeScenario,
+        activeScenario.closingNpcTr,
+        activeScenario.closingNpcNl
+      );
       newMessages.push({
         sender: 'npc',
         target: pair.target,
@@ -169,10 +244,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       });
       setMessages(newMessages);
       setCompleted(true);
-      onCompleteConversation(
-        activeScenario.id,
-        difficulty === 'advanced' ? 60 : 40
-      );
+      const xpReward =
+        difficulty === 'advanced' ? 60 : difficulty === 'build' ? 50 : 40;
+      onCompleteConversation(activeScenario.id, xpReward, difficulty);
       npcLineToSpeak = pair.target;
     }
 
@@ -188,8 +262,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   };
 
   const handleSelectChoice = (choice: ConversationChoice) => {
+    if (!activeScenario) return;
     if (choice.isCorrect) {
-      const pair = getChoicePair(choice);
+      const pair = getChoicePair(activeScenario, choice);
       advanceConversation(pair.target, pair.native, true);
     } else {
       setWrongFeedback(
@@ -198,15 +273,40 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
   };
 
+  const handleCheckWordBank = () => {
+    if (!activeScenario || pickedWordIndices.length === 0) return;
+    const built = pickedWordIndices.map((i) => wordBank.tokens[i]).join(' ');
+    const currentStep = activeScenario.steps[stepIdx];
+    const correctChoice = currentStep.choices.find((c) => c.isCorrect);
+    const pair = correctChoice ? getChoicePair(activeScenario, correctChoice) : null;
+    const accepted = isTrToNl
+      ? [wordBank.targetSentence]
+      : [wordBank.targetSentence, ...currentStep.acceptedAnswers];
+    const evalRes = evaluateTurkishResponse(built, accepted);
+
+    if (evalRes.passed) {
+      advanceConversation(pair?.target || built, pair?.native, true);
+    } else {
+      setWrongFeedback(
+        isTrToNl
+          ? 'Kelime sırasını veya fazla (tuzak) kelimeyi kontrol et! İpucu butonuna bakabilirsin.'
+          : 'Kijk nog even naar de woordvolgorde of of er een fopwoord tussen zit!'
+      );
+    }
+  };
+
   const handleAdvancedSubmit = (textToCheck: string) => {
     if (!activeScenario || !textToCheck.trim()) return;
     const currentStep = activeScenario.steps[stepIdx];
     const correctChoice = currentStep.choices.find((c) => c.isCorrect);
+    const localizedDutch = correctChoice
+      ? localizeForDir(activeScenario, correctChoice.dutch)
+      : '';
 
     const accepted = isTrToNl
-      ? [correctChoice?.dutch || '']
+      ? [localizedDutch, correctChoice?.dutch || ''].filter(Boolean)
       : currentStep.acceptedAnswers;
-    const hintStr = isTrToNl ? correctChoice?.dutch || '' : currentStep.hintTr;
+    const hintStr = isTrToNl ? localizedDutch : currentStep.hintTr;
     const promptNative = isTrToNl
       ? `Hollandaca söyle: "${correctChoice?.turkish || ''}"`
       : currentStep.dutchInstruction;
@@ -259,15 +359,14 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       let combined = '';
       let isFinal = false;
       for (let i = 0; i < event.results.length; i++) {
-        combined += event.results[i][0]?.transcript || '';
+        combined += event.results[i][0].transcript;
         if (event.results[i].isFinal) isFinal = true;
       }
-      if (combined.trim()) {
-        latestSpoken = combined.trim();
-        setTypedReply(latestSpoken);
-      }
+      latestSpoken = combined.trim();
+      setTypedReply(latestSpoken);
       if (isFinal && latestSpoken && !submitted) {
         submitted = true;
+        setIsListening(false);
         handleAdvancedSubmit(latestSpoken);
       }
     };
@@ -300,12 +399,18 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     }
   };
 
+  // ============================================
   // SCENARIO SELECTION SCREEN
+  // ============================================
   if (!activeScenario) {
     const visibleScenarios =
       levelFilter === 'ALL'
         ? CONVERSATION_SCENARIOS
         : CONVERSATION_SCENARIOS.filter((s) => s.level === levelFilter);
+
+    const completedCount = CONVERSATION_SCENARIOS.filter(
+      (s) => (completedConversations[s.id]?.modes?.length || 0) > 0
+    ).length;
 
     return (
       <div>
@@ -314,7 +419,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <LaleMascot mood="happy" size={76} />
             <div className="speech-bubble">
               <span className="mono-label">
-                {ui.conv.eyebrow(CONVERSATION_SCENARIOS.length)}
+                {ui.conv.eyebrow(CONVERSATION_SCENARIOS.length)} • {completedCount}/
+                {CONVERSATION_SCENARIOS.length} {isTrToNl ? 'TAMAMLANDI' : 'VOLTOOID'}
               </span>
               <h1 style={{ fontSize: 24 }}>{ui.conv.title}</h1>
               <p>{ui.conv.body}</p>
@@ -344,68 +450,148 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         </div>
 
         <div className="category-grid">
-          {visibleScenarios.map((sc) => (
-            <button
-              key={sc.id}
-              className="category-tile"
-              style={{ background: sc.color, minHeight: 165 }}
-              onClick={() => startScenario(sc)}
-            >
-              <div>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
-                  <span
-                    className="mono-label"
+          {visibleScenarios.map((sc) => {
+            const meta = getScenarioMeta(sc);
+            const prog = completedConversations[sc.id];
+            const modesDone = prog?.modes || [];
+            const hasBeginner = modesDone.includes('beginner');
+            const hasBuild = modesDone.includes('build');
+            const hasAdv = modesDone.includes('advanced');
+            const isAnyDone = modesDone.length > 0;
+
+            return (
+              <button
+                key={sc.id}
+                className="category-tile"
+                style={{ background: sc.color, minHeight: 178 }}
+                onClick={() => startScenario(sc)}
+              >
+                <div style={{ width: '100%' }}>
+                  <div
                     style={{
-                      background: 'rgba(255,255,255,0.6)',
-                      color: sc.accentText,
-                      padding: '2px 8px',
-                      borderRadius: 999,
-                      fontWeight: 700,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 6,
                     }}
                   >
-                    {sc.level} • {ui.conv.steps(sc.steps.length)}
-                  </span>
-                  <span style={{ fontSize: 28 }}>{sc.emoji}</span>
-                </div>
-                <h3 style={{ marginTop: 10 }}>
-                  {isTrToNl ? sc.turkishTitle : sc.title}
-                </h3>
-                <div className="mono-label" style={{ color: sc.accentText, marginTop: 2 }}>
-                  {isTrToNl ? sc.title : sc.turkishTitle} • {ui.conv.withNpc} {sc.npcName}
-                </div>
-                {!isTrToNl && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      <span
+                        className="mono-label"
+                        style={{
+                          background: 'rgba(255,255,255,0.75)',
+                          color: '#1F2937',
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {sc.level} • {ui.conv.steps(sc.steps.length)}
+                      </span>
+                      <span
+                        className="mono-label"
+                        style={{
+                          background:
+                            meta.register === 'formal'
+                              ? 'rgba(31, 41, 55, 0.85)'
+                              : 'rgba(255, 255, 255, 0.55)',
+                          color: meta.register === 'formal' ? '#FFFFFF' : '#1F2937',
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          fontWeight: 700,
+                          fontSize: 10,
+                        }}
+                      >
+                        {meta.register === 'formal'
+                          ? isTrToNl
+                            ? '🎩 Resmi (U)'
+                            : '🎩 Formeel (Siz)'
+                          : isTrToNl
+                          ? '👋 Samimi (Jij)'
+                          : '👋 Informeel (Sen)'}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      {isAnyDone && <CheckCircle2 size={18} color="#1F5E34" />}
+                      <span style={{ fontSize: 26 }}>{sc.emoji}</span>
+                    </div>
+                  </div>
+
+                  <h3 style={{ marginTop: 10, color: '#111827' }}>
+                    {isTrToNl ? meta.trTitle : sc.title}
+                  </h3>
+                  <div
+                    className="mono-label"
+                    style={{ color: '#1F2937', marginTop: 2, fontWeight: 700, opacity: 0.85 }}
+                  >
+                    {isTrToNl ? meta.trSetting : sc.turkishTitle.toUpperCase()} •{' '}
+                    {getLocalizedSpeakerLabel(sc, direction)}
+                  </div>
                   <p
                     style={{
                       fontSize: 12.5,
-                      color: 'rgba(31, 30, 28, 0.8)',
+                      color: '#1F2937',
                       marginTop: 6,
                       lineHeight: 1.38,
+                      fontWeight: 500,
                     }}
                   >
-                    {sc.description}
+                    {isTrToNl ? `🎯 ${meta.goalTr}` : sc.description}
                   </p>
-                )}
-              </div>
-            </button>
-          ))}
+                </div>
+
+                {/* Zeigarnik Progress Stars per Scenario (Kies / Bouwen / Typ-Spreek) */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    marginTop: 10,
+                    paddingTop: 8,
+                    borderTop: '1px solid rgba(31, 41, 55, 0.14)',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: '#1F2937',
+                  }}
+                >
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <span style={{ opacity: hasBeginner ? 1 : 0.45 }}>
+                      {hasBeginner ? '★' : '☆'} {isTrToNl ? 'Seç' : 'Kies'}
+                    </span>
+                    <span style={{ opacity: hasBuild ? 1 : 0.45 }}>
+                      {hasBuild ? '★' : '☆'} {isTrToNl ? 'Kur' : 'Bouw'}
+                    </span>
+                    <span style={{ opacity: hasAdv ? 1 : 0.45 }}>
+                      {hasAdv ? '★' : '☆'} {isTrToNl ? 'Konuş' : 'Spreek'}
+                    </span>
+                  </div>
+                  {prog?.lastDate && (
+                    <span style={{ opacity: 0.72, fontSize: 10.5 }}>{prog.lastDate.slice(5)}</span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
     );
   }
 
+  // ============================================
   // ACTIVE CONVERSATION SCREEN
+  // ============================================
+  const activeMeta = getScenarioMeta(activeScenario);
+  const npcDisplayName = getLocalizedNpcName(activeScenario, direction);
   const currentStep = activeScenario.steps[stepIdx];
   const correctChoice = currentStep?.choices.find((c) => c.isCorrect);
+  const localizedCorrectDutch = correctChoice
+    ? localizeForDir(activeScenario, correctChoice.dutch)
+    : '';
   const advInstruction = isTrToNl
     ? `🇹🇷 Hollandaca şöyle söyle: "${correctChoice?.turkish || ''}"`
     : `🇳🇱 ${currentStep?.dutchInstruction || ''}`;
-  const advHint = isTrToNl ? correctChoice?.dutch || '' : currentStep?.hintTr || '';
+  const advHint = isTrToNl ? localizedCorrectDutch : currentStep?.hintTr || '';
 
   return (
     <div style={{ maxWidth: 760, margin: '0 auto' }}>
@@ -414,7 +600,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
+          gap: 8,
           marginBottom: 12,
           flexWrap: 'wrap',
         }}
@@ -430,34 +616,46 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           <ArrowLeft size={15} /> {ui.conv.allChats}
         </button>
 
+        {/* 3-Step Scaffolding Difficulty Switcher: Kies -> Bouwen (Woordbank) -> Gevorderd */}
         <div
           style={{
             display: 'inline-flex',
             background: 'rgba(31, 30, 28, 0.07)',
             padding: 4,
             borderRadius: 999,
-            gap: 4,
+            gap: 3,
           }}
         >
           <button
             className={`quick-chip ${difficulty === 'beginner' ? 'primary' : ''}`}
-            style={{ border: 'none', padding: '6px 13px', fontSize: 12 }}
+            style={{ border: 'none', padding: '6px 11px', fontSize: 12 }}
             onClick={() => {
               setDifficulty('beginner');
               setWrongFeedback(null);
             }}
           >
-            {ui.conv.modeBeginner}
+            🎯 {isTrToNl ? 'Seç' : 'Kies'}
+          </button>
+          <button
+            className={`quick-chip ${difficulty === 'build' ? 'primary' : ''}`}
+            style={{ border: 'none', padding: '6px 11px', fontSize: 12 }}
+            onClick={() => {
+              setDifficulty('build');
+              setPickedWordIndices([]);
+              setWrongFeedback(null);
+            }}
+          >
+            <Puzzle size={13} /> {isTrToNl ? 'Cümle Kur' : 'Bouwen'}
           </button>
           <button
             className={`quick-chip ${difficulty === 'advanced' ? 'primary' : ''}`}
-            style={{ border: 'none', padding: '6px 13px', fontSize: 12 }}
+            style={{ border: 'none', padding: '6px 11px', fontSize: 12 }}
             onClick={() => {
               setDifficulty('advanced');
               setWrongFeedback(null);
             }}
           >
-            <Flame size={13} /> {ui.conv.modeAdvanced}
+            <Flame size={13} /> {isTrToNl ? 'Yaz / Konuş' : 'Typ / Spreek'}
           </button>
         </div>
 
@@ -471,7 +669,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         </button>
       </div>
 
-      {/* Scenario Banner */}
+      {/* Scenario Banner with Register Badge */}
       <div
         style={{
           background: activeScenario.color,
@@ -482,22 +680,48 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 10,
+          flexWrap: 'wrap',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ fontSize: 32 }}>{activeScenario.emoji}</span>
           <div>
-            <span className="mono-label" style={{ color: activeScenario.accentText, fontWeight: 700 }}>
-              {isTrToNl ? activeScenario.title : activeScenario.turkishTitle} • {activeScenario.npcName}
-            </span>
-            <h2 className="serif-title" style={{ fontSize: 22 }}>
-              {isTrToNl ? activeScenario.turkishTitle : activeScenario.title}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span className="mono-label" style={{ color: '#1F2937', fontWeight: 700 }}>
+                {isTrToNl ? activeMeta.trSetting : activeScenario.turkishTitle.toUpperCase()} •{' '}
+                {npcDisplayName}
+              </span>
+              <span
+                className="mono-label"
+                style={{
+                  background:
+                    activeMeta.register === 'formal' ? '#1F2937' : 'rgba(255,255,255,0.75)',
+                  color: activeMeta.register === 'formal' ? '#FFFFFF' : '#1F2937',
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  fontSize: 10,
+                  fontWeight: 700,
+                }}
+              >
+                {activeMeta.register === 'formal'
+                  ? isTrToNl
+                    ? '🎩 Resmi (U)'
+                    : '🎩 Formeel (Siz)'
+                  : isTrToNl
+                  ? '👋 Samimi (Jij)'
+                  : '👋 Informeel (Sen)'}
+              </span>
+            </div>
+            <h2 className="serif-title" style={{ fontSize: 22, color: '#111827', marginTop: 2 }}>
+              {isTrToNl ? activeMeta.trTitle : activeScenario.title}
             </h2>
           </div>
         </div>
         <span
           style={{
-            background: 'rgba(255,255,255,0.75)',
+            background: 'rgba(255,255,255,0.82)',
+            color: '#111827',
             padding: '5px 12px',
             borderRadius: 999,
             fontSize: 12.5,
@@ -510,7 +734,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         </span>
       </div>
 
-      {/* Chat Transcript */}
+      {/* Chat Transcript with Normal (1.0x) AND Slow (0.75x Snail) Audio Buttons! */}
       <div className="chat-container">
         {messages.map((msg, i) => (
           <div
@@ -518,21 +742,22 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             className={`chat-row ${msg.sender === 'user' ? 'chat-row-user' : 'chat-row-npc'}`}
           >
             <div className={`chat-bubble ${msg.sender === 'user' ? 'user' : 'npc'}`}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <strong style={{ fontSize: 15.5 }}>{msg.target}</strong>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <strong style={{ fontSize: 15.5, flex: 1 }}>{msg.target}</strong>
                 <button
                   onClick={() => {
-                    speakText(msg.target, targetLang);
+                    speakText(msg.target, targetLang, false);
                     onListenAudio();
                   }}
                   aria-label={ui.learn.listen}
+                  title={ui.learn.listen}
                   style={{
                     width: 28,
                     height: 28,
                     borderRadius: '50%',
                     background:
                       msg.sender === 'user'
-                        ? 'rgba(255,255,255,0.2)'
+                        ? 'rgba(255,255,255,0.22)'
                         : 'var(--bg-cream)',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -542,13 +767,36 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 >
                   <Volume2 size={14} />
                 </button>
+                <button
+                  onClick={() => {
+                    speakText(msg.target, targetLang, true);
+                    onListenAudio();
+                  }}
+                  aria-label={ui.learn.slow}
+                  title={`${ui.learn.slow} (0.75x)`}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    background:
+                      msg.sender === 'user'
+                        ? 'rgba(255,255,255,0.16)'
+                        : 'var(--bg-cream)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Snail size={14} />
+                </button>
               </div>
               {showTranslations && msg.native && (
                 <div
                   style={{
                     fontSize: 12.5,
                     marginTop: 4,
-                    opacity: msg.sender === 'user' ? 0.85 : 0.72,
+                    opacity: msg.sender === 'user' ? 0.88 : 0.78,
                   }}
                 >
                   {msg.native}
@@ -566,8 +814,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             padding: '11px 14px',
             borderRadius: 16,
             background: 'var(--coral-soft)',
-            border: '1.5px solid rgba(217, 83, 79, 0.4)',
+            border: '1.5px solid rgba(217, 83, 79, 0.45)',
             fontSize: 13.5,
+            color: '#7F1D1D',
+            fontWeight: 600,
           }}
         >
           💡 {wrongFeedback}
@@ -589,9 +839,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             />
             {ui.conv.finishedTitle}
           </h2>
-          <p style={{ fontSize: 14, color: 'var(--ink-muted)', marginTop: 6 }}>
+          <p style={{ fontSize: 14, color: '#1F2937', marginTop: 6 }}>
             {ui.conv.finishedBody(
-              difficulty === 'advanced' ? 60 : 40,
+              difficulty === 'advanced' ? 60 : difficulty === 'build' ? 50 : 40,
               difficulty === 'beginner'
             )}
           </p>
@@ -610,10 +860,16 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             {difficulty === 'beginner' && (
               <button
                 className="btn-coral"
-                onClick={() => {
-                  setDifficulty('advanced');
-                  startScenario(activeScenario);
-                }}
+                onClick={() => startScenario(activeScenario, 'build')}
+              >
+                <Puzzle size={15} />{' '}
+                {isTrToNl ? 'Şimdi Cümle Kur (+50 XP)' : 'Nu in Bouw-modus (+50 XP)'}
+              </button>
+            )}
+            {difficulty === 'build' && (
+              <button
+                className="btn-coral"
+                onClick={() => startScenario(activeScenario, 'advanced')}
               >
                 <Sparkles size={15} /> {ui.conv.tryAdvanced}
               </button>
@@ -624,11 +880,19 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           </div>
         </div>
       ) : difficulty === 'beginner' ? (
+        /* MODE 1: CHOICE (Translations hidden by default for Desirable Difficulty!) */
         <div className="companion-card" style={{ marginTop: 14 }}>
-          <span className="mono-label">{ui.conv.pickReply}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span className="mono-label">{ui.conv.pickReply}</span>
+            {!showTranslations && (
+              <span className="mono-label" style={{ opacity: 0.72, fontSize: 10.5 }}>
+                🧠 {isTrToNl ? 'İpucu için yukarıdaki 👁️ butonuna bas' : 'Vertaling verborgen — klik 👁️ voor hint'}
+              </span>
+            )}
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 10 }}>
             {shuffledChoices.map((ch) => {
-              const pair = getChoicePair(ch);
+              const pair = getChoicePair(activeScenario, ch);
               return (
                 <button
                   key={ch.turkish}
@@ -638,39 +902,214 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   <div style={{ textAlign: 'left' }}>
                     <strong style={{ fontSize: 15, display: 'block' }}>{pair.target}</strong>
                     {showTranslations && (
-                      <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                      <span style={{ fontSize: 12.5, color: '#374151' }}>
                         {pair.native}
                       </span>
                     )}
                   </div>
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      speakText(pair.target, targetLang);
-                      onListenAudio();
-                    }}
-                    role="button"
-                    aria-label={ui.learn.listen}
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: '50%',
-                      background: 'var(--bg-cream)',
-                      border: '1px solid var(--border-ink)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Volume2 size={15} />
-                  </span>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <span
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        speakText(pair.target, targetLang, false);
+                        onListenAudio();
+                      }}
+                      role="button"
+                      aria-label={ui.learn.listen}
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: '50%',
+                        background: 'var(--bg-cream)',
+                        border: '1px solid var(--border-ink)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Volume2 size={14} />
+                    </span>
+                    <span
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        speakText(pair.target, targetLang, true);
+                        onListenAudio();
+                      }}
+                      role="button"
+                      aria-label={ui.learn.slow}
+                      title={`${ui.learn.slow} (0.75x)`}
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: '50%',
+                        background: 'var(--bg-cream)',
+                        border: '1px solid var(--border-ink)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Snail size={14} />
+                    </span>
+                  </div>
                 </button>
               );
             })}
           </div>
         </div>
+      ) : difficulty === 'build' ? (
+        /* MODE 2: SCAFFOLDING WORD BANK (+2 smart decoy words!) */
+        <div className="companion-card" style={{ marginTop: 14 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <span className="mono-label" style={{ color: '#49308A', fontWeight: 700 }}>
+              🧩{' '}
+              {isTrToNl
+                ? 'CÜMLE KUR (KELİME BANKASI + TUZAK KELİMELER)'
+                : 'BOUW JE REACTIE (WOORDBANK + 2 FOPWOORDEN)'}
+            </span>
+            <button
+              className="btn-soft"
+              style={{ padding: '5px 11px', fontSize: 12 }}
+              onClick={() => setShowHint((h) => !h)}
+            >
+              <HelpCircle size={13} /> {showHint ? ui.conv.hideHint : ui.quiz.hint}
+            </button>
+          </div>
+
+          <p style={{ fontSize: 15.5, fontWeight: 700, marginTop: 8 }}>{advInstruction}</p>
+
+          {showHint && (
+            <div
+              style={{
+                marginTop: 8,
+                padding: '9px 12px',
+                borderRadius: 14,
+                background: 'var(--yellow-soft)',
+                fontSize: 13.5,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <span>
+                {ui.conv.example}: <strong>{advHint}</strong>
+              </span>
+              <button
+                onClick={() => {
+                  speakText(advHint, targetLang);
+                  onListenAudio();
+                }}
+                aria-label={ui.learn.listen}
+              >
+                <Volume2 size={15} />
+              </button>
+            </div>
+          )}
+
+          {/* Sentence assembly zone */}
+          <div
+            style={{
+              minHeight: 58,
+              background: '#FFFFFF',
+              border: '2px dashed var(--border-ink)',
+              borderRadius: 18,
+              padding: '10px 12px',
+              marginTop: 12,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 7,
+              alignItems: 'center',
+            }}
+          >
+            {pickedWordIndices.length === 0 ? (
+              <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
+                {isTrToNl
+                  ? 'Aşağıdaki kelimelere dokunarak doğru Hollandaca cümleyi kur...'
+                  : 'Tik op de juiste woorden hieronder (laat de fopwoorden liggen!)...'}
+              </span>
+            ) : (
+              pickedWordIndices.map((tokIdx, pos) => (
+                <button
+                  key={`${tokIdx}-${pos}`}
+                  type="button"
+                  onClick={() =>
+                    setPickedWordIndices((prev) => prev.filter((_, i) => i !== pos))
+                  }
+                  style={{
+                    background: 'var(--yellow)',
+                    border: '1.5px solid var(--ink)',
+                    borderRadius: 12,
+                    padding: '7px 12px',
+                    fontSize: 14.5,
+                    fontWeight: 700,
+                  }}
+                >
+                  {wordBank.tokens[tokIdx]}
+                </button>
+              ))
+            )}
+          </div>
+
+          {/* Shuffled Word Bank (correct words + 2 decoy words) */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {wordBank.tokens.map((word, idx) => {
+              const used = pickedWordIndices.includes(idx);
+              return (
+                <button
+                  key={`${word}-${idx}`}
+                  type="button"
+                  disabled={used}
+                  onClick={() => {
+                    setPickedWordIndices((prev) => [...prev, idx]);
+                    setWrongFeedback(null);
+                  }}
+                  style={{
+                    background: used ? 'rgba(31,30,28,0.06)' : '#FFFFFF',
+                    color: used ? 'transparent' : 'var(--ink)',
+                    border: `1.5px solid ${used ? 'transparent' : 'var(--border-ink)'}`,
+                    borderRadius: 12,
+                    padding: '8px 13px',
+                    fontSize: 14.5,
+                    fontWeight: 700,
+                    cursor: used ? 'default' : 'pointer',
+                  }}
+                >
+                  {word}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
+            <button
+              type="button"
+              className="btn-soft"
+              onClick={() => {
+                setPickedWordIndices([]);
+                setWrongFeedback(null);
+              }}
+            >
+              <RotateCcw size={14} /> {isTrToNl ? 'Temizle' : 'Wis'}
+            </button>
+            <button
+              type="button"
+              className="btn-coral"
+              disabled={pickedWordIndices.length === 0}
+              onClick={handleCheckWordBank}
+            >
+              {isTrToNl ? 'Cevabı gönder' : 'Verstuur reactie'} <Send size={14} />
+            </button>
+          </div>
+        </div>
       ) : (
+        /* MODE 3: ADVANCED (Free Typing / Speaking) */
         <div className="companion-card" style={{ marginTop: 14 }}>
           <div
             style={{

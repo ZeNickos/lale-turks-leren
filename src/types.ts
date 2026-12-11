@@ -97,6 +97,11 @@ export interface PartnerNote {
   createdAt: number;
 }
 
+export interface ConversationProgressEntry {
+  modes: ('beginner' | 'build' | 'advanced')[];
+  lastDate: string; // YYYY-MM-DD
+}
+
 export interface UserProgress {
   userName: string;
   dailyGoalMinutes: number;
@@ -108,6 +113,7 @@ export interface UserProgress {
   reviewWordIds: string[];
   spokenWordIds: string[];
   completedGrammarIds?: string[];
+  completedConversations?: Record<string, ConversationProgressEntry>;
   grammarSrs?: Record<string, GrammarSrsEntry>;
   srsData?: Record<string, SrsEntry>;
   dailyCounts: {
