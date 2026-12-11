@@ -1032,7 +1032,7 @@ export function App() {
       <aside className="desktop-sidebar" aria-label="Hoofdmenu">
         <div>
           <div className="brand-mark">
-            <LaleMascot mood="happy" size={42} />
+            <LaleMascot mood="happy" size={42} animate={false} />
             <div>
               <div className="brand-title">Dodo</div>
               <div className="mono-label" style={{ fontSize: 10 }}>
@@ -1108,13 +1108,13 @@ export function App() {
         </div>
       </aside>
 
-      {/* MOBILE TOP HEADER (< 900px) with Level Pill + Flag Switcher */}
+      {/* MOBILE TOP HEADER (< 900px) — clean, uncluttered single-row pills */}
       <header className="top-bar">
-        <div className="brand-mark">
-          <LaleMascot mood="happy" size={34} />
+        <div className="brand-mark" style={{ flexShrink: 0 }}>
+          <LaleMascot mood="happy" size={34} animate={false} />
           <span className="brand-title">Dodo</span>
         </div>
-        <div className="header-pills">
+        <div className="header-pills" style={{ gap: 6, flexShrink: 0 }}>
           <button
             type="button"
             className="stat-pill"
@@ -1124,24 +1124,22 @@ export function App() {
               borderColor: levelInfo.cardBorder,
               color: levelInfo.accentColor,
               cursor: 'pointer',
-              padding: '4px 9px',
+              padding: '5px 10px',
               fontSize: 12,
               fontWeight: 800,
+              whiteSpace: 'nowrap',
             }}
-            title={`Level ${levelInfo.level} • ${levelInfo.title}`}
+            title={`Level ${levelInfo.level} • ${progress.xp} XP`}
           >
             {levelInfo.badgeEmoji} Lvl {levelInfo.level}
           </button>
-          <div className="stat-pill streak">
-            <Flame size={14} fill="#FF7862" />
+          <div className="stat-pill streak" style={{ padding: '5px 9px', fontSize: 12, whiteSpace: 'nowrap' }}>
+            <Flame size={13} fill="#FF7862" />
             {progress.streak}
-          </div>
-          <div className="stat-pill xp">
-            <Zap size={14} fill="#FFD466" />
-            {progress.xp} XP
           </div>
           <button
             className="flag-switch-btn"
+            style={{ padding: '5px 10px', whiteSpace: 'nowrap' }}
             onClick={handleToggleDirection}
             title="Wissel taalrichting (NL ⇄ TR)"
             aria-label={ui.switchLabel}

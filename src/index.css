@@ -883,6 +883,12 @@ button {
   animation: dodo-blink 4.8s ease-in-out infinite;
 }
 
+.dodo-anim-static .dodo-eye-group,
+.dodo-anim-static .dodo-body-group,
+.dodo-anim-static .dodo-hat-group {
+  animation: none !important;
+}
+
 .dodo-anim-idle .dodo-body-group {
   animation: dodo-idle-waddle 3.6s ease-in-out infinite;
 }

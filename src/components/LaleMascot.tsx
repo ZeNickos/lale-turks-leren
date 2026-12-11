@@ -1,31 +1,33 @@
-import React, { useId } from 'react';
+import React from 'react';
 
 export type MascotMood = 'happy' | 'curious' | 'celebrating' | 'listening' | 'encouraging';
 
 interface LaleMascotProps {
   mood?: MascotMood;
   size?: number;
+  animate?: boolean;
   className?: string;
 }
 
 /**
- * Dodo — playful hand-cut paper / risograph ink silhouette Dodo bird
- * with a tiny tilted top hat, signature oversized yellow-ringed expressive eye,
- * organic slightly messy edges, and lively CSS animations per mood.
+ * Dodo — razor-sharp pure-vector hand-cut paper / risograph ink Dodo silhouette
+ * (zero raster SVG filters, so it stays 100% crisp on both 1x laptops and Retina displays!).
+ * Features organic slightly imperfect cut-paper contours, tiny tilted top hat with yellow band,
+ * and signature oversized yellow-ringed expressive eye.
  */
 export const LaleMascot: React.FC<LaleMascotProps> = ({
   mood = 'happy',
   size = 84,
+  animate = true,
   className = '',
 }) => {
-  const uid = useId().replace(/:/g, '');
-  const roughFilterId = `dodo-paper-${uid}`;
-
   const isListening = mood === 'listening';
   const isCelebrating = mood === 'celebrating';
   const isCurious = mood === 'curious';
 
-  const moodClass = isCelebrating
+  const moodClass = !animate
+    ? 'dodo-anim-static'
+    : isCelebrating
     ? 'dodo-anim-celebrate'
     : isListening
     ? 'dodo-anim-listen'
@@ -40,86 +42,92 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
       viewBox="0 0 120 120"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      shapeRendering="geometricPrecision"
       className={`lale-mascot dodo-paper-mascot ${moodClass} ${className}`}
       aria-label="Dodo mascotte"
     >
-      <defs>
-        {/* Subtle hand-cut paper / ink-stamp edge texture (works cleanly at all sizes) */}
-        <filter id={roughFilterId} x="-12%" y="-12%" width="124%" height="124%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.065"
-            numOctaves="2"
-            seed="7"
-            result="noise"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale="2.4"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-        </filter>
-      </defs>
-
-      <g className="dodo-body-group" filter={`url(#${roughFilterId})`}>
-        {/* Little sketchy ink feet (left & right — subtle step/hop animation) */}
-        <g className="dodo-feet-group" stroke="#1B1A18" strokeWidth="4.6" strokeLinecap="round" strokeLinejoin="round">
-          {/* Back leg */}
-          <path d="M 46 95 L 43 108 M 36 109 L 43 108 L 49 111" />
-          {/* Front leg */}
-          <path d="M 64 95 L 66 108 M 59 110 L 66 108 L 74 109" />
+      <g className="dodo-body-group">
+        {/* Hand-cut sketchy ink feet */}
+        <g
+          className="dodo-feet-group"
+          stroke="#1B1A18"
+          strokeWidth="4.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M 46 93 L 44.5 107.5 M 37.5 108.5 L 44.5 107.5 L 50.5 110.5 M 44.5 107.5 L 43 112" />
+          <path d="M 65 93.5 L 67 107.5 M 60.5 109.5 L 67 107.5 L 74.5 108.5 M 67 107.5 L 68.5 112" />
         </g>
 
-        {/* Hand-cut matte black ink Dodo silhouette:
-            plump rounded body + fluffy little tail tuft on left + curved bulbous Dodo beak on right */}
+        {/* Organic hand-cut matte black ink Dodo silhouette (pure crisp vector with subtle cut-paper irregularities):
+            fluffy tail feathers on left, plump belly, gentle chest tuft, bulbous hooked Dodo beak on right */}
         <path
-          d="M 27 82
-             C 22 77, 17 75, 19 69
-             C 21 65, 26 67, 29 66
-             C 27 57, 32 45, 38 35
-             C 44 25, 58 21, 70 27
-             C 78 31, 82 37, 89 39
-             C 99 41, 108 46, 106 56
-             C 104 64, 96 67, 88 63
-             C 82 60, 79 62, 79 71
-             C 79 84, 72 95, 56 97
-             C 40 99, 30 92, 27 82 Z"
+          d="M 27.5 81
+             C 24.5 78.5, 20 79.5, 18.5 75.5
+             C 17.5 73, 21.5 72.5, 23 71
+             C 19.5 69.5, 16.5 67, 18 63.5
+             C 19.5 60.5, 24.5 62.5, 27 63.5
+             C 25 60, 24.5 56.5, 27.5 55.5
+             C 29.8 54.8, 31.5 58, 32.5 59.5
+             C 34 51, 38.5 41.5, 43.5 34.5
+             C 48.5 27.2, 58 23.2, 68.5 26.8
+             C 75.5 29.2, 80.5 35.5, 85.5 37.8
+             C 91.5 40.2, 98.8 39.2, 104.2 44.2
+             C 108.8 48.5, 109 57.2, 104 61.5
+             C 101.8 63.4, 99.6 62, 98.8 59.8
+             C 96.2 61.8, 91.2 61.8, 86.2 59.2
+             C 82 57, 79 59.2, 79.2 65.5
+             C 81.5 67.2, 82 70.5, 80.2 72.5
+             C 81 79.5, 76.5 89.2, 66.5 94
+             C 56.8 98.6, 43.5 97.5, 35.5 91.5
+             C 30.8 88, 28.8 84, 27.5 81 Z"
           fill="#1B1A18"
         />
 
-        {/* Subtle dry-brush paper speckles on the belly for authentic print feel */}
+        {/* Crisp tiny paper-grain flecks on the belly for authentic risograph charm */}
         <g fill="#F3EFE6" opacity="0.22">
-          <circle cx="40" cy="72" r="1.5" />
-          <circle cx="46" cy="79" r="1.2" />
-          <circle cx="36" cy="78" r="1.1" />
-          <circle cx="52" cy="85" r="1.3" />
-          <circle cx="43" cy="65" r="1.0" />
-          <circle cx="62" cy="78" r="1.1" />
+          <circle cx="40.5" cy="73" r="1.3" />
+          <circle cx="46.5" cy="80" r="1.0" />
+          <circle cx="37" cy="79.5" r="0.95" />
+          <circle cx="53" cy="86" r="1.15" />
+          <circle cx="44" cy="66.5" r="0.9" />
+          <circle cx="63" cy="79" r="1.0" />
         </g>
 
-        {/* Signature tiny tilted paper top hat on the crown of the Dodo's head */}
+        {/* Slightly quirky tilted hand-cut top hat with warm yellow band */}
         <g className="dodo-hat-group">
           <path
-            d="M 34 29 L 61 19 L 63 23 L 36 33 Z"
+            d="M 35.5 29.5 L 62.5 19.2 L 64.2 23.4 L 37.2 33.4 Z"
             fill="#1B1A18"
           />
           <path
-            d="M 38 26 L 34 11 L 52 5 L 57 20 Z"
+            d="M 39.2 26.8 L 34.8 11.4 L 53.2 5.4 L 58.6 20.6 Z"
             fill="#1B1A18"
           />
-          {/* Thin warm yellow ribbon band on the hat (ties into the 2-color palette!) */}
           <path
-            d="M 37.5 23.5 L 55.8 17.2 L 56.8 20.2 L 38.5 26.5 Z"
+            d="M 38.4 23.4 L 57.2 16.9 L 58.2 20.1 L 39.4 26.6 Z"
             fill="#FFD466"
           />
         </g>
 
-        {/* Signature oversized quirky paper-cut eye (warm yellow outer ring + cream white + ink pupil) */}
+        {/* Signature oversized quirky paper-cut eye (warm yellow outer ring + cream white + crisp ink pupil) */}
         <g className="dodo-eye-group">
-          <circle cx="65" cy="45" r="13.5" fill="#FFD466" />
-          <circle cx="65.4" cy="44.8" r="9.8" fill="#FFFDF7" />
+          <path
+            d="M 65.5 31.8
+               C 73.2 31.6, 79 37.6, 78.6 45.2
+               C 78.2 52.8, 72.1 58.4, 64.6 58.2
+               C 57.1 58, 51.6 52.1, 51.9 44.6
+               C 52.2 37.1, 58 32, 65.5 31.8 Z"
+            fill="#FFD466"
+          />
+          <path
+            d="M 65.4 35.4
+               C 70.9 35.2, 75.1 39.6, 74.8 45.1
+               C 74.5 50.6, 70.2 54.6, 64.8 54.5
+               C 59.3 54.3, 55.4 50.1, 55.6 44.7
+               C 55.8 39.3, 60 35.6, 65.4 35.4 Z"
+            fill="#FFFDF7"
+          />
           {isCelebrating ? (
             <path
               d="M 59.5 46 Q 65.5 39.5 71.5 46"
@@ -130,9 +138,9 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
             />
           ) : (
             <circle
-              cx={isCurious ? 68 : isListening ? 67.5 : 66.8}
-              cy={isCurious ? 42.5 : 44.5}
-              r={isListening ? 5.2 : 4.6}
+              cx={isCurious ? 68 : isListening ? 67.5 : 66.4}
+              cy={isCurious ? 42.5 : 44.6}
+              r={isListening ? 5.1 : 4.5}
               fill="#1B1A18"
             />
           )}
@@ -141,14 +149,26 @@ export const LaleMascot: React.FC<LaleMascotProps> = ({
 
       {/* Playful hand-drawn accents when celebrating or listening */}
       {isCelebrating && (
-        <g className="dodo-sparkles" fill="#FFD466" stroke="#1B1A18" strokeWidth="1.5" strokeLinejoin="round">
+        <g
+          className="dodo-sparkles"
+          fill="#FFD466"
+          stroke="#1B1A18"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        >
           <path d="M 14 34 L 16.5 27 L 19 34 L 25 36.5 L 19 39 L 16.5 45 L 14 39 L 8 36.5 Z" />
           <path d="M 96 18 L 98 12 L 100 18 L 105 20 L 100 22 L 98 27 L 96 22 L 91 20 Z" />
         </g>
       )}
 
       {isListening && (
-        <g stroke="#FF7862" strokeWidth="3.2" strokeLinecap="round" fill="none" className="dodo-sound-waves">
+        <g
+          stroke="#FF7862"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          fill="none"
+          className="dodo-sound-waves"
+        >
           <path d="M 109 42 Q 114 50 109 58" />
           <path d="M 114 37 Q 120 50 114 63" opacity="0.65" />
         </g>
