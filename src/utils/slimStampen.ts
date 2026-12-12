@@ -138,22 +138,20 @@ export function pickNextSlimItem(
   const unseenInChunk = chunkWords.filter((w) => (states[w.id]?.encounters.length || 0) === 0);
 
   // 1. Check if any seen word in this chunk is dropping below activation threshold
-  let lowestDueWord: VocabItem | null = null;
-  let lowestAct = Infinity;
-
+  const scoredSeen: { word: VocabItem; act: number }[] = [];
   for (const w of seenInChunk) {
     if (w.id === lastWordId && seenInChunk.length > 1) continue;
-    const act = computeActivation(states[w.id], nowSec);
-    if (act < lowestAct) {
-      lowestAct = act;
-      lowestDueWord = w;
-    }
+    scoredSeen.push({ word: w, act: computeActivation(states[w.id], nowSec) });
   }
+  scoredSeen.sort((a, b) => a.act - b.act);
 
-  // If a seen word is about to be forgotten (or was just missed), rehearse it right now!
-  if (lowestDueWord && lowestAct < ACTIVATION_THRESHOLD) {
+  // If a seen word is about to be forgotten (or was just missed), pick randomly among those tied near the lowest activation!
+  if (scoredSeen.length > 0 && scoredSeen[0].act < ACTIVATION_THRESHOLD) {
+    const minAct = scoredSeen[0].act;
+    const tiedDue = scoredSeen.filter((s) => s.act <= minAct + 0.08);
+    const chosen = tiedDue[Math.floor(Math.random() * tiedDue.length)].word;
     return {
-      word: lowestDueWord,
+      word: chosen,
       isNewIntroduction: false,
       isOldChunkReview: false,
       reason: 'due',
@@ -164,7 +162,7 @@ export function pickNextSlimItem(
   if (previousChunkWords.length > 0 && turnNumber > 0 && turnNumber % 4 === 0) {
     const candidates = previousChunkWords.filter((w) => w.id !== lastWordId);
     const pool = candidates.length > 0 ? candidates : previousChunkWords;
-    // Pick the one with lowest activation (or least recently seen)
+    // Pick the one with lowest activation (with random tie-breaking)
     let bestOld = pool[0];
     let bestOldAct = Infinity;
     for (const w of pool) {
@@ -183,33 +181,34 @@ export function pickNextSlimItem(
     };
   }
 
-  // 3. Introduce the next new word in the 20-word chunk!
+  // 3. Introduce a RANDOM unseen word in the 20-word chunk!
   if (unseenInChunk.length > 0) {
+    const randomNew = unseenInChunk[Math.floor(Math.random() * unseenInChunk.length)];
     return {
-      word: unseenInChunk[0],
+      word: randomNew,
       isNewIntroduction: true,
       isOldChunkReview: false,
       reason: 'new',
     };
   }
 
-  // 4. All 20 words have been seen: drill the lowest-activation unmastered word
+  // 4. All 20 words have been seen: drill among the lowest-activation unmastered words in random order!
   const unmastered = chunkWords.filter(
     (w) => !states[w.id]?.mastered && w.id !== lastWordId
   );
   const drillPool = unmastered.length > 0 ? unmastered : chunkWords.filter((w) => w.id !== lastWordId);
   const finalPool = drillPool.length > 0 ? drillPool : chunkWords;
 
-  let pick = finalPool[0];
-  let minAct = Infinity;
-  for (const w of finalPool) {
-    const st = states[w.id];
-    const act = st ? computeActivation(st, nowSec) : -999;
-    if (act < minAct) {
-      minAct = act;
-      pick = w;
-    }
-  }
+  const scoredPool = finalPool
+    .map((w) => ({
+      word: w,
+      act: states[w.id] ? computeActivation(states[w.id], nowSec) : -999,
+    }))
+    .sort((a, b) => a.act - b.act);
+
+  const minPoolAct = scoredPool[0].act;
+  const tiedPool = scoredPool.filter((s) => s.act <= minPoolAct + 0.08);
+  const pick = tiedPool[Math.floor(Math.random() * tiedPool.length)].word;
 
   return {
     word: pick,
