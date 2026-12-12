@@ -779,6 +779,112 @@ const CURATED_NL_WORDS: Record<
     relatedForms?: RelatedForm[];
   }
 > = {
+  ik: {
+    parts: [{ text: 'ik', role: 'Özne zamiri', meaning: 'ben', kind: 'person' }],
+    summary: 'ben (özne)',
+    grammarTip: '"ik" ile fiil her zaman kök (stam) halindedir: "ik heb", "ik begrijp", "ik werk".',
+    relatedForms: [
+      { label: 'Özne', value: 'ik', highlight: true },
+      { label: 'Nesne (beni/bana)', value: 'mij / me' },
+      { label: 'İyelik (benim)', value: 'mijn' },
+    ],
+  },
+  jij: {
+    parts: [{ text: 'jij', role: 'Samimi özne zamiri', meaning: 'sen (vurgulu)', kind: 'person' }],
+    summary: 'sen (samimi)',
+    grammarTip: '"jij" fiilden önce gelirse fiil +t alır ("jij werkt"), ama fiilden SONRA gelirse +t düşer ("werk je?")!',
+    relatedForms: [
+      { label: 'Özne', value: 'jij / je', highlight: true },
+      { label: 'Nesne', value: 'jou / je' },
+      { label: 'İyelik', value: 'jouw / je' },
+      { label: 'Resmi', value: 'u' },
+    ],
+  },
+  je: {
+    parts: [{ text: 'je', role: 'Samimi zamir', meaning: 'sen / seni / senin (günlük)', kind: 'person' }],
+    summary: 'sen / senin (en yaygın günlük hal)',
+    grammarTip: 'Günlük Hollandacada "jij/jou/jouw" yerine çok sık kısaca "je" kullanılır. Fiilden sonra gelirse fiildeki -t düşer ("Heb je...?")!',
+    relatedForms: [
+      { label: 'Günlük', value: 'je', highlight: true },
+      { label: 'Vurgulu özne', value: 'jij' },
+      { label: 'Vurgulu iyelik', value: 'jouw' },
+    ],
+  },
+  hij: {
+    parts: [{ text: 'hij', role: 'Özne zamiri (erkek)', meaning: 'o (erkek)', kind: 'person' }],
+    summary: 'o (erkek)',
+    grammarTip: 'Türkçede tek "o" vardır; Hollandacada erkek için "hij", kadın için "zij" kullanılır. Fiil her zaman +t alır ("hij werkt", "hij heeft").',
+    relatedForms: [
+      { label: 'Özne', value: 'hij', highlight: true },
+      { label: 'Nesne (onu/ona)', value: 'hem' },
+      { label: 'İyelik (onun)', value: 'zijn' },
+    ],
+  },
+  zij: {
+    parts: [{ text: 'zij', role: 'Özne zamiri', meaning: 'o (kadın) veya onlar', kind: 'person' }],
+    summary: 'o (kadın) / onlar',
+    grammarTip: 'Tekil kadın için "zij heeft / zij werkt", çoğul "onlar" için "zij hebben / zij werken" kullanılır!',
+    relatedForms: [
+      { label: 'Özne', value: 'zij / ze', highlight: true },
+      { label: 'Nesne / İyelik (kadın)', value: 'haar' },
+      { label: 'İyelik (onların)', value: 'hun' },
+    ],
+  },
+  wij: {
+    parts: [{ text: 'wij', role: 'Özne zamiri', meaning: 'biz', kind: 'person' }],
+    summary: 'biz',
+    grammarTip: '"wij" ile fiil her zaman yalın/çoğul (-en) halindedir: "wij hebben", "wij gaan".',
+    relatedForms: [
+      { label: 'Özne', value: 'wij / we', highlight: true },
+      { label: 'Nesne (bizi/bize)', value: 'ons' },
+      { label: 'İyelik (bizim)', value: 'ons / onze' },
+    ],
+  },
+  de: {
+    parts: [{ text: 'de', role: 'Belirli artikel', meaning: 'belirli (de-kelimeleri & TÜM çoğullar)', kind: 'deriv' }],
+    summary: 'belirli artikel (isimlerin ~%75’i ve tüm çoğullar)',
+    grammarTip: 'Tüm çoğullar her zaman "de" alır (de huizen, de boeken). Belirsiz tekil için "een" kullanılır.',
+    relatedForms: [
+      { label: 'Belirli (de)', value: 'de', highlight: true },
+      { label: 'Belirli (nötr)', value: 'het' },
+      { label: 'Belirsiz (bir)', value: 'een' },
+    ],
+  },
+  het: {
+    parts: [{ text: 'het', role: 'Artikel / Zamir', meaning: 'nötr belirli artikel VEYA "o / bunu"', kind: 'deriv' }],
+    summary: 'nötr artikel (het huis) veya zamir ("Ik begrijp het" = Bunu anlıyorum)',
+    grammarTip: 'İsim önünde nötr artikeldir ("het boek"). Fiilden sonra tek başına gelirse "bunu / onu" anlamına gelir ("Ik begrijp het").',
+    relatedForms: [
+      { label: 'Nötr / Zamir', value: 'het', highlight: true },
+      { label: 'Diğer artikel', value: 'de' },
+      { label: 'Belirsiz', value: 'een' },
+    ],
+  },
+  een: {
+    parts: [{ text: 'een', role: 'Belirsiz artikel', meaning: 'bir (hem de hem het için)', kind: 'deriv' }],
+    summary: 'bir (belirsiz)',
+    grammarTip: 'Hem de- hem het-kelimeleriyle kullanılır. Olumsuzu asla "niet een" değil, "geen" olur!',
+    relatedForms: [
+      { label: 'Belirsiz', value: 'een', highlight: true },
+      { label: 'Olumsuzu', value: 'geen' },
+      { label: 'Belirli', value: 'de / het' },
+    ],
+  },
+  ook: {
+    parts: [{ text: 'ook', role: 'Zarf', meaning: 'da / de / ayrıca', kind: 'root' }],
+    summary: 'da / de ("Heeft u ook koorts?" = Ateşiniz de var mı?)',
+    grammarTip: 'Türkçedeki ayrı yazılan "da/de" bağlacının tam karşılığıdır.',
+  },
+  koorts: {
+    parts: [{ text: 'koorts', role: 'İsim (de koorts)', meaning: 'ateş (hastalık)', kind: 'root' }],
+    summary: 'ateş ("koorts hebben" = ateşi olmak)',
+    grammarTip: 'Hollandacada ateş için "koorts hebben" (ateşe sahip olmak) denir: "Ik heb geen koorts" (Ateşim yok).',
+  },
+  gelukkig: {
+    parts: [{ text: 'gelukkig', role: 'Sıfat / Zarf', meaning: 'mutlu VEYA neyse ki / çok şükür', kind: 'root' }],
+    summary: 'mutlu / neyse ki ("Nee, gelukkig niet" = Hayır, neyse ki değil)',
+    grammarTip: 'Cümle içinde "neyse ki / şükür ki" anlamında çok sık kullanılır!',
+  },
   deze: {
     parts: [{ text: 'deze', role: 'İşaret zamiri (yakın)', meaning: 'bu (de-kelimeleri & çoğullar)', kind: 'deriv' }],
     summary: 'bu (yakın, de-kelimesi)',
