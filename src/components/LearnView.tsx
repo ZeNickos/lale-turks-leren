@@ -90,13 +90,35 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const allVideos = getYouTubeLessonsForDirection(direction);
   const videos = allVideos.filter((v) => v.categoryId === selectedCategory);
 
-  // Active 20-word chunk index (-1 means "All words in category")
-  const [activeChunkIdx, setActiveChunkIdx] = useState<number>(() => {
-    const firstIncomplete = chunks.findIndex((ch) =>
+  const getChunkStorageKey = (dir: LearningDirection, catId: CategoryId) =>
+    `dodo_selected_chunk_v1_${dir}_${catId}`;
+
+  const resolveInitialChunkIdx = (
+    dir: LearningDirection,
+    catId: CategoryId,
+    chunkList: ReturnType<typeof splitIntoChunks>
+  ): number => {
+    try {
+      const saved = localStorage.getItem(getChunkStorageKey(dir, catId));
+      if (saved !== null) {
+        const parsed = Number(saved);
+        if (parsed === -1 || (Number.isInteger(parsed) && parsed >= 0 && parsed < chunkList.length)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    const firstIncomplete = chunkList.findIndex((ch) =>
       ch.words.some((w) => !progress.learnedWordIds.includes(w.id))
     );
     return firstIncomplete >= 0 ? firstIncomplete : 0;
-  });
+  };
+
+  // Active 20-word chunk index (-1 means "All words in category") — persisted per category so replaying old chunks sticks!
+  const [activeChunkIdx, setActiveChunkIdx] = useState<number>(() =>
+    resolveInitialChunkIdx(direction, selectedCategory, chunks)
+  );
 
   const activeChunk =
     activeChunkIdx >= 0 && chunks[activeChunkIdx] ? chunks[activeChunkIdx] : chunks[0];
@@ -154,17 +176,15 @@ export const LearnView: React.FC<LearnViewProps> = ({
     setSpeechError(null);
   };
 
-  // Reset to first incomplete 20-word chunk when category or language direction changes
+  // Restore your last selected chunk (or first incomplete chunk) when category or language direction changes
   useEffect(() => {
     const freshCatWords = getVocabForDirection(direction).filter(
       (w) => w.categoryId === selectedCategory
     );
     const freshChunks = splitIntoChunks(freshCatWords, 20);
-    const firstIncChunk = freshChunks.findIndex((ch) =>
-      ch.words.some((w) => !progress.learnedWordIds.includes(w.id))
-    );
-    const targetChunkIdx = firstIncChunk >= 0 ? firstIncChunk : 0;
-    const chunkWords = freshChunks[targetChunkIdx]?.words || freshCatWords;
+    const targetChunkIdx = resolveInitialChunkIdx(direction, selectedCategory, freshChunks);
+    const chunkWords =
+      targetChunkIdx === -1 ? freshCatWords : freshChunks[targetChunkIdx]?.words || freshCatWords;
     const firstUnlearned = chunkWords.findIndex(
       (w) => !progress.learnedWordIds.includes(w.id)
     );
@@ -180,6 +200,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
   }, [selectedCategory, direction]);
 
   const handleSelectChunk = (chunkIdx: number) => {
+    try {
+      localStorage.setItem(getChunkStorageKey(direction, selectedCategory), String(chunkIdx));
+    } catch {
+      // ignore
+    }
     const targetWords =
       chunkIdx === -1 ? allCategoryWords : chunks[chunkIdx]?.words || allCategoryWords;
     const firstUnlearned = targetWords.findIndex(

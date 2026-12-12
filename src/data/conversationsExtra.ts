@@ -16,7 +16,7 @@ export const EXTRA_CONVERSATIONS: ConversationScenario[] = [
     softBg: '#E3F6E8',
     accentText: '#1F5E34',
     description: 'Heel makkelijk! Oefen hallo zeggen, je naam vertellen en vragen hoe het gaat.',
-    closingNpcTr: 'Memnun oldum! Hoşça kal!',
+    closingNpcTr: 'Memnun oldum! Görüşürüz!',
     closingNpcNl: 'Aangenaam! Tot ziens!',
     steps: [
       {
@@ -301,7 +301,7 @@ export const EXTRA_CONVERSATIONS: ConversationScenario[] = [
     steps: [
       {
         id: 'mt-1',
-        npcTr: 'Afedersiniz, saat kaç?',
+        npcTr: 'Pardon, saat kaç?',
         npcNl: 'Sorry, hoe laat is het?',
         dutchInstruction: 'Zeg: "Het is drie uur" (Saat üç).',
         hintTr: 'Saat üç.',

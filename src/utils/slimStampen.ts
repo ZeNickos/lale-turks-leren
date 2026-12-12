@@ -58,7 +58,8 @@ export function recordSlimAnswer(
   wordId: string,
   correct: boolean,
   rtMs: number,
-  nowSec: number
+  nowSec: number,
+  isTyping = false
 ): SlimItemState {
   const base: SlimItemState = prev || {
     wordId,
@@ -72,20 +73,32 @@ export function recordSlimAnswer(
   if (!correct) {
     // Forgot it -> increase rate of forgetting so SlimStampen repeats it much sooner
     nextAlpha = Math.min(0.62, base.alpha + 0.08);
+  } else if (isTyping) {
+    // Typing naturally takes longer (especially on mobile / with special Turkish keys):
+    // NEVER penalize a correct typed answer by raising alpha!
+    if (rtMs < 5500) {
+      nextAlpha = Math.max(0.16, base.alpha - 0.06);
+    } else if (rtMs < 11000) {
+      nextAlpha = Math.max(0.18, base.alpha - 0.035);
+    } else {
+      nextAlpha = Math.max(0.2, base.alpha - 0.015);
+    }
   } else if (rtMs < 2400) {
-    // Fast & accurate recall -> strong memory trace, lower rate of forgetting
+    // Fast & accurate choice recall -> strong memory trace, lower rate of forgetting
     nextAlpha = Math.max(0.16, base.alpha - 0.05);
   } else if (rtMs < 4800) {
     // Accurate normal pace -> gently lower rate of forgetting
     nextAlpha = Math.max(0.18, base.alpha - 0.025);
   } else {
-    // Slow recall -> hesitated, slightly raise alpha so it's reinforced again
-    nextAlpha = Math.min(0.55, base.alpha + 0.02);
+    // Slow choice recall -> slight hesitation, keep alpha gently improving
+    nextAlpha = Math.max(0.22, base.alpha - 0.005);
   }
 
   const nextStreak = correct ? base.correctStreak + 1 : 0;
-  // Require 3 consecutive accurate recalls (Choice 1 -> Choice 2 -> Type 3) before marking mastered
-  const mastered = nextStreak >= 3 && nextAlpha <= 0.28;
+  // Typing proves active recall, so 2 consecutive accurate typed answers (or 3 choice answers) anchors the word!
+  const mastered = isTyping
+    ? nextStreak >= 3 || (nextStreak >= 2 && nextAlpha <= 0.34)
+    : nextStreak >= 4 || (nextStreak >= 3 && nextAlpha <= 0.28);
 
   return {
     wordId,

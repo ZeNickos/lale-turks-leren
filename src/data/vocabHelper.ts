@@ -127,7 +127,7 @@ function makeDefaultExample(
       ]);
     case 'reizen':
       return pick([
-        { exampleTr: `Afedersiniz, ${lowerTr} ne tarafta?`, exampleNl: `Pardon, welke kant op is ${cleanNl}?` },
+        { exampleTr: `Pardon, ${lowerTr} ne tarafta?`, exampleNl: `Pardon, welke kant op is ${cleanNl}?` },
         { exampleTr: `Buradan ${lowerTr} yürüyerek on dakika sürer.`, exampleNl: `Vanaf hier is het tien minuten lopen naar ${cleanNl}.` },
         { exampleTr: `Yarın sabah ${lowerTr} için yola çıkıyoruz.`, exampleNl: `Morgenochtend vertrekken we richting ${cleanNl}.` },
       ]);

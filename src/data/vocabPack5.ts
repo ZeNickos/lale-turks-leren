@@ -13,7 +13,7 @@ export const VOCAB_PACK_5: VocabItem[] = [
     ['İngilizce biliyor musun?', 'Spreek je Engels?', 'Ien-gie-liez-dzje bie-lie-jor moe-soen?', '🌐'],
     ['Sadece biraz Türkçe biliyorum', 'Ik ken maar een beetje Turks', 'Sa-de-dzje bie-raz Tuurk-tsje bie-lie-jo-roem', '🌱'],
     ['Harika gidiyorsun!', 'Je doet het geweldig!', 'Ha-rie-ka gie-die-jor-soen!', '🌟'],
-    ['Bir dakika lütfen', 'Eén minuutje alstublieft', 'Bier da-kie-ka luut-fen', '⏱️'],
+    ['Bi saniye / Bir dakika', 'Momentje / Eén seconde', 'Bie sa-nie-je', '⏱️', 'Bi saniye, hemen bakıyorum!', 'Momentje, ik kijk meteen!'],
     ['Hemen geliyorum', 'Ik kom er meteen aan', 'He-men ge-lie-jo-roem', '🏃'],
     ['Seni bekleyeceğim', 'Ik zal op je wachten', 'Se-nie bek-le-je-dzje-jiem', '⏳'],
     ['Bugün hava nasıl?', 'Hoe is het weer vandaag?', 'Boe-guun ha-va na-sul?', '🌤️'],

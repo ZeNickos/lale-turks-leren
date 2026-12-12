@@ -3,15 +3,15 @@ import { buildVocabPack } from './vocabHelper';
 
 export const VOCAB_PACK_1: VocabItem[] = [
   ...buildVocabPack('meest-gebruikt', 'mgx', [
-    ['Selam', 'Hoi', 'Se-lam', '👋', 'Selam, ne haber?', 'Hoi, wat is er nieuw?'],
-    ['Ne haber?', 'Hoe is het? / Wat is er nieuw?', 'Ne ha-ber?', '💬'],
-    ['İyilik', 'Alles goed', 'Ie-jie-liek', '😊', 'İyilik, senden ne haber?', 'Alles goed, hoe is het met jou?'],
-    ['Hoşça kal', 'Vaarwel / Dag (als jij weggaat)', 'Hosj-tsja kal', '👋'],
+    ['Selam', 'Hoi', 'Se-lam', '👋', 'Selam, naber?', 'Hoi, hoe is het?'],
+    ['Naber? / Ne haber?', 'Hoe is het? / Alles goed? (spreektaal)', 'Na-ber?', '💬', 'Selam, naber? Nasıl gidiyor?', 'Hoi, alles goed? Hoe gaat het?'],
+    ['İyilik', 'Alles goed / Prima', 'Ie-jie-liek', '😊', 'İyilik, senden naber?', 'Alles goed, en met jou?'],
+    ['Hoşça kal', 'Tot ziens (netter; spreektaal: Görüşürüz)', 'Hosj-tsja kal', '👋', 'Kendine iyi bak, görüşürüz!', 'Pas goed op jezelf, tot ziens!'],
     ['Güle güle', 'Dag (tegen iemand die weggaat)', 'Guu-le guu-le', '🌟'],
     ['Tamam', 'Oké / Goed', 'Ta-mam', '👌', 'Tamam, anlaştık!', 'Oké, afgesproken!'],
     ['Peki', 'Prima / Goed dan', 'Pe-kie', '👍'],
     ['Belki', 'Misschien', 'Bel-kie', '🤔', 'Belki yarın gideriz.', 'Misschien gaan we morgen.'],
-    ['Tabii', 'Natuurlijk / Zeker', 'Ta-bie', '✅'],
+    ['Tabii ki', 'Natuurlijk / Tuurlijk', 'Ta-bie kie', '✅', 'Tabii ki, hemen geliyorum!', 'Tuurlijk, ik kom meteen!'],
     ['Kesinlikle', 'Absoluut / Zeker weten', 'Ke-sien-liek-le', '💯'],
     ['Asla', 'Nooit', 'As-la', '🚫'],
     ['Her zaman', 'Altijd', 'Her za-man', '♾️', 'Her zaman beklerim.', 'Je bent altijd welkom.'],

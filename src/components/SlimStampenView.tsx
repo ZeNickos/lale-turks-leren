@@ -7,6 +7,7 @@ import {
   Keyboard,
   Lightbulb,
   ListChecks,
+  RotateCcw,
   Sparkles,
   Volume2,
   XCircle,
@@ -61,7 +62,18 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
   const targetLang = getTargetLangCode(direction);
   const helperKeys = isTr ? DUTCH_CHARS : TURKISH_CHARS;
 
-  const [answerStyle, setAnswerStyle] = useState<'auto' | 'choice' | 'type'>('auto');
+  const sessionStorageKey = `dodo_slim_session_v1_${direction}_${category.id}_${chunk.index}`;
+  const styleStorageKey = `dodo_slim_style_v1_${direction}`;
+
+  const [answerStyle, setAnswerStyle] = useState<'auto' | 'choice' | 'type'>(() => {
+    try {
+      const saved = localStorage.getItem(styleStorageKey);
+      if (saved === 'choice' || saved === 'type' || saved === 'auto') return saved;
+    } catch {
+      // ignore
+    }
+    return 'auto';
+  });
   const [states, setStates] = useState<Record<string, SlimItemState>>({});
   const [turn, setTurn] = useState(0);
   const [currentPick, setCurrentPick] = useState<NextSlimPick | null>(null);
@@ -83,22 +95,33 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
 
   const getNowSec = () => Math.max(1, (Date.now() - sessionStartRef.current) / 1000);
 
-  // Initialize / reset when chunk or direction changes
-  useEffect(() => {
-    sessionStartRef.current = Date.now();
-    // Pre-seed already learned words with 1 encounter so SlimStampen knows you saw them before
+  const buildFreshInitialStates = (forceFreshReplay = false): Record<string, SlimItemState> => {
     const initial: Record<string, SlimItemState> = {};
-    for (const w of chunk.words) {
-      if (learnedWordIds.includes(w.id)) {
-        initial[w.id] = {
-          wordId: w.id,
-          alpha: 0.28,
-          encounters: [{ timeSec: 0.1, correct: true, rtMs: 2500 }],
-          correctStreak: 1,
-          mastered: false,
-        };
+    if (!forceFreshReplay) {
+      for (const w of chunk.words) {
+        if (learnedWordIds.includes(w.id)) {
+          initial[w.id] = {
+            wordId: w.id,
+            alpha: 0.28,
+            encounters: [{ timeSec: 0.1, correct: true, rtMs: 2500 }],
+            correctStreak: 0,
+            mastered: false,
+          };
+        }
       }
     }
+    return initial;
+  };
+
+  const handleRestartSession = () => {
+    try {
+      localStorage.removeItem(sessionStorageKey);
+    } catch {
+      // ignore
+    }
+    sessionStartRef.current = Date.now();
+    // For replay of an already-learned chunk, pre-seed encounters so user tests right away without 20 study screens!
+    const initial = buildFreshInitialStates(false);
     setStates(initial);
     setTurn(0);
     lastWordIdRef.current = null;
@@ -110,8 +133,68 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     setHintLevel(0);
     setLastResult(null);
     questionStartRef.current = Date.now();
+  };
+
+  const handleChangeAnswerStyle = (nextStyle: 'auto' | 'choice' | 'type') => {
+    setAnswerStyle(nextStyle);
+    try {
+      localStorage.setItem(styleStorageKey, nextStyle);
+    } catch {
+      // ignore
+    }
+    // If user explicitly chooses Typing or Choice while on a study screen of an already-seen word, jump straight into test!
+    if (nextStyle !== 'auto' && phase === 'study' && currentPick && learnedWordIds.includes(currentPick.word.id)) {
+      setPhase('test');
+      questionStartRef.current = Date.now();
+    }
+  };
+
+  // Initialize or restore saved session when chunk or direction changes
+  useEffect(() => {
+    sessionStartRef.current = Date.now();
+    let restoredStates: Record<string, SlimItemState> | null = null;
+    let restoredTurn = 0;
+
+    try {
+      const raw = localStorage.getItem(sessionStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          states?: Record<string, SlimItemState>;
+          turn?: number;
+        };
+        if (parsed?.states && Object.keys(parsed.states).length > 0) {
+          restoredStates = parsed.states;
+          restoredTurn = parsed.turn || 0;
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    const initial = restoredStates || buildFreshInitialStates(false);
+    setStates(initial);
+    setTurn(restoredTurn);
+    lastWordIdRef.current = null;
+    const first = pickNextSlimItem(chunk.words, previousChunkWords, initial, 2, null, restoredTurn);
+    setCurrentPick(first);
+    setPhase(first?.isNewIntroduction ? 'study' : 'test');
+    setSelectedOpt(null);
+    setTyped('');
+    setHintLevel(0);
+    setLastResult(null);
+    questionStartRef.current = Date.now();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chunk.index, category.id, direction]);
+
+  // Persist SlimStampen session progress so leaving & returning resumes right where you left off!
+  useEffect(() => {
+    if (Object.keys(states).length === 0 && turn === 0) return;
+    try {
+      localStorage.setItem(sessionStorageKey, JSON.stringify({ states, turn }));
+    } catch {
+      // ignore
+    }
+  }, [states, turn, sessionStorageKey]);
 
   const resolvedWord = useMemo(
     () => (currentPick ? resolveVocabItem(currentPick.word, direction) : null),
@@ -234,7 +317,14 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     const wordId = currentPick.word.id;
     lastWordIdRef.current = wordId;
 
-    const updatedItem = recordSlimAnswer(states[wordId], wordId, isCorrect, rtMs, nowSec);
+    const updatedItem = recordSlimAnswer(
+      states[wordId],
+      wordId,
+      isCorrect,
+      rtMs,
+      nowSec,
+      effectiveAnswerStyle === 'type'
+    );
     const updatedStates = { ...states, [wordId]: updatedItem };
     setStates(updatedStates);
     setLastResult({
@@ -327,23 +417,33 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
             <button
               className={`quick-chip ${answerStyle === 'auto' ? 'primary' : ''}`}
               style={{ border: 'none', padding: '5px 10px', fontSize: 11.5 }}
-              onClick={() => setAnswerStyle('auto')}
+              onClick={() => handleChangeAnswerStyle('auto')}
             >
               <Zap size={12} /> {isTr ? 'Akıllı' : 'Auto'}
             </button>
             <button
               className={`quick-chip ${answerStyle === 'choice' ? 'primary' : ''}`}
               style={{ border: 'none', padding: '5px 10px', fontSize: 11.5 }}
-              onClick={() => setAnswerStyle('choice')}
+              onClick={() => handleChangeAnswerStyle('choice')}
             >
               <ListChecks size={13} /> {isTr ? 'Seçmeli' : 'Keuze'}
             </button>
             <button
               className={`quick-chip ${answerStyle === 'type' ? 'primary' : ''}`}
               style={{ border: 'none', padding: '5px 10px', fontSize: 11.5 }}
-              onClick={() => setAnswerStyle('type')}
+              onClick={() => handleChangeAnswerStyle('type')}
             >
               <Keyboard size={13} /> {isTr ? 'Yazmalı' : 'Typen'}
+            </button>
+            <button
+              type="button"
+              className="quick-chip"
+              style={{ border: 'none', padding: '5px 8px', fontSize: 11.5 }}
+              onClick={handleRestartSession}
+              title={isTr ? 'Bu bölümü sıfırla ve baştan çalış' : 'Dit deel opnieuw starten'}
+              aria-label={isTr ? 'Baştan başla' : 'Opnieuw starten'}
+            >
+              <RotateCcw size={13} />
             </button>
           </div>
         </div>
@@ -429,13 +529,18 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
               </p>
             </div>
           </div>
-          {hasNextChunk && (
-            <button className="btn-coral" onClick={onNextChunk}>
-              <Sparkles size={15} />{' '}
-              {isTr ? `Bölüm ${chunk.index + 2}’ye geç` : `Naar Deel ${chunk.index + 2}`}{' '}
-              <ArrowRight size={15} />
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn-soft" onClick={handleRestartSession}>
+              <RotateCcw size={14} /> {isTr ? 'Tekrar çalış' : 'Opnieuw oefenen'}
             </button>
-          )}
+            {hasNextChunk && (
+              <button className="btn-coral" onClick={onNextChunk}>
+                <Sparkles size={15} />{' '}
+                {isTr ? `Bölüm ${chunk.index + 2}’ye geç` : `Naar Deel ${chunk.index + 2}`}{' '}
+                <ArrowRight size={15} />
+              </button>
+            )}
+          </div>
         </div>
       )}
 
