@@ -214,10 +214,17 @@ export const WordBreakdownBar: React.FC<WordBreakdownBarProps> = ({
 
   const tokens = useMemo(() => {
     const primary = sentence.split('/')[0].trim();
-    return primary
-      .split(/\s+/)
-      .map((t) => t.replace(/^[“”"'«»(¿¡]+|[.,!?;:”“"'»)]+$/g, '').trim())
-      .filter((t) => t.length >= 2);
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const raw of primary.split(/\s+/)) {
+      const clean = raw.replace(/^[“”"'«»(¿¡]+|[.,!?;:”“"'»)]+$/g, '').trim();
+      const key = clean.toLocaleLowerCase('tr-TR');
+      if (clean.length >= 2 && !seen.has(key)) {
+        seen.add(key);
+        list.push(clean);
+      }
+    }
+    return list;
   }, [sentence]);
 
   if (tokens.length === 0) return null;

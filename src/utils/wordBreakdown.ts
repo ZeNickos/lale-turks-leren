@@ -20,8 +20,229 @@ function cleanWord(raw: string): string {
   return raw.replace(/^[“”"'«»(¿¡]+|[.,!?;:”“"'»)]+$/g, '').trim();
 }
 
-// Curated high-frequency Turkish examples with crystal-clear breakdowns (especially KeTÇaP / irregulars / common grammar forms)
+// Curated high-frequency Turkish examples with crystal-clear breakdowns (pronouns, KeTÇaP, common verbs & phrases)
 const CURATED_TR_BREAKDOWNS: Record<string, { parts: MorphemePart[]; summary: string; grammarTip?: string }> = {
+  benim: {
+    parts: [
+      { text: 'ben', role: 'Stam (Persoonlijk voornaamwoord)', meaning: 'ik', kind: 'root' },
+      { text: '-im', role: 'Genitief (van / bezit)', meaning: 'van mij → mijn', ruleHint: 'Uitzondering: bij "ben" en "biz" is de van-uitgang -im (niet -in)!', kind: 'possessive' },
+    ],
+    summary: 'mijn / van mij',
+    grammarTip: 'Let op: "ben" = ik, "-im" = van mij. Samen "benim" (mijn). Het woord erna krijgt óók een bezitsuitgang: benim ad-ım (mijn naam).',
+  },
+  senin: {
+    parts: [
+      { text: 'sen', role: 'Stam (Persoonlijk voornaamwoord)', meaning: 'jij', kind: 'root' },
+      { text: '-in', role: 'Genitief (van / bezit)', meaning: 'van jou → jouw', ruleHint: '4-voudige klinkerharmonie na "e" → -in', kind: 'possessive' },
+    ],
+    summary: 'jouw / van jou',
+    grammarTip: '"sen" = jij, "-in" = van jou. Het woord erna krijgt ook "-in/-ın": senin ad-ın (jouw naam).',
+  },
+  onun: {
+    parts: [
+      { text: 'o', role: 'Stam', meaning: 'hij / zij / het', kind: 'root' },
+      { text: '-n-', role: 'Tussenletter', meaning: 'buffer', ruleHint: 'Voorkomt botsing tussen klinkers (o + u)', kind: 'deriv' },
+      { text: '-un', role: 'Genitief (van / bezit)', meaning: 'van hem/haar → zijn/haar', kind: 'possessive' },
+    ],
+    summary: 'zijn / haar',
+  },
+  bizim: {
+    parts: [
+      { text: 'biz', role: 'Stam', meaning: 'wij', kind: 'root' },
+      { text: '-im', role: 'Genitief (van / bezit)', meaning: 'van ons → ons/onze', ruleHint: 'Uitzondering: net als "benim" krijgt "biz" -im!', kind: 'possessive' },
+    ],
+    summary: 'ons / onze',
+  },
+  sizin: {
+    parts: [
+      { text: 'siz', role: 'Stam', meaning: 'jullie / u', kind: 'root' },
+      { text: '-in', role: 'Genitief (van / bezit)', meaning: 'van jullie / uw', kind: 'possessive' },
+    ],
+    summary: 'jullie / uw',
+  },
+  onların: {
+    parts: [
+      { text: 'o', role: 'Stam', meaning: 'hij / zij', kind: 'root' },
+      { text: '-n-lar', role: 'Meervoud', meaning: 'zij (meervoud)', kind: 'plural' },
+      { text: '-ın', role: 'Genitief (van / bezit)', meaning: 'van hen → hun', kind: 'possessive' },
+    ],
+    summary: 'hun / van hen',
+  },
+  adım: {
+    parts: [
+      { text: 'ad', role: 'Stam', meaning: 'naam', kind: 'root' },
+      { text: '-ım', role: 'Bezit (mijn)', meaning: 'mijn', ruleHint: '4-voudige klinkerharmonie na "a" → -ım', kind: 'possessive' },
+    ],
+    summary: 'mijn naam',
+    grammarTip: '"ad" = naam, "-ım" = mijn. Daarom zeg je "(Benim) adım..." = Mijn naam is...',
+  },
+  adın: {
+    parts: [
+      { text: 'ad', role: 'Stam', meaning: 'naam', kind: 'root' },
+      { text: '-ın', role: 'Bezit (jouw)', meaning: 'jouw', ruleHint: '4-voudige klinkerharmonie na "a" → -ın', kind: 'possessive' },
+    ],
+    summary: 'jouw naam',
+  },
+  adınız: {
+    parts: [
+      { text: 'ad', role: 'Stam', meaning: 'naam', kind: 'root' },
+      { text: '-ınız', role: 'Bezit (uw / jullie)', meaning: 'uw / jullie', kind: 'possessive' },
+    ],
+    summary: 'uw naam (beleefd)',
+  },
+  bana: {
+    parts: [
+      { text: 'ban', role: 'Stam (ben)', meaning: 'ik', ruleHint: 'Uitzondering: ben + -e wordt altijd "bana"!', kind: 'root' },
+      { text: '-a', role: 'Richting (Datief)', meaning: 'aan / naar mij', kind: 'case' },
+    ],
+    summary: 'aan mij / naar mij',
+  },
+  sana: {
+    parts: [
+      { text: 'san', role: 'Stam (sen)', meaning: 'jij', ruleHint: 'Uitzondering: sen + -e wordt altijd "sana"!', kind: 'root' },
+      { text: '-a', role: 'Richting (Datief)', meaning: 'aan / naar jou', kind: 'case' },
+    ],
+    summary: 'aan jou / naar jou',
+  },
+  bende: {
+    parts: [
+      { text: 'ben', role: 'Stam', meaning: 'ik', kind: 'root' },
+      { text: '-de', role: 'Plaats (Locatief)', meaning: 'bij mij', kind: 'case' },
+    ],
+    summary: 'bij mij / ik heb het bij me',
+  },
+  sende: {
+    parts: [
+      { text: 'sen', role: 'Stam', meaning: 'jij', kind: 'root' },
+      { text: '-de', role: 'Plaats (Locatief)', meaning: 'bij jou', kind: 'case' },
+    ],
+    summary: 'bij jou',
+  },
+  benimle: {
+    parts: [
+      { text: 'benim', role: 'Stam (ben + -im)', meaning: 'mijn / mij', kind: 'root' },
+      { text: '-le', role: 'Instrumenteel (ile)', meaning: 'met', kind: 'case' },
+    ],
+    summary: 'met mij',
+  },
+  seninle: {
+    parts: [
+      { text: 'senin', role: 'Stam (sen + -in)', meaning: 'jouw / jou', kind: 'root' },
+      { text: '-le', role: 'Instrumenteel (ile)', meaning: 'met', kind: 'case' },
+    ],
+    summary: 'met jou',
+  },
+  burada: {
+    parts: [
+      { text: 'bura', role: 'Stam', meaning: 'deze plek', kind: 'root' },
+      { text: '-da', role: 'Plaats (Locatief)', meaning: 'op / in', kind: 'case' },
+    ],
+    summary: 'hier (op deze plek)',
+  },
+  orada: {
+    parts: [
+      { text: 'ora', role: 'Stam', meaning: 'die plek', kind: 'root' },
+      { text: '-da', role: 'Plaats (Locatief)', meaning: 'op / in', kind: 'case' },
+    ],
+    summary: 'daar (op die plek)',
+  },
+  nerede: {
+    parts: [
+      { text: 'nere', role: 'Stam', meaning: 'welke plek', kind: 'root' },
+      { text: '-de', role: 'Plaats (Locatief)', meaning: 'op / in', kind: 'case' },
+    ],
+    summary: 'waar?',
+  },
+  nereden: {
+    parts: [
+      { text: 'nere', role: 'Stam', meaning: 'welke plek', kind: 'root' },
+      { text: '-den', role: 'Herkomst (Ablatief)', meaning: 'vanuit / vanaf', kind: 'case' },
+    ],
+    summary: 'waar vandaan?',
+  },
+  nereye: {
+    parts: [
+      { text: 'nere', role: 'Stam', meaning: 'welke plek', kind: 'root' },
+      { text: '-y-', role: 'Tussenletter', meaning: 'buffer', kind: 'deriv' },
+      { text: '-e', role: 'Richting (Datief)', meaning: 'naar', kind: 'case' },
+    ],
+    summary: 'waarheen?',
+  },
+  teşekkürler: {
+    parts: [
+      { text: 'teşekkür', role: 'Stam', meaning: 'dank', kind: 'root' },
+      { text: '-ler', role: 'Meervoud', meaning: 'meerdere (danken)', ruleHint: '2-voudige klinkerharmonie na "ü" → -ler', kind: 'plural' },
+    ],
+    summary: 'bedankt / dank je wel',
+  },
+  istiyorum: {
+    parts: [
+      { text: 'isti', role: 'Stam (istemek)', meaning: 'willen', ruleHint: 'Klinkervernauwing: iste- → isti- vóór -yor', kind: 'root' },
+      { text: '-yor', role: 'Tijd (nu bezig)', meaning: 'wil (nu)', kind: 'tense' },
+      { text: '-um', role: 'Persoon (ik)', meaning: 'ik', kind: 'person' },
+    ],
+    summary: 'ik wil',
+  },
+  seviyorum: {
+    parts: [
+      { text: 'sev', role: 'Stam (sevmek)', meaning: 'houden van / leuk vinden', kind: 'root' },
+      { text: '-iyor', role: 'Tijd (nu bezig)', meaning: 'hou van', kind: 'tense' },
+      { text: '-um', role: 'Persoon (ik)', meaning: 'ik', kind: 'person' },
+    ],
+    summary: 'ik hou van / ik vind leuk',
+  },
+  biliyorum: {
+    parts: [
+      { text: 'bil', role: 'Stam (bilmek)', meaning: 'weten', kind: 'root' },
+      { text: '-iyor', role: 'Tijd (nu bezig)', meaning: 'weet', kind: 'tense' },
+      { text: '-um', role: 'Persoon (ik)', meaning: 'ik', kind: 'person' },
+    ],
+    summary: 'ik weet het',
+  },
+  bilmiyorum: {
+    parts: [
+      { text: 'bil', role: 'Stam (bilmek)', meaning: 'weten', kind: 'root' },
+      { text: '-mi', role: 'Ontkenning (-me)', meaning: 'niet', ruleHint: 'e → i vernauwing vóór -yor', kind: 'deriv' },
+      { text: '-yor', role: 'Tijd (nu bezig)', meaning: 'weet', kind: 'tense' },
+      { text: '-um', role: 'Persoon (ik)', meaning: 'ik', kind: 'person' },
+    ],
+    summary: 'ik weet het niet',
+  },
+  misin: {
+    parts: [
+      { text: 'mi', role: 'Vraagpartikel', meaning: 'vraag (ja/nee)', kind: 'deriv' },
+      { text: '-sin', role: 'Persoon (jij)', meaning: 'jij', kind: 'person' },
+    ],
+    summary: 'vraagvorm voor "jij" (schrijf je altijd los van het woord ervoor!)',
+  },
+  mısın: {
+    parts: [
+      { text: 'mı', role: 'Vraagpartikel', meaning: 'vraag (ja/nee)', kind: 'deriv' },
+      { text: '-sın', role: 'Persoon (jij)', meaning: 'jij', kind: 'person' },
+    ],
+    summary: 'vraagvorm voor "jij" (4-voudige klinkerharmonie)',
+  },
+  musun: {
+    parts: [
+      { text: 'mu', role: 'Vraagpartikel', meaning: 'vraag (ja/nee)', kind: 'deriv' },
+      { text: '-sun', role: 'Persoon (jij)', meaning: 'jij', kind: 'person' },
+    ],
+    summary: 'vraagvorm voor "jij" (na o/u → mu)',
+  },
+  misiniz: {
+    parts: [
+      { text: 'mi', role: 'Vraagpartikel', meaning: 'vraag (ja/nee)', kind: 'deriv' },
+      { text: '-siniz', role: 'Persoon (u / jullie)', meaning: 'u / jullie', kind: 'person' },
+    ],
+    summary: 'beleefde vraagvorm voor "u / jullie"',
+  },
+  mısınız: {
+    parts: [
+      { text: 'mı', role: 'Vraagpartikel', meaning: 'vraag (ja/nee)', kind: 'deriv' },
+      { text: '-sınız', role: 'Persoon (u / jullie)', meaning: 'u / jullie', kind: 'person' },
+    ],
+    summary: 'beleefde vraagvorm voor "u / jullie"',
+  },
   evimiz: {
     parts: [
       { text: 'ev', role: 'Stam', meaning: 'huis', kind: 'root' },
@@ -253,26 +474,20 @@ function analyzeTurkishWord(word: string, vocabList: VocabItem[]): WordBreakdown
     };
   }
 
-  // First check if the whole word itself is an exact uninflected root in vocabList
-  const exactRoot = findRootInVocab(lower, vocabList, 'nl-tr');
-  if (exactRoot) {
-    return {
-      word: clean,
-      parts: [
-        {
-          text: clean,
-          role: 'Grondwoord (Stam)',
-          meaning: exactRoot.native,
-          kind: 'root',
-        },
-      ],
-      summary: exactRoot.native,
-      grammarTip: 'Dit is een los grondwoord zonder achtervoegsels.',
-    };
-  }
-
+  const isWholeWordInVocab = Boolean(findRootInVocab(lower, vocabList, 'nl-tr'));
   let stem = lower;
   const suffixes: MorphemePart[] = [];
+
+  // Guard helper: if the whole word is already a known vocab entry (like "aile" or "anne"),
+  // only peel a suffix when the remaining stem is ALSO a recognized root or suffix chain!
+  const isValidSplit = (rem: string, allowUnknownIfNotInVocab = true): boolean => {
+    if (rem.length < 2) return false;
+    if (findRootInVocab(rem, vocabList, 'nl-tr')) return true;
+    if (/(ler|lar|im|ım|um|üm|in|ın|un|ün|imiz|ımız|umuz|ümüz|iniz|ınız|unuz|ünüz)$/.test(rem)) {
+      return true;
+    }
+    return allowUnknownIfNotInVocab && !isWholeWordInVocab;
+  };
 
   // 1. Verb tense + person endings
   const verbEndings: { re: RegExp; parts: MorphemePart[] }[] = [
@@ -400,8 +615,9 @@ function analyzeTurkishWord(word: string, vocabList: VocabItem[]): WordBreakdown
       const m = stem.match(cRule.re);
       if (m && stem.length - m[0].length >= 2) {
         const rem = stem.slice(0, stem.length - m[0].length);
-        // Only strip 1-letter dative (-e/-a) if the remainder is a known stem or ends in possessive/plural
-        if (m[0].length === 1 && !findRootInVocab(rem, vocabList, 'nl-tr') && !/(ler|lar|im|ım|um|üm|imiz|ımız|umuz|ümüz)$/.test(rem)) {
+        // Only strip 1-letter dative (-e/-a) if the remainder is a known stem or suffix chain;
+        // for 2+ letter cases, also guard against splitting base words like "aile" (family)!
+        if (!isValidSplit(rem, m[0].length >= 2)) {
           continue;
         }
         suffixes.unshift({
