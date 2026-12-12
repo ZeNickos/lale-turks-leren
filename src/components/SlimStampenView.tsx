@@ -20,7 +20,12 @@ import {
   SlimItemState,
   WordChunk,
 } from '../utils/slimStampen';
-import { evaluateTurkishResponse, speakText } from '../utils/speech';
+import {
+  computeTypingDiff,
+  evaluateTurkishResponse,
+  speakText,
+  TypingDiffResult,
+} from '../utils/speech';
 import { getTargetLangCode, getUiText, resolveVocabItem } from '../utils/i18n';
 import { WordIllustration } from './WordIllustration';
 import { LaleMascot } from './LaleMascot';
@@ -69,6 +74,7 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     rtMs: number;
     fast: boolean;
     gaveUp?: boolean;
+    typingDiff?: TypingDiffResult;
   } | null>(null);
 
   const sessionStartRef = useRef(Date.now());
@@ -217,7 +223,11 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     advanceToNext(nextStates);
   };
 
-  const submitAnswer = (isCorrect: boolean, gaveUp = false) => {
+  const submitAnswer = (
+    isCorrect: boolean,
+    gaveUp = false,
+    typingDiff?: TypingDiffResult
+  ) => {
     if (!currentPick || !resolvedWord || phase !== 'test') return;
     const rtMs = Date.now() - questionStartRef.current;
     const nowSec = getNowSec();
@@ -227,7 +237,13 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
     const updatedItem = recordSlimAnswer(states[wordId], wordId, isCorrect, rtMs, nowSec);
     const updatedStates = { ...states, [wordId]: updatedItem };
     setStates(updatedStates);
-    setLastResult({ correct: isCorrect, rtMs, fast: isCorrect && rtMs < 2600, gaveUp });
+    setLastResult({
+      correct: isCorrect,
+      rtMs,
+      fast: isCorrect && rtMs < 2600 && !typingDiff?.hasDifference,
+      gaveUp,
+      typingDiff,
+    });
     setPhase('feedback');
 
     // Always play pronunciation audio so the learner hears the word right away (even on mistake / "Geen idee")
@@ -551,7 +567,8 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                   if (!typed.trim() || phase !== 'test') return;
                   const accepted = resolvedWord.target.split('/').map((s) => s.trim());
                   const res = evaluateTurkishResponse(typed, accepted);
-                  submitAnswer(res.passed);
+                  const diff = computeTypingDiff(typed, res.matchedExpected || accepted[0]);
+                  submitAnswer(res.passed, false, diff);
                 }}
               >
                 <input
@@ -655,8 +672,19 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                   style={{
                     padding: '14px 16px',
                     borderRadius: 20,
-                    background: lastResult.correct ? 'var(--mint-soft)' : 'var(--coral-soft)',
-                    border: `1.5px solid ${lastResult.correct ? '#2E8B57' : '#D9534F'}`,
+                    background:
+                      lastResult.correct && lastResult.typingDiff?.hasDifference
+                        ? 'var(--yellow-soft)'
+                        : lastResult.correct
+                        ? 'var(--mint-soft)'
+                        : 'var(--coral-soft)',
+                    border: `1.5px solid ${
+                      lastResult.correct && lastResult.typingDiff?.hasDifference
+                        ? '#D99B26'
+                        : lastResult.correct
+                        ? '#2E8B57'
+                        : '#D9534F'
+                    }`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -667,13 +695,20 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     {lastResult.correct ? (
-                      <CheckCircle2 size={24} color="#1F5E34" />
+                      <CheckCircle2
+                        size={24}
+                        color={lastResult.typingDiff?.hasDifference ? '#8A5A00' : '#1F5E34'}
+                      />
                     ) : (
                       <XCircle size={24} color="#B03520" />
                     )}
                     <div>
                       <strong>
-                        {lastResult.fast
+                        {lastResult.correct && lastResult.typingDiff?.hasDifference
+                          ? isTr
+                            ? '✓ Doğru sayıldı — küçük bir yazım farkına dikkat!'
+                            : '✓ Goed gerekend — let op een kleine spelfout!'
+                          : lastResult.fast
                           ? isTr
                             ? '⚡ Çok hızlı ve doğru! Hafızan güçleniyor!'
                             : '⚡ Razendsnel & goed! Sterk in je geheugen!'
@@ -715,6 +750,74 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {/* Letter-by-letter spelling diff whenever a typo or missing accent occurred */}
+                {lastResult.typingDiff?.hasDifference && !lastResult.gaveUp && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: '11px 14px',
+                      borderRadius: 16,
+                      background: '#FFFFFF',
+                      border: '1.5px solid var(--border-ink)',
+                      textAlign: 'left',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                    }}
+                  >
+                    <div style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="mono-label" style={{ minWidth: 88, fontSize: 10.5 }}>
+                        {isTr ? 'SENİN YAZDIĞIN:' : 'JIJ TYPTE:'}
+                      </span>
+                      <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: 0.4 }}>
+                        {lastResult.typingDiff.typedChars.map((c, idx) => (
+                          <span
+                            key={idx}
+                            style={
+                              c.status === 'same'
+                                ? { color: 'var(--ink)' }
+                                : {
+                                    color: '#B03520',
+                                    background: '#FFE0DA',
+                                    borderRadius: 4,
+                                    padding: '0 2px',
+                                    textDecoration: c.status === 'extra' ? 'line-through' : 'underline',
+                                  }
+                            }
+                          >
+                            {c.char}
+                          </span>
+                        ))}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="mono-label" style={{ minWidth: 88, fontSize: 10.5 }}>
+                        {isTr ? 'DOĞRU YAZIM:' : 'JUISTE SPELLING:'}
+                      </span>
+                      <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: 0.4 }}>
+                        {lastResult.typingDiff.expectedChars.map((c, idx) => (
+                          <span
+                            key={idx}
+                            style={
+                              c.status === 'same'
+                                ? { color: 'var(--ink)' }
+                                : {
+                                    color: '#1F5E34',
+                                    background: '#D5F5DF',
+                                    borderRadius: 4,
+                                    padding: '0 2px',
+                                    borderBottom: '2px solid #1F5E34',
+                                  }
+                            }
+                          >
+                            {c.char}
+                          </span>
+                        ))}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {/* Contextual Example Sentence with Audio directly on the card */}
                 {resolvedWord.exampleTarget && (

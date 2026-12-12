@@ -407,3 +407,77 @@ export function evaluateTurkishResponse(
     exactDiacritics,
   };
 }
+
+export interface DiffChar {
+  char: string;
+  status: 'same' | 'wrong' | 'extra' | 'missing';
+}
+
+export interface TypingDiffResult {
+  hasDifference: boolean;
+  typedChars: DiffChar[];
+  expectedChars: DiffChar[];
+}
+
+/**
+ * Character-by-character Levenshtein alignment between what the learner typed
+ * and the exact target spelling (case-insensitive, preserving Turkish/Dutch accents like ı/i, ş/s, ö/o).
+ */
+export function computeTypingDiff(typedRaw: string, expectedRaw: string): TypingDiffResult {
+  const typed = typedRaw.trim().replace(/\s+/g, ' ');
+  const expected = expectedRaw.trim().replace(/\s+/g, ' ');
+  const a = Array.from(typed.toLocaleLowerCase('tr-TR'));
+  const b = Array.from(expected.toLocaleLowerCase('tr-TR'));
+  const aOrig = Array.from(typed);
+  const bOrig = Array.from(expected);
+
+  const m = a.length;
+  const n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      if (a[i - 1] === b[j - 1]) {
+        dp[i][j] = dp[i - 1][j - 1];
+      } else {
+        dp[i][j] = 1 + Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+  }
+
+  const typedChars: DiffChar[] = [];
+  const expectedChars: DiffChar[] = [];
+  let i = m;
+  let j = n;
+  let hasDifference = false;
+
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i - 1] === b[j - 1]) {
+      typedChars.push({ char: aOrig[i - 1], status: 'same' });
+      expectedChars.push({ char: bOrig[j - 1], status: 'same' });
+      i--;
+      j--;
+    } else if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + 1) {
+      hasDifference = true;
+      typedChars.push({ char: aOrig[i - 1], status: 'wrong' });
+      expectedChars.push({ char: bOrig[j - 1], status: 'wrong' });
+      i--;
+      j--;
+    } else if (i > 0 && dp[i][j] === dp[i - 1][j] + 1) {
+      hasDifference = true;
+      typedChars.push({ char: aOrig[i - 1], status: 'extra' });
+      i--;
+    } else {
+      hasDifference = true;
+      expectedChars.push({ char: bOrig[j - 1], status: 'missing' });
+      j--;
+    }
+  }
+
+  typedChars.reverse();
+  expectedChars.reverse();
+
+  return { hasDifference, typedChars, expectedChars };
+}
