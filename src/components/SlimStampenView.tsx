@@ -588,9 +588,6 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                     <span style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: 700, letterSpacing: 1 }}>
                       💡 {buildHintMask(resolvedWord.target, hintLevel)}
                     </span>
-                    <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                      ({resolvedWord.phonetic})
-                    </span>
                   </div>
                 )}
 
@@ -626,8 +623,6 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                           const primaryLen = resolvedWord.target.split('/')[0].trim().replace(/\s+/g, '').length;
                           const maxHint = Math.max(1, Math.ceil(primaryLen * 0.6));
                           setHintLevel((h) => Math.min(maxHint, h + 1));
-                          speakText(resolvedWord.target.split('/')[0].trim(), targetLang);
-                          onListenAudio();
                         }}
                       >
                         <Lightbulb size={15} />{' '}
