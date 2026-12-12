@@ -29,6 +29,7 @@ import { LaleMascot, MascotMood } from './LaleMascot';
 import { InkBook } from './DodoStampIcons';
 import { QuizMode } from './QuizMode';
 import { SlimStampenView } from './SlimStampenView';
+import { WordBreakdownBar } from './WordBreakdownPopover';
 import { splitIntoChunks } from '../utils/slimStampen';
 import {
   createFreshRecognition,
@@ -983,6 +984,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   <div style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginTop: 2 }}>
                     {currentWord.exampleNative}
                   </div>
+                  <WordBreakdownBar
+                    key={`les-${currentWord.id}`}
+                    sentence={`${currentWord.target.split('/')[0].trim()} ${currentWord.exampleTarget || ''}`}
+                    direction={direction}
+                    onListenAudio={onListenAudio}
+                  />
                 </div>
                 <button
                   onClick={() => handlePlayAudio(currentWord.exampleTarget, false)}

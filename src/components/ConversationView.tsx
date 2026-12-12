@@ -29,6 +29,7 @@ import {
 } from '../data/conversationLocalization';
 import { ConversationProgressEntry, LearningDirection } from '../types';
 import { LaleMascot } from './LaleMascot';
+import { WordBreakdownBar } from './WordBreakdownPopover';
 import {
   createFreshRecognition,
   destroyActiveRecognition,
@@ -823,6 +824,23 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           </div>
         ))}
       </div>
+
+      {/* Interactive per-word grammar breakdown for the active conversation line */}
+      {messages.length > 0 && (
+        <div style={{ marginTop: 8 }}>
+          <WordBreakdownBar
+            key={`conv-${activeScenario.id}-${messages.length}`}
+            sentence={messages[messages.length - 1].target}
+            direction={direction}
+            onListenAudio={onListenAudio}
+            label={
+              isTrToNl
+                ? 'Son cümledeki kelimeleri çözümle'
+                : 'Ontleed woorden uit laatste bericht'
+            }
+          />
+        </div>
+      )}
 
       {wrongFeedback && (
         <div

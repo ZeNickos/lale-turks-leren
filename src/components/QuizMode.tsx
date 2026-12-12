@@ -17,6 +17,7 @@ import {
 import { Category, LearningDirection, VocabItem } from '../types';
 import { getVocabForDirection } from '../data/curriculum';
 import { WordIllustration } from './WordIllustration';
+import { WordBreakdownBar } from './WordBreakdownPopover';
 import { evaluateTurkishResponse, speakText } from '../utils/speech';
 import { getTargetLangCode, getUiText, resolveVocabItem } from '../utils/i18n';
 
@@ -739,6 +740,18 @@ export const QuizMode: React.FC<QuizModeProps> = ({
             <button className="btn-dark" onClick={advanceNext}>
               {ui.learn.next} <ArrowRight size={15} />
             </button>
+          </div>
+        )}
+
+        {/* Interactive Word-by-Word Grammar Breakdown in Oefenen (Woordkeuze, Bouwen, Zin, Luister, Typen) */}
+        {result !== 'idle' && (
+          <div style={{ textAlign: 'left', marginTop: 10 }}>
+            <WordBreakdownBar
+              key={`quiz-${currentWord.id}-${subMode}-${idx}`}
+              sentence={`${currentWord.target.split('/')[0].trim()} ${currentWord.exampleTarget || ''}`}
+              direction={direction}
+              onListenAudio={onListenAudio}
+            />
           </div>
         )}
 
