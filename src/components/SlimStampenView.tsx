@@ -30,6 +30,7 @@ import {
 import { getTargetLangCode, getUiText, resolveVocabItem } from '../utils/i18n';
 import { WordIllustration } from './WordIllustration';
 import { LaleMascot } from './LaleMascot';
+import { WordBreakdownBar } from './WordBreakdownPopover';
 
 interface SlimStampenViewProps {
   direction: LearningDirection;
@@ -612,6 +613,12 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
               <div style={{ color: 'var(--ink-muted)', marginTop: 2 }}>
                 {resolvedWord.exampleNative}
               </div>
+              <WordBreakdownBar
+                key={`study-${resolvedWord.id}`}
+                sentence={resolvedWord.target}
+                direction={direction}
+                onListenAudio={onListenAudio}
+              />
             </div>
 
             <button
@@ -924,36 +931,47 @@ export const SlimStampenView: React.FC<SlimStampenViewProps> = ({
                   </div>
                 )}
 
-                {/* Contextual Example Sentence with Audio directly on the card */}
+                {/* Contextual Example Sentence + Interactive Word Breakdown */}
                 {resolvedWord.exampleTarget && (
                   <div
                     className="tip-box"
                     style={{
                       marginTop: 10,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 10,
                       textAlign: 'left',
                     }}
                   >
-                    <div>
-                      <strong style={{ fontSize: 13.5 }}>{resolvedWord.exampleTarget}</strong>
-                      <div style={{ color: 'var(--ink-muted)', fontSize: 12.5, marginTop: 2 }}>
-                        {resolvedWord.exampleNative}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-soft"
-                      style={{ padding: '6px 10px', flexShrink: 0 }}
-                      onClick={() => {
-                        speakText(resolvedWord.exampleTarget, targetLang);
-                        onListenAudio();
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
                       }}
                     >
-                      <Volume2 size={14} />
-                    </button>
+                      <div>
+                        <strong style={{ fontSize: 13.5 }}>{resolvedWord.exampleTarget}</strong>
+                        <div style={{ color: 'var(--ink-muted)', fontSize: 12.5, marginTop: 2 }}>
+                          {resolvedWord.exampleNative}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-soft"
+                        style={{ padding: '6px 10px', flexShrink: 0 }}
+                        onClick={() => {
+                          speakText(resolvedWord.exampleTarget, targetLang);
+                          onListenAudio();
+                        }}
+                      >
+                        <Volume2 size={14} />
+                      </button>
+                    </div>
+                    <WordBreakdownBar
+                      key={`fb-${resolvedWord.id}-${turn}`}
+                      sentence={`${resolvedWord.target.split('/')[0].trim()} ${resolvedWord.exampleTarget}`}
+                      direction={direction}
+                      onListenAudio={onListenAudio}
+                    />
                   </div>
                 )}
               </div>

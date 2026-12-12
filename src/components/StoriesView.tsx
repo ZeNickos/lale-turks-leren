@@ -24,6 +24,7 @@ import { getTargetLangCode, resolveVocabItem } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
 import { InkStarBurst } from './DodoStampIcons';
 import { StorySceneArt } from './StorySceneArt';
+import { WordBreakdownCard } from './WordBreakdownPopover';
 
 interface StoriesViewProps {
   direction: LearningDirection;
@@ -981,6 +982,13 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
               <X size={15} />
             </button>
           </div>
+
+          <WordBreakdownCard
+            word={lookup.surface}
+            direction={direction}
+            onListenAudio={onListenAudio}
+            compact
+          />
 
           {showLineTransInPopup && (
             <div

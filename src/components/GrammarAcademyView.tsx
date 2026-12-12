@@ -74,6 +74,7 @@ import { evaluateTurkishResponse, speakText, stopSpeaking } from '../utils/speec
 import { getDaysUntilDate, getTodayKey } from '../utils/storage';
 import { getTargetLangCode } from '../utils/i18n';
 import { LaleMascot } from './LaleMascot';
+import { WordBreakdownBar } from './WordBreakdownPopover';
 
 function getModuleXp(mod: GrammarModule): number {
   if (!mod.isSynthesis) return 30;
@@ -938,6 +939,11 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                 <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 4 }}>
                   🔍 {ex.breakdown}
                 </div>
+                <WordBreakdownBar
+                  sentence={ex.target}
+                  direction={direction}
+                  onListenAudio={onListenAudio}
+                />
               </div>
               <button
                 type="button"
@@ -1535,6 +1541,25 @@ export const GrammarAcademyView: React.FC<GrammarAcademyViewProps> = ({
                         )}
                       </div>
                     </div>
+
+                    {/* Interactive word-by-word grammar breakdown for this question's target sentence */}
+                    {(() => {
+                      const breakdownSentence =
+                        currentDrill.audioText ||
+                        (currentDrill.tokens ? currentDrill.tokens.join(' ') : '') ||
+                        (currentDrill.acceptedAnswers ? currentDrill.acceptedAnswers[0] : '') ||
+                        (currentDrill.options && currentDrill.correctIndex !== undefined
+                          ? currentDrill.options[currentDrill.correctIndex]
+                          : '');
+                      return breakdownSentence ? (
+                        <WordBreakdownBar
+                          key={`${activeModule.id}-${drillIdx}`}
+                          sentence={breakdownSentence}
+                          direction={direction}
+                          onListenAudio={onListenAudio}
+                        />
+                      ) : null;
+                    })()}
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
                       <button
