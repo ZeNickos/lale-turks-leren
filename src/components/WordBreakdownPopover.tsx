@@ -170,6 +170,43 @@ export const WordBreakdownCard: React.FC<WordBreakdownCardProps> = ({
         ))}
       </div>
 
+      {analysis.relatedForms && analysis.relatedForms.length > 0 && (
+        <div
+          style={{
+            marginTop: 10,
+            padding: '9px 11px',
+            borderRadius: 13,
+            background: '#FAF7F0',
+            border: '1px solid rgba(27,26,24,0.12)',
+          }}
+        >
+          <div className="mono-label" style={{ fontSize: 10, fontWeight: 700, marginBottom: 6, color: '#49308A' }}>
+            🔄 {isTr ? 'TÜM ÇEKİMLER / DİĞER FORMLAR' : 'ALLE VORMEN / VERVOEGINGEN'}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {analysis.relatedForms.map((rf, idx) => (
+              <span
+                key={idx}
+                style={{
+                  padding: '4px 9px',
+                  borderRadius: 10,
+                  fontSize: 12,
+                  background: rf.highlight ? '#1B1A18' : '#FFFFFF',
+                  color: rf.highlight ? '#FFFFFF' : '#1F2937',
+                  border: `1.5px solid ${rf.highlight ? '#1B1A18' : 'rgba(27,26,24,0.14)'}`,
+                  fontWeight: rf.highlight ? 800 : 600,
+                }}
+              >
+                <span style={{ opacity: rf.highlight ? 0.78 : 0.6, fontSize: 10.5, marginRight: 4 }}>
+                  {rf.label}:
+                </span>
+                {rf.value}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {analysis.grammarTip && (
         <div
           style={{
@@ -219,7 +256,7 @@ export const WordBreakdownBar: React.FC<WordBreakdownBarProps> = ({
     for (const raw of primary.split(/\s+/)) {
       const clean = raw.replace(/^[“”"'«»(¿¡]+|[.,!?;:”“"'»)]+$/g, '').trim();
       const key = clean.toLocaleLowerCase('tr-TR');
-      if (clean.length >= 2 && !seen.has(key)) {
+      if ((clean.length >= 2 || key === 'u' || key === 'o') && !seen.has(key)) {
         seen.add(key);
         list.push(clean);
       }

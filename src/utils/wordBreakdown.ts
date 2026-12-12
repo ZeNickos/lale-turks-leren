@@ -9,11 +9,18 @@ export interface MorphemePart {
   kind: 'root' | 'plural' | 'possessive' | 'case' | 'tense' | 'person' | 'deriv' | 'prefix';
 }
 
+export interface RelatedForm {
+  label: string; // e.g. "Şimdiki (ik)", "Şimdiki (hij/u)", "Geçmiş (Imperfectum)"
+  value: string; // e.g. "ik heb", "hij/u heeft", "had / hadden"
+  highlight?: boolean;
+}
+
 export interface WordBreakdownResult {
   word: string;
   parts: MorphemePart[];
   summary: string;
   grammarTip?: string;
+  relatedForms?: RelatedForm[];
 }
 
 function cleanWord(raw: string): string {
@@ -711,17 +718,284 @@ function analyzeTurkishWord(word: string, vocabList: VocabItem[]): WordBreakdown
   };
 }
 
+interface DutchVerbDef {
+  inf: string;
+  tr: string;
+  ik: string;
+  jij: string;
+  hij: string;
+  wij: string;
+  pastSg: string;
+  pastPl: string;
+  participle: string;
+}
+
+const DUTCH_CORE_VERBS: DutchVerbDef[] = [
+  { inf: 'hebben', tr: 'sahip olmak / var olmak', ik: 'heb', jij: 'hebt', hij: 'heeft', wij: 'hebben', pastSg: 'had', pastPl: 'hadden', participle: 'gehad' },
+  { inf: 'zijn', tr: 'olmak', ik: 'ben', jij: 'bent', hij: 'is', wij: 'zijn', pastSg: 'was', pastPl: 'waren', participle: 'geweest' },
+  { inf: 'gaan', tr: 'gitmek', ik: 'ga', jij: 'gaat', hij: 'gaat', wij: 'gaan', pastSg: 'ging', pastPl: 'gingen', participle: 'gegaan' },
+  { inf: 'komen', tr: 'gelmek', ik: 'kom', jij: 'komt', hij: 'komt', wij: 'komen', pastSg: 'kwam', pastPl: 'kwamen', participle: 'gekomen' },
+  { inf: 'kunnen', tr: '-ebilmek (yapabilmek)', ik: 'kan', jij: 'kunt', hij: 'kan', wij: 'kunnen', pastSg: 'kon', pastPl: 'konden', participle: 'gekund' },
+  { inf: 'willen', tr: 'istemek', ik: 'wil', jij: 'wilt', hij: 'wil', wij: 'willen', pastSg: 'wilde', pastPl: 'wilden', participle: 'gewild' },
+  { inf: 'moeten', tr: 'zorunda olmak (-meli)', ik: 'moet', jij: 'moet', hij: 'moet', wij: 'moeten', pastSg: 'moest', pastPl: 'moesten', participle: 'gemoeten' },
+  { inf: 'mogen', tr: 'izni olmak', ik: 'mag', jij: 'mag', hij: 'mag', wij: 'mogen', pastSg: 'mocht', pastPl: 'mochten', participle: 'gemogen' },
+  { inf: 'zullen', tr: 'gelecek / nezaket (-ecek / acaba)', ik: 'zal', jij: 'zult', hij: 'zal', wij: 'zullen', pastSg: 'zou', pastPl: 'zouden', participle: '—' },
+  { inf: 'doen', tr: 'yapmak', ik: 'doe', jij: 'doet', hij: 'doet', wij: 'doen', pastSg: 'deed', pastPl: 'deden', participle: 'gedaan' },
+  { inf: 'zien', tr: 'görmek', ik: 'zie', jij: 'ziet', hij: 'ziet', wij: 'zien', pastSg: 'zag', pastPl: 'zagen', participle: 'gezien' },
+  { inf: 'weten', tr: 'bilmek', ik: 'weet', jij: 'weet', hij: 'weet', wij: 'weten', pastSg: 'wist', pastPl: 'wisten', participle: 'geweten' },
+  { inf: 'werken', tr: 'çalışmak', ik: 'werk', jij: 'werkt', hij: 'werkt', wij: 'werken', pastSg: 'werkte', pastPl: 'werkten', participle: 'gewerkt' },
+  { inf: 'wonen', tr: 'yaşamak / oturmak', ik: 'woon', jij: 'woont', hij: 'woont', wij: 'wonen', pastSg: 'woonde', pastPl: 'woonden', participle: 'gewoond' },
+  { inf: 'spreken', tr: 'konuşmak', ik: 'spreek', jij: 'spreekt', hij: 'spreekt', wij: 'spreken', pastSg: 'sprak', pastPl: 'spraken', participle: 'gesproken' },
+  { inf: 'kopen', tr: 'satın almak', ik: 'koop', jij: 'koopt', hij: 'koopt', wij: 'kopen', pastSg: 'kocht', pastPl: 'kochten', participle: 'gekocht' },
+  { inf: 'nemen', tr: 'almak', ik: 'neem', jij: 'neemt', hij: 'neemt', wij: 'nemen', pastSg: 'nam', pastPl: 'namen', participle: 'genomen' },
+  { inf: 'eten', tr: 'yemek yemek', ik: 'eet', jij: 'eet', hij: 'eet', wij: 'eten', pastSg: 'at', pastPl: 'aten', participle: 'gegeten' },
+  { inf: 'drinken', tr: 'içmek', ik: 'drink', jij: 'drinkt', hij: 'drinkt', wij: 'drinken', pastSg: 'dronk', pastPl: 'dronken', participle: 'gedronken' },
+  { inf: 'geven', tr: 'vermek', ik: 'geef', jij: 'geeft', hij: 'geeft', wij: 'geven', pastSg: 'gaf', pastPl: 'gaven', participle: 'gegeven' },
+  { inf: 'vinden', tr: 'bulmak / düşünmek', ik: 'vind', jij: 'vindt', hij: 'vindt', wij: 'vinden', pastSg: 'vond', pastPl: 'vonden', participle: 'gevonden' },
+  { inf: 'blijven', tr: 'kalmak', ik: 'blijf', jij: 'blijft', hij: 'blijft', wij: 'blijven', pastSg: 'bleef', pastPl: 'bleven', participle: 'gebleven' },
+  { inf: 'lopen', tr: 'yürümek', ik: 'loop', jij: 'loopt', hij: 'loopt', wij: 'lopen', pastSg: 'liep', pastPl: 'liepen', participle: 'gelopen' },
+  { inf: 'lezen', tr: 'okumak', ik: 'lees', jij: 'leest', hij: 'leest', wij: 'lezen', pastSg: 'las', pastPl: 'lazen', participle: 'gelezen' },
+  { inf: 'zoeken', tr: 'aramak', ik: 'zoek', jij: 'zoekt', hij: 'zoekt', wij: 'zoeken', pastSg: 'zocht', pastPl: 'zochten', participle: 'gezocht' },
+  { inf: 'betalen', tr: 'ödemek', ik: 'betaal', jij: 'betaalt', hij: 'betaalt', wij: 'betalen', pastSg: 'betaalde', pastPl: 'betaalden', participle: 'betaald' },
+  { inf: 'wachten', tr: 'beklemek', ik: 'wacht', jij: 'wacht', hij: 'wacht', wij: 'wachten', pastSg: 'wachtte', pastPl: 'wachtten', participle: 'gewacht' },
+  { inf: 'helpen', tr: 'yardım etmek', ik: 'help', jij: 'helpt', hij: 'helpt', wij: 'helpen', pastSg: 'hielp', pastPl: 'hielpen', participle: 'geholpen' },
+  { inf: 'maken', tr: 'yapmak / hazırlamak', ik: 'maak', jij: 'maakt', hij: 'maakt', wij: 'maken', pastSg: 'maakte', pastPl: 'maakten', participle: 'gemaakt' },
+  { inf: 'zeggen', tr: 'söylemek / demek', ik: 'zeg', jij: 'zegt', hij: 'zegt', wij: 'zeggen', pastSg: 'zei', pastPl: 'zeiden', participle: 'gezegd' },
+  { inf: 'kijken', tr: 'bakmak / izlemek', ik: 'kijk', jij: 'kijkt', hij: 'kijkt', wij: 'kijken', pastSg: 'keek', pastPl: 'keken', participle: 'gekeken' },
+  { inf: 'praten', tr: 'konuşmak / sohbet etmek', ik: 'praat', jij: 'praat', hij: 'praat', wij: 'praten', pastSg: 'praatte', pastPl: 'praatten', participle: 'gepraat' },
+  { inf: 'beginnen', tr: 'başlamak', ik: 'begin', jij: 'begint', hij: 'begint', wij: 'beginnen', pastSg: 'begon', pastPl: 'begonnen', participle: 'begonnen' },
+  { inf: 'begrijpen', tr: 'anlamak', ik: 'begrijp', jij: 'begrijpt', hij: 'begrijpt', wij: 'begrijpen', pastSg: 'begreep', pastPl: 'begrepen', participle: 'begrepen' },
+  { inf: 'bestellen', tr: 'sipariş vermek', ik: 'bestel', jij: 'bestelt', hij: 'bestelt', wij: 'bestellen', pastSg: 'bestelde', pastPl: 'bestelden', participle: 'besteld' },
+  { inf: 'passen', tr: 'denemek / uymak', ik: 'pas', jij: 'past', hij: 'past', wij: 'passen', pastSg: 'paste', pastPl: 'pasten', participle: 'gepast' },
+  { inf: 'innemen', tr: 'ilaç almak / içmek', ik: 'neem in', jij: 'neemt in', hij: 'neemt in', wij: 'nemen in', pastSg: 'nam in', pastPl: 'namen in', participle: 'ingenomen' },
+];
+
+const CURATED_NL_WORDS: Record<
+  string,
+  {
+    parts: MorphemePart[];
+    summary: string;
+    grammarTip: string;
+    relatedForms?: RelatedForm[];
+  }
+> = {
+  deze: {
+    parts: [{ text: 'deze', role: 'İşaret zamiri (yakın)', meaning: 'bu (de-kelimeleri & çoğullar)', kind: 'deriv' }],
+    summary: 'bu (yakın, de-kelimesi)',
+    grammarTip: '"deze" her zaman de-kelimeleri (deze tafel) ve tüm çoğullar (deze huizen) içindir; tekil het-kelimeleri için "dit" kullanılır!',
+    relatedForms: [
+      { label: 'de (yakın)', value: 'deze', highlight: true },
+      { label: 'de (uzak)', value: 'die' },
+      { label: 'het (yakın)', value: 'dit' },
+      { label: 'het (uzak)', value: 'dat' },
+    ],
+  },
+  die: {
+    parts: [{ text: 'die', role: 'İşaret / İlgi zamiri', meaning: 'şu / o (de-kelimeleri & çoğullar)', kind: 'deriv' }],
+    summary: 'şu / o (uzak, de-kelimesi)',
+    grammarTip: 'Uzak bir de-kelimesini veya çoğulu gösterir ("die auto"). Tekil het-kelimesi için "dat" kullanılır.',
+    relatedForms: [
+      { label: 'de (yakın)', value: 'deze' },
+      { label: 'de (uzak)', value: 'die', highlight: true },
+      { label: 'het (yakın)', value: 'dit' },
+      { label: 'het (uzak)', value: 'dat' },
+    ],
+  },
+  dit: {
+    parts: [{ text: 'dit', role: 'İşaret zamiri (yakın)', meaning: 'bu (tekil het-kelimeleri)', kind: 'deriv' }],
+    summary: 'bu (yakın, het-kelimesi)',
+    grammarTip: '"dit" sadece tekil het-kelimeleri içindir (dit huis, dit boek). de-kelimeleri için "deze" kullanılır.',
+    relatedForms: [
+      { label: 'de (yakın)', value: 'deze' },
+      { label: 'de (uzak)', value: 'die' },
+      { label: 'het (yakın)', value: 'dit', highlight: true },
+      { label: 'het (uzak)', value: 'dat' },
+    ],
+  },
+  dat: {
+    parts: [{ text: 'dat', role: 'İşaret / Bağlaç', meaning: 'şu / o (het-kelimesi) veya "ki / -dığını"', kind: 'deriv' }],
+    summary: 'şu / o (het) veya yan cümle bağlacı',
+    grammarTip: 'İsim önünde tekil het-kelimesini gösterir ("dat huis"). Bağlaç olarak kullanıldığında fiili sona atar ("Ik denk dat het regent").',
+    relatedForms: [
+      { label: 'de (yakın)', value: 'deze' },
+      { label: 'de (uzak)', value: 'die' },
+      { label: 'het (yakın)', value: 'dit' },
+      { label: 'het (uzak)', value: 'dat', highlight: true },
+    ],
+  },
+  waar: {
+    parts: [{ text: 'waar', role: 'Soru kelimesi', meaning: 'nerede / neye (edatla birleşebilir)', kind: 'root' }],
+    summary: 'nerede? ("waar ... van" = neden / neyden)',
+    grammarTip: '"Waar heeft u last van?" kalıbında "waar + van" birleşip "neyden şikayetçisiniz?" anlamı verir! Soru kelimesinden sonra fiil hemen 2. sırada gelir.',
+    relatedForms: [
+      { label: 'Nerede', value: 'waar', highlight: true },
+      { label: 'Ne zaman', value: 'wanneer' },
+      { label: 'Neden', value: 'waarom' },
+      { label: 'Nasıl', value: 'hoe' },
+      { label: 'Ne', value: 'wat' },
+    ],
+  },
+  niet: {
+    parts: [{ text: 'niet', role: 'Olumsuzluk', meaning: 'değil / -me (fiil, sıfat, belirli isim)', kind: 'deriv' }],
+    summary: 'değil / olumsuz yapma',
+    grammarTip: 'Fiilleri, sıfatları ve belirli şeyleri ("mijn auto", "de trein") olumsuz yapar. Belirsiz isim ("een ...") için "geen" kullanılır!',
+    relatedForms: [
+      { label: 'Fiil / belirli', value: 'niet', highlight: true },
+      { label: 'Belirsiz (een)', value: 'geen' },
+    ],
+  },
+  geen: {
+    parts: [{ text: 'geen', role: 'Olumsuzluk', meaning: 'hiç / yok ("niet + een" yerine)', kind: 'deriv' }],
+    summary: 'yok / hiç (belirsiz isimlerle)',
+    grammarTip: 'Hollandacada asla "niet een" denmez — onun yerine her zaman "geen" kullanılır: "Ik heb geen tijd" (Vaktim yok).',
+    relatedForms: [
+      { label: 'Fiil / belirli', value: 'niet' },
+      { label: 'Belirsiz (een)', value: 'geen', highlight: true },
+    ],
+  },
+  u: {
+    parts: [{ text: 'u', role: 'Resmi zamir (Siz)', meaning: 'siz (resmi hitap)', kind: 'person' }],
+    summary: 'siz (resmi — eczane, otel, büyükler)',
+    grammarTip: 'Resmi "u" ile fiil her zaman tekil 3. şahıs gibi çekimlenir ("u heeft", "u bent", "u kunt"). İyelik hali "uw" olur.',
+    relatedForms: [
+      { label: 'Özne', value: 'u', highlight: true },
+      { label: 'İyelik (sizin)', value: 'uw' },
+      { label: 'Samimi (sen)', value: 'jij / je' },
+    ],
+  },
+  uw: {
+    parts: [{ text: 'uw', role: 'Resmi iyelik zamiri', meaning: 'sizin', kind: 'possessive' }],
+    summary: 'sizin (resmi)',
+    grammarTip: 'Resmi "u" zamirinin iyelik halidir: "uw paspoort" (pasaportunuz), "uw kamer" (odanız).',
+    relatedForms: [
+      { label: 'Resmi özne', value: 'u' },
+      { label: 'Resmi iyelik', value: 'uw', highlight: true },
+      { label: 'Samimi iyelik', value: 'jouw / je' },
+    ],
+  },
+  mijn: {
+    parts: [{ text: 'mijn', role: 'İyelik zamiri', meaning: 'benim', kind: 'possessive' }],
+    summary: 'benim',
+    grammarTip: 'Türkçede ek olarak (-im) gelir, Hollandacada ismin önüne ayrı yazılır: "mijn huis" (evim).',
+    relatedForms: [
+      { label: 'Özne', value: 'ik' },
+      { label: 'Nesne', value: 'mij / me' },
+      { label: 'İyelik', value: 'mijn', highlight: true },
+    ],
+  },
+  last: {
+    parts: [{ text: 'last', role: 'İsim (de last)', meaning: 'şikayet / rahatsızlık ("last hebben van")', kind: 'root' }],
+    summary: 'rahatsızlık / şikayet ("last van" = -den şikayeti olmak)',
+    grammarTip: 'Doktorda ve eczanede çok sık duyulan sabit kalıptır: "last hebben van ..." (bir şeyden şikayeti/ağrısı olmak).',
+  },
+  goedendag: {
+    parts: [
+      { text: 'goeden', role: 'Sıfat (goed)', meaning: 'iyi', kind: 'root' },
+      { text: 'dag', role: 'İsim (de dag)', meaning: 'gün', kind: 'root' },
+    ],
+    summary: 'iyi günler (resmi/kibar selamlama)',
+    grammarTip: 'Gün boyu resmi ortamlarda (eczane, otel, dükkan) kullanılan kibar selamlamadır.',
+    relatedForms: [
+      { label: 'Sabah', value: 'goedemorgen' },
+      { label: 'Öğlen/Gün', value: 'goedendag', highlight: true },
+      { label: 'Akşam', value: 'goedenavond' },
+      { label: 'Samimi', value: 'hoi / hallo' },
+    ],
+  },
+};
+
 /**
- * Simple Dutch morpheme analyzer for Turkish learners (tr-nl):
- * recognizes de/het, diminutives (-je/-tje), plurals (-en/-s), past participles (ge-...), separable prefixes.
+ * Rich Dutch word & conjugation analyzer for Turkish learners (tr-nl):
+ * Explains WHY this exact verb tense/person form is used (e.g. "heeft" vs "heb / had")
+ * and shows all key conjugations/forms side-by-side!
  */
 function analyzeDutchWord(word: string, vocabList: VocabItem[]): WordBreakdownResult {
   const clean = cleanWord(word);
   const lower = clean.toLowerCase();
-  const rootMatch = findRootInVocab(lower, vocabList, 'tr-nl');
 
+  // 1. Check curated core Dutch verbs (all tenses & persons!)
+  for (const v of DUTCH_CORE_VERBS) {
+    let matchedRole: string | null = null;
+    let whyNotOther = '';
+    let activeKey: 'ik' | 'jij' | 'hij' | 'wij' | 'past' | 'part' | null = null;
+
+    if (lower === v.hij && lower !== v.ik && lower !== v.wij) {
+      matchedRole =
+        v.hij === v.jij
+          ? 'Şimdiki zaman (jij / hij / zij / u)'
+          : 'Şimdiki zaman (hij / zij / het / u)';
+      whyNotOther = `"${clean}" şu anki zamandır (Presens) ve "${v.hij === v.jij ? 'jij / hij / zij / u' : 'hij / zij / u'}" ile kullanılır. Geçmiş zaman olsaydı "${v.pastSg}" olurdu; "ik" ile "${v.ik}" kullanılır.`;
+      activeKey = 'hij';
+    } else if (lower === v.jij && lower !== v.ik) {
+      matchedRole = 'Şimdiki zaman (jij / je)';
+      whyNotOther = `"${clean}" şimdiki zamandır ve "jij" (sen) ile kullanılır. "ik" için "${v.ik}", geçmiş zaman için "${v.pastSg}" kullanılır.`;
+      activeKey = 'jij';
+    } else if (lower === v.ik) {
+      matchedRole = 'Şimdiki zaman (ik — kök/stam)';
+      whyNotOther = `"${clean}" fiilin şimdiki zaman "ik" halidir (veya "jij" fiilden sonra gelirse: "${v.ik} je?"). Geçmiş zaman için "${v.pastSg}" kullanılır.`;
+      activeKey = 'ik';
+    } else if (lower === v.inf || lower === v.wij) {
+      matchedRole = 'Yalın hal (infinitif) / Çoğul (wij, jullie, zij)';
+      whyNotOther = `"${clean}" fiilin temel halidir ve çoğullarla (wij/jullie/zij) veya modal fiilden sonra en sonda kullanılır. Tekil şimdiki zamanda "${v.ik} / ${v.hij}", geçmişte "${v.pastSg}" olur.`;
+      activeKey = 'wij';
+    } else if (lower === v.pastSg || lower === v.pastPl) {
+      matchedRole =
+        lower === v.pastSg
+          ? 'Geçmiş zaman — Imperfectum (tekil: ik/jij/hij/u)'
+          : 'Geçmiş zaman — Imperfectum (çoğul: wij/jullie/zij)';
+      whyNotOther = `"${clean}" geçmiş zamandır (hikaye/durum). Şimdiki zaman (şu an) olsaydı "${v.ik} / ${v.hij}" kullanılırdı!`;
+      activeKey = 'past';
+    } else if (v.participle !== '—' && lower === v.participle) {
+      matchedRole = 'Geçmiş ortaç (Perfectum: heb/ben + ...)';
+      whyNotOther = `"${clean}" tamamlanmış geçmiş zaman (Perfectum) için cümle sonunda kullanılır (örn. "Ik heb/ben ${v.participle}"). Şimdiki zaman için "${v.ik} / ${v.hij}" kullanılır.`;
+      activeKey = 'part';
+    }
+
+    if (matchedRole) {
+      const relatedForms: RelatedForm[] = [
+        { label: 'ik (şimdi)', value: v.ik, highlight: activeKey === 'ik' },
+        { label: 'jij (şimdi)', value: v.jij, highlight: activeKey === 'jij' },
+        { label: 'hij / zij / u', value: v.hij, highlight: activeKey === 'hij' },
+        { label: 'wij / jullie / zij', value: v.wij, highlight: activeKey === 'wij' },
+        { label: 'Geçmiş (Imperfectum)', value: `${v.pastSg} / ${v.pastPl}`, highlight: activeKey === 'past' },
+      ];
+      if (v.participle !== '—') {
+        relatedForms.push({
+          label: 'Perfectum (heb/ben +)',
+          value: v.participle,
+          highlight: activeKey === 'part',
+        });
+      }
+
+      return {
+        word: clean,
+        parts: [
+          {
+            text: clean,
+            role: `${v.inf} (${v.tr})`,
+            meaning: matchedRole,
+            kind: activeKey === 'past' || activeKey === 'part' ? 'tense' : 'root',
+          },
+        ],
+        summary: `${v.inf} = ${v.tr}`,
+        grammarTip: whyNotOther,
+        relatedForms,
+      };
+    }
+  }
+
+  // 2. Check curated Dutch pronouns, demonstratives, question words & key idioms
+  if (CURATED_NL_WORDS[lower]) {
+    return {
+      word: clean,
+      ...CURATED_NL_WORDS[lower],
+    };
+  }
+
+  const rootMatch = findRootInVocab(lower, vocabList, 'tr-nl');
   const parts: MorphemePart[] = [];
 
+  // 3. Regular Perfectum (ge-...-t/-d/-en)
   if (lower.startsWith('ge') && lower.length >= 6 && /(t|d|en)$/.test(lower)) {
     const inner = lower.slice(2);
     parts.push({ text: 'ge-', role: 'Ön ek (Perfectum)', meaning: 'geçmiş zaman ortacı', kind: 'prefix' });
@@ -730,10 +1004,11 @@ function analyzeDutchWord(word: string, vocabList: VocabItem[]): WordBreakdownRe
       word: clean,
       parts,
       summary: rootMatch?.native || 'Perfectum (geçmiş zaman) fiil formu',
-      grammarTip: 'Hollandacada Perfectum genellikle "ge- + kök + -t/-d" (’t kofschip kuralı) ile kurulur.',
+      grammarTip: 'Hollandacada Perfectum genellikle "ge- + kök + -t/-d" (’t kofschip kuralı) ile kurulur ve cümle sonunda durur.',
     };
   }
 
+  // 4. Diminutive (-je / -tje / -pje)
   if (/(tje|pje|etje|je)$/.test(lower) && lower.length >= 5) {
     const m = lower.match(/(etje|tje|pje|je)$/)!;
     const stem = lower.slice(0, lower.length - m[0].length);
@@ -746,6 +1021,29 @@ function analyzeDutchWord(word: string, vocabList: VocabItem[]): WordBreakdownRe
       summary: stemHit ? `küçük ${stemHit.native}` : 'Küçültme eki alan isim (het-kelimesi)',
       grammarTip: 'Hollandacada -je/-tje eki alan TÜM kelimeler otomatik olarak "het" artikeli alır!',
     };
+  }
+
+  // 5. Regular Imperfectum (-te / -de / -ten / -den)
+  if (/(ten|den|te|de)$/.test(lower) && lower.length >= 5) {
+    const m = lower.match(/(ten|den|te|de)$/)!;
+    const stem = lower.slice(0, lower.length - m[0].length);
+    const infHit = findRootInVocab(stem + 'en', vocabList, 'tr-nl') || findRootInVocab(stem, vocabList, 'tr-nl');
+    if (infHit) {
+      return {
+        word: clean,
+        parts: [
+          { text: stem, role: `Kök (${infHit.target})`, meaning: infHit.native, kind: 'root' },
+          { text: `-${m[1]}`, role: 'Geçmiş zaman (Imperfectum)', meaning: m[1].endsWith('n') ? 'çoğul geçmiş' : 'tekil geçmiş', kind: 'tense' },
+        ],
+        summary: `${infHit.target} (${infHit.native}) — geçmiş zaman`,
+        grammarTip: `Düzenli fiillerde geçmiş zaman "kök + -te/-de" ile yapılır (’t kofschip kuralı). Şimdiki zaman için "${stem} / ${stem}t" kullanılır.`,
+        relatedForms: [
+          { label: 'ik (şimdi)', value: stem },
+          { label: 'jij/hij/u', value: `${stem}t` },
+          { label: 'Geçmiş', value: clean, highlight: true },
+        ],
+      };
+    }
   }
 
   if (rootMatch) {
