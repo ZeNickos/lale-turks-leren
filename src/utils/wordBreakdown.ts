@@ -250,6 +250,119 @@ const CURATED_TR_BREAKDOWNS: Record<string, { parts: MorphemePart[]; summary: st
     ],
     summary: 'beleefde vraagvorm voor "u / jullie"',
   },
+  // Vaste positiewoorden (altijd volledig meerlaags ontleed met 3e pers. bezit + zamir n'si + naamval!)
+  arkasında: {
+    parts: [
+      { text: 'arka', role: 'Stam', meaning: 'achterkant', kind: 'root' },
+      { text: '-sı', role: 'Bezit (3e pers.)', meaning: 'zijn/haar/de', ruleHint: 'Tussenletter "s" omdat "arka" op een klinker eindigt', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', ruleHint: 'Verplicht tussen 3e-persoons bezit (-sı) en een naamval (-da)', kind: 'deriv' },
+      { text: '-da', role: 'Plaats (Locatief)', meaning: 'op / bij / in', ruleHint: '2-voudige klinkerharmonie (a/ı → -da)', kind: 'case' },
+    ],
+    summary: 'achter (letterlijk: aan de achterkant ervan)',
+    grammarTip: 'Turkse positiewoorden zoals "arkasında", "önünde" en "yanında" zijn opgebouwd als: positie-stam + 3e pers. bezit + tussenletter -n- + naamval!',
+  },
+  önünde: {
+    parts: [
+      { text: 'ön', role: 'Stam', meaning: 'voorkant', kind: 'root' },
+      { text: '-ü', role: 'Bezit (3e pers.)', meaning: 'zijn/haar/de', ruleHint: '4-voudige klinkerharmonie na "ö" → -ü', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', ruleHint: 'Verplicht tussen 3e-persoons bezit (-ü) en naamval (-de)', kind: 'deriv' },
+      { text: '-de', role: 'Plaats (Locatief)', meaning: 'op / bij / voor', ruleHint: '2-voudige klinkerharmonie (ö/ü → -de)', kind: 'case' },
+    ],
+    summary: 'voor (letterlijk: aan de voorkant ervan)',
+  },
+  yanında: {
+    parts: [
+      { text: 'yan', role: 'Stam', meaning: 'zijkant / zijde', kind: 'root' },
+      { text: '-ı', role: 'Bezit (3e pers.)', meaning: 'zijn/haar/de', ruleHint: '4-voudige klinkerharmonie na "a" → -ı', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', ruleHint: 'Verplicht tussen 3e-persoons bezit (-ı) en naamval (-da)', kind: 'deriv' },
+      { text: '-da', role: 'Plaats (Locatief)', meaning: 'bij / naast', kind: 'case' },
+    ],
+    summary: 'naast (letterlijk: aan de zijkant ervan)',
+  },
+  içinde: {
+    parts: [
+      { text: 'iç', role: 'Stam', meaning: 'binnenkant', kind: 'root' },
+      { text: '-i', role: 'Bezit (3e pers.)', meaning: 'zijn/haar/de', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', ruleHint: 'Verplicht tussen 3e-persoons bezit (-i) en naamval (-de)', kind: 'deriv' },
+      { text: '-de', role: 'Plaats (Locatief)', meaning: 'in', kind: 'case' },
+    ],
+    summary: 'in / binnenin (letterlijk: aan de binnenkant ervan)',
+  },
+  dışında: {
+    parts: [
+      { text: 'dış', role: 'Stam', meaning: 'buitenkant', kind: 'root' },
+      { text: '-ı', role: 'Bezit (3e pers.)', meaning: 'zijn/haar/de', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', ruleHint: 'Verplicht tussen 3e-persoons bezit (-ı) en naamval (-da)', kind: 'deriv' },
+      { text: '-da', role: 'Plaats (Locatief)', meaning: 'buiten / op', kind: 'case' },
+    ],
+    summary: 'buiten (letterlijk: aan de buitenkant ervan)',
+  },
+  üstünde: {
+    parts: [
+      { text: 'üst', role: 'Stam', meaning: 'bovenkant', kind: 'root' },
+      { text: '-ü', role: 'Bezit (3e pers.)', meaning: 'zijn/haar/de', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', ruleHint: 'Verplicht tussen 3e-persoons bezit (-ü) en naamval (-de)', kind: 'deriv' },
+      { text: '-de', role: 'Plaats (Locatief)', meaning: 'op', kind: 'case' },
+    ],
+    summary: 'bovenop (letterlijk: op de bovenkant ervan)',
+  },
+  altında: {
+    parts: [
+      { text: 'alt', role: 'Stam', meaning: 'onderkant', kind: 'root' },
+      { text: '-ı', role: 'Bezit (3e pers.)', meaning: 'zijn/haar/de', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', ruleHint: 'Verplicht tussen 3e-persoons bezit (-ı) en naamval (-da)', kind: 'deriv' },
+      { text: '-da', role: 'Plaats (Locatief)', meaning: 'onder / bij', kind: 'case' },
+    ],
+    summary: 'onder (letterlijk: aan de onderkant ervan)',
+  },
+  arasında: {
+    parts: [
+      { text: 'ara', role: 'Stam', meaning: 'tussenruimte', kind: 'root' },
+      { text: '-sı', role: 'Bezit (3e pers.)', meaning: 'hun/de', ruleHint: 'Tussenletter "s" omdat "ara" op een klinker eindigt', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', ruleHint: 'Verplicht tussen 3e-persoons bezit (-sı) en naamval (-da)', kind: 'deriv' },
+      { text: '-da', role: 'Plaats (Locatief)', meaning: 'in / tussen', kind: 'case' },
+    ],
+    summary: 'tussen (letterlijk: in de tussenruimte ervan)',
+  },
+  karşısında: {
+    parts: [
+      { text: 'karşı', role: 'Stam', meaning: 'overkant', kind: 'root' },
+      { text: '-sı', role: 'Bezit (3e pers.)', meaning: 'de/zijn', ruleHint: 'Tussenletter "s" na klinker', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', kind: 'deriv' },
+      { text: '-da', role: 'Plaats (Locatief)', meaning: 'op / aan', kind: 'case' },
+    ],
+    summary: 'tegenover (aan de overkant ervan)',
+  },
+  ortasında: {
+    parts: [
+      { text: 'orta', role: 'Stam', meaning: 'midden', kind: 'root' },
+      { text: '-sı', role: 'Bezit (3e pers.)', meaning: 'het/zijn', ruleHint: 'Tussenletter "s" na klinker', kind: 'possessive' },
+      { text: '-n-', role: 'Tussenletter (zamir n’si)', meaning: 'verbindingsletter', kind: 'deriv' },
+      { text: '-da', role: 'Plaats (Locatief)', meaning: 'in / op', kind: 'case' },
+    ],
+    summary: 'in het midden van',
+  },
+  kitabı: {
+    parts: [
+      { text: 'kitab', role: 'Stam (kitap)', meaning: 'boek', ruleHint: 'KeTÇaP-verzachting: p → b vóór klinker!', kind: 'root' },
+      { text: '-ı', role: 'Accusatief / Bezit 3e pers.', meaning: 'het boek / zijn boek', kind: 'case' },
+    ],
+    summary: 'het boek (bepaald) of zijn/haar boek',
+  },
+  sokağa: {
+    parts: [
+      { text: 'sokağ', role: 'Stam (sokak)', meaning: 'straat', ruleHint: 'KeTÇaP-verzachting: k → ğ vóór klinker!', kind: 'root' },
+      { text: '-a', role: 'Richting (Datief)', meaning: 'naar / op', kind: 'case' },
+    ],
+    summary: 'naar buiten / de straat op',
+  },
+  ağacın: {
+    parts: [
+      { text: 'ağac', role: 'Stam (ağaç)', meaning: 'boom', ruleHint: 'KeTÇaP-verzachting: ç → c vóór klinker!', kind: 'root' },
+      { text: '-ın', role: 'Genitief (van)', meaning: 'van de', kind: 'case' },
+    ],
+    summary: 'van de boom',
+  },
   evimiz: {
     parts: [
       { text: 'ev', role: 'Stam', meaning: 'huis', kind: 'root' },
@@ -430,28 +543,109 @@ const CURATED_TR_BREAKDOWNS: Record<string, { parts: MorphemePart[]; summary: st
   },
 };
 
+// Extra core Turkish root dictionary so stem validation & KeTÇaP recovery stay 100% reliable
+const EXTRA_TR_ROOTS: Record<string, string> = {
+  arka: 'achterkant',
+  ön: 'voorkant',
+  yan: 'zijkant',
+  iç: 'binnenkant',
+  dış: 'buitenkant',
+  üst: 'bovenkant',
+  alt: 'onderkant',
+  ara: 'tussenruimte',
+  karşı: 'overkant',
+  orta: 'midden',
+  kenar: 'rand / oever',
+  köşe: 'hoek',
+  ad: 'naam',
+  ev: 'huis',
+  el: 'hand',
+  göz: 'oog',
+  baş: 'hoofd',
+  kapı: 'deur',
+  masa: 'tafel',
+  oda: 'kamer',
+  araba: 'auto',
+  sokak: 'straat',
+  kitap: 'boek',
+  ağaç: 'boom',
+  çocuk: 'kind',
+  köpek: 'hond',
+  kedi: 'kat',
+  yemek: 'eten / maaltijd',
+  ekmek: 'brood',
+  bardak: 'glas',
+  tabak: 'bord',
+  yatak: 'bed',
+  mutfak: 'keuken',
+  ayak: 'voet',
+  kulak: 'oor',
+  kalp: 'hart',
+  renk: 'kleur',
+  kağıt: 'papier',
+  okul: 'school',
+  iş: 'werk',
+  şehir: 'stad',
+  deniz: 'zee',
+  su: 'water',
+  çay: 'thee',
+  kahve: 'koffie',
+  arkadaş: 'vriend(in)',
+  aile: 'familie',
+  kardeş: 'broer / zus',
+  anne: 'moeder',
+  baba: 'vader',
+  bilet: 'kaartje',
+  bavul: 'koffer',
+  çanta: 'tas',
+  durak: 'halte',
+  kilit: 'slot',
+  cep: 'zak (jaszak)',
+  yastık: 'kussen',
+};
+
+interface RootLookup {
+  target: string;
+  native: string;
+  ketcapHint?: string;
+}
+
 function findRootInVocab(
   candidateStem: string,
   vocabList: VocabItem[],
   direction: LearningDirection
-): { target: string; native: string } | null {
+): RootLookup | null {
   const isTrTarget = direction === 'nl-tr';
   const norm = (s: string) =>
     isTrTarget ? s.toLocaleLowerCase('tr-TR').trim() : s.toLowerCase().trim();
   const c = norm(candidateStem);
   if (c.length < 2) return null;
 
-  // Also test KeTÇaP reverse softening (b->p, d->t, c->ç, ğ->k)
-  const variants = [c];
+  // Build candidate variants + KeTÇaP reverse softening (b->p, d->t, c->ç, ğ->k)
+  const checks: { form: string; ketcapHint?: string }[] = [{ form: c }];
   if (isTrTarget && c.length >= 3) {
     const last = c[c.length - 1];
     const base = c.slice(0, -1);
-    if (last === 'b') variants.push(base + 'p');
-    if (last === 'd') variants.push(base + 't');
-    if (last === 'c') variants.push(base + 'ç');
-    if (last === 'ğ') variants.push(base + 'k');
+    if (last === 'b') checks.push({ form: base + 'p', ketcapHint: 'KeTÇaP-verzachting: p → b vóór klinker' });
+    if (last === 'd') checks.push({ form: base + 't', ketcapHint: 'KeTÇaP-verzachting: t → d vóór klinker' });
+    if (last === 'c') checks.push({ form: base + 'ç', ketcapHint: 'KeTÇaP-verzachting: ç → c vóór klinker' });
+    if (last === 'ğ') checks.push({ form: base + 'k', ketcapHint: 'KeTÇaP-verzachting: k → ğ vóór klinker' });
   }
 
+  // 1. Check curated core Turkish roots first for instant, accurate base meanings
+  if (isTrTarget) {
+    for (const chk of checks) {
+      if (EXTRA_TR_ROOTS[chk.form]) {
+        return {
+          target: chk.form,
+          native: EXTRA_TR_ROOTS[chk.form],
+          ketcapHint: chk.ketcapHint,
+        };
+      }
+    }
+  }
+
+  // 2. Check full 3,200+ curriculum vocabulary
   for (const item of vocabList) {
     const res = resolveVocabItem(item, direction);
     const primary = norm(res.target.split('/')[0]);
@@ -460,8 +654,14 @@ function findRootInVocab(
       isTrTarget && /(mek|mak)$/.test(bare) && bare.length >= 5
         ? bare.slice(0, -3)
         : bare;
-    if (variants.includes(bare) || variants.includes(verbStem)) {
-      return { target: res.target.split('/')[0].trim(), native: res.native };
+    for (const chk of checks) {
+      if (chk.form === bare || chk.form === verbStem) {
+        return {
+          target: res.target.split('/')[0].trim(),
+          native: res.native,
+          ketcapHint: chk.ketcapHint,
+        };
+      }
     }
   }
   return null;
@@ -604,28 +804,59 @@ function analyzeTurkishWord(word: string, vocabList: VocabItem[]): WordBreakdown
     }
   }
 
-  // 2. Nominal suffixes (Case -> Possessive -> Plural) if not already matched as conjugated verb
+  // 2. Nominal suffixes — strict right-to-left Turkish morphotaxis:
+  //    Stam + Meervoud (-lar/-ler) + Bezit (-(s)ı/-(i)m/...) + Tussenletter (-n- / zamir n'si) + Naamval
   if (!matchedVerb) {
-    // 2a. Case endings (Locative, Ablative, Instrumental, Genitive, Dative)
-    const caseRules: { re: RegExp; role: string; meaning: string; ruleHint?: string }[] = [
-      { re: /(den|dan)$/, role: 'Herkomst (Ablatief)', meaning: 'uit / vanaf', ruleHint: '2-voudige klinkerharmonie' },
-      { re: /(ten|tan)$/, role: 'Herkomst (Ablatief)', meaning: 'uit / vanaf', ruleHint: 'Fıstıkçı Şahap: d → t na harde letter' },
-      { re: /(de|da)$/, role: 'Plaats (Locatief)', meaning: 'in / op / bij', ruleHint: '2-voudige klinkerharmonie' },
-      { re: /(te|ta)$/, role: 'Plaats (Locatief)', meaning: 'in / op / bij', ruleHint: 'Fıstıkçı Şahap: d → t na harde letter' },
-      { re: /(yle|yla|le|la)$/, role: 'Instrumenteel', meaning: 'met', ruleHint: 'Verkorte vorm van "ile" (met)' },
-      { re: /(nin|nın|nun|nün)$/, role: 'Genitief (van)', meaning: 'van', ruleHint: 'Tussenletter "n" + bezitsrelatie' },
-      { re: /(ye|ya)$/, role: 'Richting (Datief)', meaning: 'naar / aan', ruleHint: 'Tussenletter "y" + richting' },
-      { re: /(e|a)$/, role: 'Richting (Datief)', meaning: 'naar / aan' },
+    let peeledCase = false;
+
+    // 2a. Case endings (Locative, Ablative, Instrumental, Genitive, Dative, Accusative)
+    const caseRules: { re: RegExp; role: string; meaning: string; ruleHint?: string; isNominalCase: boolean }[] = [
+      { re: /(den|dan)$/, role: 'Herkomst (Ablatief)', meaning: 'uit / vanaf', ruleHint: '2-voudige klinkerharmonie', isNominalCase: true },
+      { re: /(ten|tan)$/, role: 'Herkomst (Ablatief)', meaning: 'uit / vanaf', ruleHint: 'Fıstıkçı Şahap: d → t na harde letter', isNominalCase: true },
+      { re: /(de|da)$/, role: 'Plaats (Locatief)', meaning: 'in / op / bij', ruleHint: '2-voudige klinkerharmonie', isNominalCase: true },
+      { re: /(te|ta)$/, role: 'Plaats (Locatief)', meaning: 'in / op / bij', ruleHint: 'Fıstıkçı Şahap: d → t na harde letter', isNominalCase: true },
+      { re: /(yle|yla|le|la)$/, role: 'Instrumenteel', meaning: 'met', ruleHint: 'Verkorte vorm van "ile" (met)', isNominalCase: false },
+      { re: /(nin|nın|nun|nün)$/, role: 'Genitief (van)', meaning: 'van', ruleHint: 'Tussenletter "n" + bezitsrelatie', isNominalCase: false },
+      { re: /(ye|ya)$/, role: 'Richting (Datief)', meaning: 'naar / aan', ruleHint: 'Tussenletter "y" + richting', isNominalCase: true },
+      { re: /(e|a)$/, role: 'Richting (Datief)', meaning: 'naar / aan', isNominalCase: true },
+      { re: /(yi|yı|yu|yü)$/, role: 'Accusatief (bepaald)', meaning: 'de / het (lijdend voorwerp)', ruleHint: 'Tussenletter "y" na klinker', isNominalCase: true },
+      { re: /(i|ı|u|ü)$/, role: 'Accusatief / Bezit 3e pers.', meaning: 'de / het / zijn / haar', isNominalCase: true },
     ];
+
+    // Helper: check if `rem` can cleanly peel further (zamir n'si + 3rd-pers. possessive, possessive, plural, or direct valid root)
+    const canResolveNominalRemainder = (rem: string, allowZamirN: boolean): boolean => {
+      if (rem.length < 2) return false;
+      if (findRootInVocab(rem, vocabList, 'nl-tr')) return true;
+      if (allowZamirN) {
+        const znS = rem.match(/(si|sı|su|sü)n$/);
+        if (znS && rem.length - znS[0].length >= 2) {
+          const r = rem.slice(0, rem.length - znS[0].length);
+          if (findRootInVocab(r, vocabList, 'nl-tr') || /(ler|lar)$/.test(r)) return true;
+        }
+        const znV = rem.match(/(i|ı|u|ü)n$/);
+        if (znV && rem.length - znV[0].length >= 2) {
+          const r = rem.slice(0, rem.length - znV[0].length);
+          if (findRootInVocab(r, vocabList, 'nl-tr') || /(ler|lar)$/.test(r)) return true;
+        }
+      }
+      if (/(ler|lar|imiz|ımız|umuz|ümüz|iniz|ınız|unuz|ünüz|miz|mız|muz|müz|im|ım|um|üm|in|ın|un|ün|si|sı|su|sü)$/.test(rem)) {
+        return true;
+      }
+      return false;
+    };
 
     for (const cRule of caseRules) {
       const m = stem.match(cRule.re);
       if (m && stem.length - m[0].length >= 2) {
         const rem = stem.slice(0, stem.length - m[0].length);
-        // Only strip 1-letter dative (-e/-a) if the remainder is a known stem or suffix chain;
-        // for 2+ letter cases, also guard against splitting base words like "aile" (family)!
-        if (!isValidSplit(rem, m[0].length >= 2)) {
-          continue;
+        // Require a real resolvable stem or suffix chain (prevents false splits on base words like "aile" or "kedi"!)
+        const isOneLetter = m[0].length === 1;
+        if (isOneLetter) {
+          if (!canResolveNominalRemainder(rem, cRule.isNominalCase)) continue;
+        } else {
+          if (!canResolveNominalRemainder(rem, cRule.isNominalCase) && !isValidSplit(rem, true)) {
+            continue;
+          }
         }
         suffixes.unshift({
           text: `-${m[1]}`,
@@ -635,61 +866,133 @@ function analyzeTurkishWord(word: string, vocabList: VocabItem[]): WordBreakdown
           kind: 'case',
         });
         stem = rem;
+        peeledCase = cRule.isNominalCase;
         break;
       }
     }
 
-    // 2b. Possessive endings (-imiz/-ımız/-umuz/-ümüz, -iniz, -im/-ım/-um/-üm, -in/-ın)
-    const possRules: { re: RegExp; role: string; meaning: string; ruleHint?: string }[] = [
-      { re: /(imiz|ımız|umuz|ümüz|miz|mız|muz|müz)$/, role: 'Bezit (ons)', meaning: 'ons / onze', ruleHint: '4-voudige klinkerharmonie' },
-      { re: /(iniz|ınız|unuz|ünüz|niz|nız|nuz|nüz)$/, role: 'Bezit (jullie/uw)', meaning: 'jullie / uw', ruleHint: '4-voudige klinkerharmonie' },
-      { re: /(im|ım|um|üm)$/, role: 'Bezit (mijn)', meaning: 'mijn', ruleHint: '4-voudige klinkerharmonie' },
-      { re: /(in|ın|un|ün)$/, role: 'Bezit (jouw)', meaning: 'jouw', ruleHint: '4-voudige klinkerharmonie' },
-      { re: /(si|sı|su|sü)$/, role: 'Bezit (zijn/haar)', meaning: 'zijn / haar', ruleHint: 'Tussenletter "s" na klinker' },
-    ];
-
-    for (const pRule of possRules) {
-      const m = stem.match(pRule.re);
-      if (m && stem.length - m[0].length >= 2) {
-        const rem = stem.slice(0, stem.length - m[0].length);
-        // Verify remainder looks like a real stem or plural
-        if (findRootInVocab(rem, vocabList, 'nl-tr') || /(ler|lar)$/.test(rem) || m[0].length >= 3) {
+    // 2b. Tussenletter -n- (zamir n'si) + 3e persoons bezit (-sı/-si/-su/-sü of -ı/-i/-u/-ü)
+    //     Always appears between 3rd-person possessive and a case ending: e.g. arka + -sı + -n- + -da!
+    let peeledZamirPoss = false;
+    if (peeledCase) {
+      const znWithS = stem.match(/(si|sı|su|sü)(n)$/);
+      if (znWithS && stem.length - znWithS[0].length >= 2) {
+        const rem = stem.slice(0, stem.length - znWithS[0].length);
+        if (findRootInVocab(rem, vocabList, 'nl-tr') || /(ler|lar)$/.test(rem)) {
           suffixes.unshift({
-            text: `-${m[1]}`,
-            role: pRule.role,
-            meaning: pRule.meaning,
-            ruleHint: pRule.ruleHint,
+            text: '-n-',
+            role: 'Tussenletter (zamir n’si)',
+            meaning: 'verbindingsletter',
+            ruleHint: 'Verplicht tussen 3e-persoons bezit en een naamval',
+            kind: 'deriv',
+          });
+          suffixes.unshift({
+            text: `-${znWithS[1]}`,
+            role: 'Bezit (3e pers.)',
+            meaning: 'zijn / haar / de',
+            ruleHint: 'Tussenletter "s" omdat de stam op een klinker eindigt',
             kind: 'possessive',
           });
           stem = rem;
-          break;
+          peeledZamirPoss = true;
+        }
+      }
+
+      if (!peeledZamirPoss) {
+        const znVowel = stem.match(/(i|ı|u|ü)(n)$/);
+        if (znVowel && stem.length - znVowel[0].length >= 2) {
+          const rem = stem.slice(0, stem.length - znVowel[0].length);
+          const pluralRem = /(ler|lar)$/.test(rem) ? rem.slice(0, -3) : null;
+          if (
+            findRootInVocab(rem, vocabList, 'nl-tr') ||
+            (pluralRem && findRootInVocab(pluralRem, vocabList, 'nl-tr'))
+          ) {
+            suffixes.unshift({
+              text: '-n-',
+              role: 'Tussenletter (zamir n’si)',
+              meaning: 'verbindingsletter',
+              ruleHint: 'Verplicht tussen 3e-persoons bezit en een naamval',
+              kind: 'deriv',
+            });
+            suffixes.unshift({
+              text: `-${znVowel[1]}`,
+              role: 'Bezit (3e pers.)',
+              meaning: 'zijn / haar / de',
+              ruleHint: '4-voudige klinkerharmonie',
+              kind: 'possessive',
+            });
+            stem = rem;
+            peeledZamirPoss = true;
+          }
         }
       }
     }
 
-    // 2c. Plural (-ler / -lar)
-    const plM = stem.match(/(ler|lar)$/);
-    if (plM && stem.length - plM[0].length >= 2) {
-      suffixes.unshift({
-        text: `-${plM[1]}`,
-        role: 'Meervoud',
-        meaning: 'meerdere (-en/-s)',
-        ruleHint: '2-voudige klinkerharmonie (e/i/ö/ü → -ler, a/ı/o/u → -lar)',
-        kind: 'plural',
-      });
-      stem = stem.slice(0, stem.length - plM[0].length);
+    // 2c. Possessive endings (if not already peeled via zamir n'si above)
+    if (!peeledZamirPoss) {
+      const possRules: { re: RegExp; role: string; meaning: string; ruleHint?: string }[] = [
+        { re: /(imiz|ımız|umuz|ümüz|miz|mız|muz|müz)$/, role: 'Bezit (ons)', meaning: 'ons / onze', ruleHint: '4-voudige klinkerharmonie' },
+        { re: /(iniz|ınız|unuz|ünüz|niz|nız|nuz|nüz)$/, role: 'Bezit (jullie/uw)', meaning: 'jullie / uw', ruleHint: '4-voudige klinkerharmonie' },
+        { re: /(leri|ları)$/, role: 'Bezit (hun)', meaning: 'hun', ruleHint: 'Meervoud + 3e pers. bezit' },
+        { re: /(im|ım|um|üm)$/, role: 'Bezit (mijn)', meaning: 'mijn', ruleHint: '4-voudige klinkerharmonie' },
+        { re: /(in|ın|un|ün)$/, role: 'Bezit (jouw)', meaning: 'jouw', ruleHint: '4-voudige klinkerharmonie' },
+        { re: /(si|sı|su|sü)$/, role: 'Bezit (3e pers.)', meaning: 'zijn / haar', ruleHint: 'Tussenletter "s" na klinker' },
+        { re: /(m)$/, role: 'Bezit (mijn)', meaning: 'mijn', ruleHint: 'Na een klinker alleen -m (bijv. odam)' },
+      ];
+
+      for (const pRule of possRules) {
+        const m = stem.match(pRule.re);
+        if (m && stem.length - m[0].length >= 2) {
+          const rem = stem.slice(0, stem.length - m[0].length);
+          const pluralRem = /(ler|lar)$/.test(rem) ? rem.slice(0, -3) : null;
+          if (
+            findRootInVocab(rem, vocabList, 'nl-tr') ||
+            (pluralRem && findRootInVocab(pluralRem, vocabList, 'nl-tr')) ||
+            (m[0].length >= 3 && /(ler|lar)$/.test(rem))
+          ) {
+            suffixes.unshift({
+              text: `-${m[1]}`,
+              role: pRule.role,
+              meaning: pRule.meaning,
+              ruleHint: pRule.ruleHint,
+              kind: 'possessive',
+            });
+            stem = rem;
+            break;
+          }
+        }
+      }
     }
 
-    // 2d. Derivational (-li/-lı/-lu/-lü, -siz/-sız/-suz/-süz)
+    // 2d. Plural (-ler / -lar)
+    const plM = stem.match(/(ler|lar)$/);
+    if (plM && stem.length - plM[0].length >= 2) {
+      const rem = stem.slice(0, stem.length - plM[0].length);
+      if (findRootInVocab(rem, vocabList, 'nl-tr') || suffixes.length > 0 || !isWholeWordInVocab) {
+        suffixes.unshift({
+          text: `-${plM[1]}`,
+          role: 'Meervoud',
+          meaning: 'meerdere (-en/-s)',
+          ruleHint: '2-voudige klinkerharmonie (e/i/ö/ü → -ler, a/ı/o/u → -lar)',
+          kind: 'plural',
+        });
+        stem = rem;
+      }
+    }
+
+    // 2e. Derivational (-siz/-sız/-suz/-süz, -lik/-lık/-luk/-lük)
     const derivM = stem.match(/(siz|sız|suz|süz)$/);
     if (derivM && stem.length - derivM[0].length >= 2) {
-      suffixes.unshift({
-        text: `-${derivM[1]}`,
-        role: 'Zonder (-siz)',
-        meaning: 'zonder',
-        kind: 'deriv',
-      });
-      stem = stem.slice(0, stem.length - derivM[0].length);
+      const rem = stem.slice(0, stem.length - derivM[0].length);
+      if (findRootInVocab(rem, vocabList, 'nl-tr')) {
+        suffixes.unshift({
+          text: `-${derivM[1]}`,
+          role: 'Zonder (-siz)',
+          meaning: 'zonder',
+          kind: 'deriv',
+        });
+        stem = rem;
+      }
     }
   }
 
@@ -698,6 +1001,7 @@ function analyzeTurkishWord(word: string, vocabList: VocabItem[]): WordBreakdown
     text: stem,
     role: rootMatch ? `Stam (${rootMatch.target})` : 'Stam',
     meaning: rootMatch ? rootMatch.native : 'grondwoord',
+    ruleHint: rootMatch?.ketcapHint,
     kind: 'root',
   };
 
