@@ -69,6 +69,19 @@ function turkishTtsProxy(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [react(), turkishTtsProxy()],
+  build: {
+    rollupOptions: {
+      output: {
+        // Stable CSS filename so iOS PWA cached index.html NEVER hits a 404 on styles after a deploy!
+        assetFileNames: (assetInfo) => {
+          if (assetInfo.name && assetInfo.name.endsWith('.css')) {
+            return 'assets/app.css';
+          }
+          return 'assets/[name]-[hash][extname]';
+        },
+      },
+    },
+  },
   server: {
     port: 5175,
     strictPort: false,

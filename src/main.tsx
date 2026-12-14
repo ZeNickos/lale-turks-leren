@@ -9,6 +9,25 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   </React.StrictMode>
 );
 
+// Self-heal guard: if iOS PWA ever boots with a missing stylesheet (unstyled white page),
+// reload cleanly once so the latest CSS is applied automatically!
+window.addEventListener('load', () => {
+  try {
+    const creamVar = getComputedStyle(document.documentElement)
+      .getPropertyValue('--bg-cream')
+      .trim();
+    const healKey = 'dodo_css_heal_attempted';
+    if (!creamVar && !sessionStorage.getItem(healKey)) {
+      sessionStorage.setItem(healKey, '1');
+      window.location.reload();
+    } else if (creamVar) {
+      sessionStorage.removeItem(healKey);
+    }
+  } catch {
+    // ignore
+  }
+});
+
 // Register Service Worker with relative path for GitHub Pages & auto-refresh on updates
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
